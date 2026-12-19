@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v13-v24-2-monthly-account-trends';
+const CACHE_NAME = 'rg-analytics-shell-v14-v24-3-chart-redesign';
 const SHELL_FILES = ['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
