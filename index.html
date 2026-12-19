@@ -149,7 +149,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 @media(max-width:680px){.desktop-history-table{display:none!important}.mobile-history-cards{display:block}}
 @media(min-width:681px){.mobile-history-cards{display:none!important}}
 @media (max-width:680px) and (display-mode:standalone){.topbar{height:calc(58px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 13px 0}}
-</style>
+@media(max-width:680px){.finance-journal-desktop{display:none!important}.finance-journal-cards{display:block}}\n@media(min-width:681px){.finance-journal-cards{display:none!important}}\n</style>
 </head>
 <body>
 <div class="app-shell">
@@ -697,7 +697,12 @@ function renderFinance(){
  const walletMetric=document.getElementById('financeWallet');if(walletMetric)walletMetric.textContent=latestBalance===null?'Нет данных':latestBalance.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин.';
  const payoutMetric=document.getElementById('financePayouts');if(payoutMetric)payoutMetric.textContent=payoutRows.length?money(payouts):'Нет данных';
  const countMetric=document.getElementById('financeCount');if(countMetric)countMetric.textContent=demoFinance.length.toLocaleString('ru-RU');
- const table=rows=>rows.length?'<div class="tablewrap"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(x.timestamp||'')+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Финансовая история ещё не импортирована.</div>';
+ const table=rows=>{
+  if(!rows.length)return '<div class="empty">Финансовая история ещё не импортирована.</div>';
+  const desktop='<div class="tablewrap finance-journal-desktop"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(x.timestamp||'')+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+  const mobile='<div class="finance-journal-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(x.timestamp||'')+'</div><div class="mobile-record-field"><span>Операция</span><strong>'+escapeHtml(x.description||'')+'</strong></div><div class="mobile-record-stats"><span><small>Баланс до</small><strong>'+escapeHtml(x.balanceBeforeRaw||'—')+'</strong></span><span><small>Количество</small><strong>'+escapeHtml(x.quantityRaw||'—')+'</strong></span></div><div class="mobile-record-stats"><span><small>Баланс после</small><strong>'+escapeHtml(x.balanceAfterRaw||'—')+'</strong></span><span><small>Сумма</small><strong>'+escapeHtml(x.amountRaw||'—')+'</strong></span></div></article>').join('')+'</div>';
+  return desktop+mobile;
+ };
  const journal=document.getElementById('financeJournal');if(journal){journal.className='';journal.innerHTML=table(sorted.slice().reverse());}
  const byMonth=(rows,valueFn,keepLast)=>{
   const map=new Map();rows.forEach(x=>{const d=new Date(String(x.timestamp||'').replace(' ','T'));if(!Number.isFinite(d.getTime()))return;const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),v=valueFn(x);if(v===null||!Number.isFinite(Number(v)))return;if(keepLast||!map.has(key))map.set(key,Number(v));else map.set(key,map.get(key)+Number(v));});
