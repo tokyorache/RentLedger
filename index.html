@@ -154,6 +154,56 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 
 /* Mobile layout corrections: history date fields and expanded account details */
 .history-filters,.history-filters label{min-width:0}
+
+/* v23.1: Safari iOS intrinsic date-input sizing and account-history spacing */
+@media(max-width:680px){
+  .history-filters{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    column-gap:10px!important;
+    row-gap:12px!important;
+    overflow:hidden;
+  }
+  .history-filters label{
+    display:flex!important;
+    min-width:0!important;
+    width:100%!important;
+    max-width:100%!important;
+    overflow:hidden;
+  }
+  .history-filters input[type="date"]{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    inline-size:100%!important;
+    box-sizing:border-box!important;
+    padding-left:4px!important;
+    padding-right:4px!important;
+    font-size:14px!important;
+  }
+  .account-row-main{
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    gap:12px!important;
+    padding-bottom:14px!important;
+  }
+  .account-identity,.account-quick-stats{width:100%;min-width:0}
+  .account-row .account-toggle{
+    display:inline-flex!important;
+    align-self:flex-end!important;
+    justify-content:center;
+    width:auto!important;
+    min-width:104px!important;
+    margin:0!important;
+  }
+  .account-detail{
+    margin:0!important;
+    padding-top:14px!important;
+    clear:both;
+  }
+}
 .history-filters input[type="date"]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 @media(max-width:680px){
   .history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -438,7 +488,7 @@ function renderAccounts(accountStats) {
     const expanded = expandedAccounts.has(item.name);
     const gameTags = item.games.slice(0,5).map(game=>'<span class="account-game">'+escapeHtml(game)+'</span>').join('')+(item.games.length>5?'<span class="account-game">+'+(item.games.length-5)+'</span>':'');
     const detail = expanded ? '<div class=\"tablewrap desktop-account-history\"><table class=\"session-table\"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div><div class=\"mobile-account-history\">'+item.rows.slice(0,20).map(row=>'<article class=\"mobile-record-card\"><div class=\"mobile-record-date\">'+escapeHtml(row.startedAt)+'</div><div class=\"mobile-record-field\"><span>Игра</span><strong>'+escapeHtml(row.game)+'</strong></div><div class=\"mobile-record-stats\"><span><small>Минуты</small><strong>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(row.duration)*3.5/60)+'</strong></span></div></article>').join('')+'</div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' сессий.</div>':'')+'</div>' : '';
-    return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последний использование: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Использование</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'История')+'</button></div>'+detail+'</article>';
+    return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последнее использование: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Использование</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'История')+'</button></div>'+detail+'</article>';
   }).join('')+'</div>';
   holder.querySelectorAll('[data-account-toggle]').forEach(button=>button.addEventListener('click',()=>{
     const name=button.getAttribute('data-account-toggle');
