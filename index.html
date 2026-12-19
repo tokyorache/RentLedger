@@ -231,6 +231,27 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 .account-game-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
 .account-game-row:last-child{border-bottom:0}.account-game-row strong{text-align:right;font-size:11px;font-variant-numeric:tabular-nums}
 @media(max-width:680px){.account-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.account-game-row{flex-direction:column;gap:4px}.account-game-row strong{text-align:left}}
+
+/* RG Analytics v24.3 — detailed account monthly chart */
+.account-chart-shell{margin-top:10px;padding:14px 14px 8px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(155deg,var(--surface2),var(--surface))}
+.account-chart-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.account-chart-summary>div{min-width:0;padding:10px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
+.account-chart-summary span{display:block;color:var(--muted);font-size:10px;line-height:1.35}
+.account-chart-summary strong{display:block;margin-top:6px;font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.account-chart-legend{display:flex;justify-content:space-between;align-items:center;margin:16px 3px 0;color:var(--muted);font-size:10px}
+.account-chart-legend>span:first-child{display:flex;align-items:center;gap:7px}
+.account-chart-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--green)}
+.account-chart-period{font-variant-numeric:tabular-nums}
+.account-monthly-svg{display:block;width:100%;height:auto;overflow:visible;margin-top:2px}
+.account-monthly-svg text{font-family:inherit;fill:var(--muted);font-size:11px}
+.account-monthly-svg .account-chart-y{font-size:10px}
+.account-monthly-svg .account-chart-x{font-size:11px}
+.account-chart-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:3 6}
+.account-chart-bar{fill:var(--green);opacity:.11}
+.account-chart-area{stroke:none}
+.account-chart-line{fill:none;stroke:var(--green);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.account-chart-point{fill:var(--surface);stroke:var(--green);stroke-width:3}
+@media(max-width:680px){.account-chart-shell{padding:10px 8px 5px}.account-chart-summary{gap:5px}.account-chart-summary>div{padding:8px 6px}.account-chart-summary span{font-size:9px}.account-chart-summary strong{font-size:11px}.account-monthly-svg text{font-size:10px}.account-monthly-svg .account-chart-y{font-size:9px}}
 </style>
 </head>
 <body>
@@ -516,7 +537,7 @@ function renderAccounts(accountStats) {
     item.rows.forEach(row=>{const key=String(row.startedAt||'').slice(0,7);if(/^\d{4}-\d{2}$/.test(key))monthTotals.set(key,(monthTotals.get(key)||0)+Number(row.duration||0)*3.5/60);});
     const monthKeys=[...monthTotals.keys()].sort();
     const monthlyTrend=monthKeys.length?(()=>{const end=monthKeys[monthKeys.length-1],parts=end.split('-').map(Number),lastDate=new Date(parts[0],parts[1]-1,1);return Array.from({length:Math.min(12,monthKeys.length)},(_,i)=>{const d=new Date(lastDate.getFullYear(),lastDate.getMonth()-Math.min(12,monthKeys.length)+1+i,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return {label:d.toLocaleDateString('ru-RU',{month:'short',year:'2-digit'}),value:monthTotals.get(key)||0};});})():[];
-    const monthlyChart=monthlyTrend.length?renderTrendSvg(monthlyTrend,'Динамика дохода аккаунта по месяцам','accountTrend'+accountIndex,'income'): '<div class="empty trend-empty">Недостаточно данных для помесячного графика.</div>';
+    const monthlyChart=monthlyTrend.length?renderAccountMonthlyChart(monthlyTrend,'accountTrend'+accountIndex): '<div class="empty trend-empty">Недостаточно данных для помесячного графика.</div>';
     const detail=expanded?'<section class="account-detail"><div class="account-detail-head"><strong>Подробная статистика аккаунта</strong><span class="sub">За всё время</span></div><div class="account-detail-metrics"><div><small>Доход за всё время</small><strong>'+money(item.income)+'</strong></div><div><small>Доля общего дохода</small><strong>'+item.share.toLocaleString('ru-RU',{maximumFractionDigits:2})+'%</strong></div><div><small>Средняя продолжительность</small><strong>'+item.average.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.</strong></div><div><small>Уникальных игр</small><strong>'+item.games.length.toLocaleString('ru-RU')+'</strong></div></div><div class="account-detail-section"><strong>Динамика дохода по месяцам</strong><div class="sub">Последние 12 месяцев с данными · расчётный доход</div>'+monthlyChart+'</div><div class="account-detail-section"><strong>Статистика игр</strong>'+(gameRows||'<p class="sub">Нет данных об играх.</p>')+'</div><div class="account-detail-section"><strong>Последние использования</strong><div class="tablewrap desktop-account-history"><table class="session-table"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div><div class="mobile-account-history">'+item.rows.slice(0,20).map(row=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(row.startedAt)+'</div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(row.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(row.duration)*3.5/60)+'</strong></span></div></article>').join('')+'</div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' записей.</div>':'')+'</div></section>':'';
     return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последнее использование: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Использований</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'Подробнее')+'</button></div>'+detail+'</article>';
   }).join('')+'</div>';
@@ -528,6 +549,22 @@ function renderAccounts(accountStats) {
 }
 function compactTrendValue(value,kind){const n=Number(value)||0;return n>=10000?(n/1000).toLocaleString('ru-RU',{maximumFractionDigits:0})+' тыс.':Math.round(n).toLocaleString('ru-RU');}
 function trendPointText(value,kind){return kind==='income'||kind==='payout'?money(value):(Number(value)||0).toLocaleString('ru-RU',{maximumFractionDigits:1})+(kind==='minutes'||kind==='balance'?' мин.':kind==='sessions'?' сессий':'');}
+function renderAccountMonthlyChart(items,uid){
+ const W=760,H=330,L=66,R=22,T=28,B=58,PW=W-L-R,PH=H-T-B;
+ const values=items.map(x=>Math.max(0,Number(x.value)||0)),maxRaw=Math.max(1,...values),step=Math.pow(10,Math.floor(Math.log10(maxRaw))),max=Math.ceil(maxRaw/(step/2))*(step/2)||1;
+ const x=i=>L+(items.length===1?PW/2:PW*i/(items.length-1)),y=v=>T+PH-(v/max)*PH;
+ const points=values.map((v,i)=>({x:x(i),y:y(v),v,label:items[i].label}));
+ const path=points.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+ const area=path+' L '+points[points.length-1].x.toFixed(1)+' '+(T+PH)+' L '+points[0].x.toFixed(1)+' '+(T+PH)+' Z';
+ let grid='';
+ for(let i=0;i<=4;i++){const value=max*i/4,yy=y(value);grid+='<line class="account-chart-grid" x1="'+L+'" y1="'+yy.toFixed(1)+'" x2="'+(W-R)+'" y2="'+yy.toFixed(1)+'"></line><text class="account-chart-y" x="'+(L-12)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end">'+compactTrendValue(value,'income')+'</text>';}
+ const gap=items.length>1?PW/(items.length-1):PW*.5,bw=Math.min(34,Math.max(12,gap*.48));
+ const bars=points.map(p=>'<rect class="account-chart-bar" x="'+(p.x-bw/2).toFixed(1)+'" y="'+p.y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(0,T+PH-p.y).toFixed(1)+'" rx="5"><title>'+escapeHtml(p.label)+' · '+trendPointText(p.v,'income')+'</title></rect>').join('');
+ const marks=points.map((p,i)=>'<circle class="account-chart-point" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="5"><title>'+escapeHtml(p.label)+' · '+trendPointText(p.v,'income')+'</title></circle>').join('');
+ const labels=points.map((p,i)=>'<text class="account-chart-x" x="'+p.x.toFixed(1)+'" y="'+(H-22)+'" text-anchor="'+(i===0?'start':i===points.length-1?'end':'middle')+'">'+escapeHtml(p.label)+'</text>').join('');
+ const total=values.reduce((a,b)=>a+b,0),peak=Math.max(...values),peakIndex=values.indexOf(peak),average=total/values.length;
+ return '<div class="account-chart-shell"><div class="account-chart-summary"><div><span>За период</span><strong>'+money(total)+'</strong></div><div><span>В среднем за месяц</span><strong>'+money(average)+'</strong></div><div><span>Лучший месяц</span><strong>'+escapeHtml(items[peakIndex].label)+' · '+money(peak)+'</strong></div></div><div class="account-chart-legend"><span><i></i> Доход за месяц</span><span class="account-chart-period">'+items.length+' '+(items.length===1?'месяц':'мес.')+'</span></div><svg class="account-monthly-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Помесячная динамика дохода аккаунта"><title>Помесячная динамика дохода аккаунта</title><defs><linearGradient id="'+uid+'Fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--green)" stop-opacity=".20"></stop><stop offset="100%" stop-color="var(--green)" stop-opacity=".015"></stop></linearGradient></defs>'+grid+'<path class="account-chart-area" d="'+area+'" fill="url(#'+uid+'Fill)"></path>'+bars+'<path class="account-chart-line" d="'+path+'"></path>'+marks+labels+'</svg></div>';
+}
 function renderTrendSvg(items,label,uid,kind,priorValues){
  if(!items.length)return '<div class="empty trend-empty">Нет данных за выбранный период.</div>';
  const W=760,H=248,L=54,R=18,T=18,B=36,PW=W-L-R,PH=H-T-B;
