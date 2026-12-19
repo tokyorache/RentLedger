@@ -513,7 +513,7 @@ function renderAccounts(accountStats) {
     const expanded=expandedAccounts.has(item.name);
     const gameRows=item.games.slice(0,8).map(game=>'<div class="account-game-row"><span>'+escapeHtml(game.name)+'</span><strong>'+game.count.toLocaleString('ru-RU')+' исп. · '+game.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин. · '+money(game.income)+'</strong></div>').join('');
     const monthTotals=new Map();
-    item.rows.forEach(row=>{const key=String(row.startedAt||'').slice(0,7);if(/^\\d{4}-\\d{2}$/.test(key))monthTotals.set(key,(monthTotals.get(key)||0)+Number(row.duration||0)*3.5/60);});
+    item.rows.forEach(row=>{const key=String(row.startedAt||'').slice(0,7);if(/^\d{4}-\d{2}$/.test(key))monthTotals.set(key,(monthTotals.get(key)||0)+Number(row.duration||0)*3.5/60);});
     const monthKeys=[...monthTotals.keys()].sort();
     const monthlyTrend=monthKeys.length?(()=>{const end=monthKeys[monthKeys.length-1],parts=end.split('-').map(Number),lastDate=new Date(parts[0],parts[1]-1,1);return Array.from({length:Math.min(12,monthKeys.length)},(_,i)=>{const d=new Date(lastDate.getFullYear(),lastDate.getMonth()-Math.min(12,monthKeys.length)+1+i,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return {label:d.toLocaleDateString('ru-RU',{month:'short',year:'2-digit'}),value:monthTotals.get(key)||0};});})():[];
     const monthlyChart=monthlyTrend.length?renderTrendSvg(monthlyTrend,'Динамика дохода аккаунта по месяцам','accountTrend'+accountIndex,'income'): '<div class="empty trend-empty">Недостаточно данных для помесячного графика.</div>';
