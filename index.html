@@ -255,6 +255,10 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 
 /* RG Analytics v25.2 — finance period comparison */
 .finance-period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.finance-period-metric{min-width:0;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--surface2)}.finance-period-metric span,.finance-period-metric small{display:block;color:var(--muted);font-size:12px;line-height:1.4}.finance-period-metric strong{display:block;margin:7px 0;font-size:clamp(16px,2vw,22px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.finance-period-metric small{font-size:11px}@media(max-width:680px){.finance-period-grid{grid-template-columns:1fr;gap:8px}.finance-period-metric{padding:11px 13px}.finance-period-metric strong{font-size:18px}}
+
+/* RG Analytics v25.3 — finance activity trend */
+#financeTrendGranularity{max-width:145px;min-width:115px}#financeActivityTrend{min-width:0;margin-top:8px}#financeActivityTrend .account-chart-shell{margin-top:0}
+@media(max-width:680px){#financeTrendGranularity{max-width:125px;min-width:110px}}
 </style>
 </head>
 <body>
@@ -349,6 +353,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
     <div id="financePreview" style="display:none;margin-top:16px"></div>
   </div>
   <div class="card finance-period-card" style="margin-top:16px"><h2>Сравнение финансовых периодов</h2><div class="sub" id="financePeriodCaption">Сравнение обработанных выплат и финансовых операций</div><div class="finance-period-grid"><div class="finance-period-metric"><span>Выплаты за период</span><strong id="financePeriodPayouts">—</strong><small id="financePeriodPayoutsDelta">—</small></div><div class="finance-period-metric"><span>Количество операций</span><strong id="financePeriodCount">—</strong><small id="financePeriodCountDelta">—</small></div><div class="finance-period-metric"><span>Изменение баланса</span><strong id="financePeriodBalanceChange">—</strong><small>По первым и последним остаткам периода</small></div></div></div>
+  <div class="card finance-period-card" style="margin-top:16px"><div class="heading" style="margin-bottom:8px"><div><h2>Динамика финансовых операций</h2><div class="sub">Суммы обработанных выплат по выбранной детализации</div></div><select id="financeTrendGranularity" class="period" aria-label="Детализация графика"><option value="day">По дням</option><option value="week">По неделям</option><option value="month" selected>По месяцам</option></select></div><div id="financeActivityTrend"></div></div>
   <div class="finance-charts">
     <div class="card"><h2>Баланс кошелька</h2><div class="sub">Последний остаток в каждом месяце</div><div id="financeBalanceChart"></div></div>
     <div class="card"><h2>Обработанные выплаты</h2><div class="sub">Суммы операций «Заявка обработана»</div><div id="financePayoutChart"></div></div>
@@ -828,6 +833,7 @@ function checkFinance() {
   });
 }
 function renderFinance(){
+ const sorted=demoFinance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
   const mode=document.getElementById('globalPeriod')?.value||'30d',now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   let start=null,end=null,prevStart=null,prevEnd=null,caption='За всё время';
   if(mode==='30d'){start=new Date(today.getTime()-29*86400000);end=new Date(today.getTime()+86400000);prevStart=new Date(today.getTime()-59*86400000);prevEnd=start;caption='Последние 30 дней · сравнение с предыдущими 30 днями';}
@@ -848,7 +854,6 @@ function renderFinance(){
   const balanceChange=periodBalances.length>1?Number(periodBalances[periodBalances.length-1].balanceAfter)-Number(periodBalances[0].balanceAfter):null;
   setText('financePeriodBalanceChange',balanceChange===null?'Недостаточно данных':(balanceChange>0?'+':'')+balanceChange.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин.');
 
- const sorted=demoFinance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
  const balanceRows=sorted.filter(x=>x.balanceAfter!==null&&x.balanceAfter!==undefined&&Number.isFinite(Number(x.balanceAfter))),latestBalance=balanceRows.length?Number(balanceRows[balanceRows.length-1].balanceAfter):null;
  const payoutRows=sorted.filter(x=>/заявка обработана/i.test(x.description||'')&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0),payouts=payoutRows.reduce((s,x)=>s+Number(x.amount),0);
  const walletMetric=document.getElementById('financeWallet');if(walletMetric)walletMetric.textContent=latestBalance===null?'Нет данных':latestBalance.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин.';
@@ -868,6 +873,18 @@ function renderFinance(){
  const balanceChart=document.getElementById('financeBalanceChart'),payoutChart=document.getElementById('financePayoutChart');
  if(balanceChart)balanceChart.innerHTML=renderTrendSvg(byMonth(balanceRows,x=>Number(x.balanceAfter),true),'Баланс кошелька по месяцам','financeBalanceFill','balance');
  if(payoutChart)payoutChart.innerHTML=renderTrendSvg(byMonth(payoutRows,x=>Number(x.amount),false),'Обработанные выплаты по месяцам','financePayoutFill','payout');
+ const trendNode=document.getElementById('financeActivityTrend'),granularity=document.getElementById('financeTrendGranularity')?.value||'month';
+ if(trendNode){
+  const buckets=new Map();
+  payoutRows.forEach(row=>{const d=new Date(String(row.timestamp||'').replace(' ','T'));if(!Number.isFinite(d.getTime()))return;let key,label;
+   if(granularity==='day'){key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');label=d.toLocaleDateString('ru-RU',{day:'2-digit',month:'short'});}
+   else if(granularity==='week'){const day=(d.getDay()+6)%7,weekStart=new Date(d.getFullYear(),d.getMonth(),d.getDate()-day);key=weekStart.getFullYear()+'-'+String(weekStart.getMonth()+1).padStart(2,'0')+'-'+String(weekStart.getDate()).padStart(2,'0');label='Нед. '+weekStart.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});}
+   else{key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');label=d.toLocaleDateString('ru-RU',{month:'short',year:'2-digit'});}
+   const cur=buckets.get(key)||{label,value:0};cur.value+=Number(row.amount)||0;buckets.set(key,cur);
+  });
+  const series=[...buckets.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).slice(-24);
+  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart'):'<div class="empty">Нет обработанных выплат за выбранный период.</div>';
+ }
  const dashboardMetrics=document.querySelectorAll('#dashboard .dashboard-kpis .metric');if(dashboardMetrics.length>=2)dashboardMetrics[1].textContent=payoutRows.length?money(payouts):'Нет данных';
  const wallet=document.getElementById('dashboardWallet');if(wallet)wallet.textContent=latestBalance===null?'—':latestBalance.toLocaleString('ru-RU',{maximumFractionDigits:2});
  const walletOps=document.getElementById('dashboardFinanceCount');if(walletOps)walletOps.textContent=demoFinance.length.toLocaleString('ru-RU');
