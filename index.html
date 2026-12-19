@@ -45,6 +45,81 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 @media(max-width:680px){body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}main{padding:20px 13px calc(28px + env(safe-area-inset-bottom))}.topbar{height:58px;padding:0 13px}.topbar-actions{gap:6px}.topbar-actions .topbar-state,.topbar-actions #importBackupButton,.topbar-actions #importBackupFile,.topbar-actions #exportBackup{display:none!important}.mobile-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:18;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 7px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(18px);border-top:1px solid var(--line);box-shadow:0 -8px 26px #1020180c}.mobile-tabbar button{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:11px;background:transparent;color:var(--muted);font-size:10px;font-weight:650;cursor:pointer;touch-action:manipulation}.mobile-tabbar button .tab-icon{font-size:19px;line-height:1.15;font-weight:700}.mobile-tabbar button.active{background:var(--accentSoft);color:var(--green)}.mobile-tabbar button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}.heading h1{font-size:25px}.card,.account-card{border-radius:14px}.button,.account-toggle,.delete-session{min-height:40px}.toast{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100% - 24px)}.session-toolbar{gap:8px}.tablewrap{-webkit-overflow-scrolling:touch}}
 @media(min-width:681px){.mobile-tabbar{display:none!important}}
 @media(prefers-reduced-motion:reduce){.mobile-tabbar{backdrop-filter:none}}
+
+/* RG Analytics v22 — responsive layout and compact account registry */
+.account-list{display:grid;gap:8px}
+.account-row{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:13px 15px}
+.account-row-main{display:grid;grid-template-columns:minmax(150px,1.25fr) minmax(260px,1.5fr) auto;align-items:center;gap:14px}
+.account-identity{min-width:0}.account-identity h2{margin:0 0 3px;font-size:14px;overflow-wrap:anywhere}
+.account-identity .sub{font-size:11px;overflow-wrap:anywhere}
+.account-quick-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.account-quick-stats span{display:grid;gap:3px;min-width:0}
+.account-quick-stats small{font-size:10px;color:var(--muted)}
+.account-quick-stats strong{font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.account-row .account-toggle{min-width:86px;min-height:40px}
+.account-row.expanded{border-color:color-mix(in srgb,var(--green) 42%,var(--line))}
+.account-detail{margin-top:12px;padding-top:12px}
+.account-detail-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.account-detail-head strong{font-size:12px}
+.account-detail .tablewrap{margin-top:8px}
+.analytics-table,.preview-table,.session-table{font-variant-numeric:tabular-nums}
+.tablewrap{overscroll-behavior-x:contain;scrollbar-width:thin}
+.tablewrap table{max-width:none}
+.chart-card,#dashboardChart,.finance-charts>div{min-width:0}
+.trend-svg{max-width:100%}
+.button,.account-toggle,.delete-session,.period{touch-action:manipulation}
+@media(min-width:901px){
+  main{padding-top:34px}
+  .card,.account-card,.account-row{transition:border-color .18s,box-shadow .18s}
+  .card:hover,.account-row:hover{border-color:color-mix(in srgb,var(--green) 24%,var(--line))}
+  .account-row-main{gap:20px}
+  .account-quick-stats strong{font-size:14px}
+}
+@media(max-width:900px){
+  .account-row-main{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px}
+  .account-identity{grid-column:1/-1}
+  .account-quick-stats{grid-column:1;grid-row:2}
+  .account-row .account-toggle{grid-column:2;grid-row:2}
+  .section#sessions>.grid,.section#accounts>.card .grid,.section#finance>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:680px){
+  input,select,textarea{font-size:16px}
+  .button,.account-toggle,.delete-session,.period{min-height:44px}
+  .formgrid input,.formgrid select,.history-filters input,.history-filters select,.session-toolbar input,.session-toolbar select{min-height:44px;font-size:16px}
+  .section#sessions>.grid,.section#finance>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .section#accounts>.card .grid{grid-template-columns:1fr!important;gap:10px}
+  .section#sessions>.grid .card,.section#finance>.grid .card{padding:13px;min-width:0}
+  .section#sessions>.grid .metric,.section#finance>.grid .metric{font-size:21px;overflow-wrap:anywhere}
+  .account-list{gap:7px}
+  .account-row{padding:12px;border-radius:13px}
+  .account-row-main{grid-template-columns:minmax(0,1fr) auto;gap:9px}
+  .account-identity h2{font-size:13px}
+  .account-quick-stats{gap:6px}
+  .account-quick-stats small{font-size:9px}
+  .account-quick-stats strong{font-size:12px}
+  .account-row .account-toggle{min-width:76px;padding:7px 9px;font-size:11px}
+  .account-detail{overflow:hidden}
+  .analytics-table{min-width:680px}
+  .preview-table{min-width:680px}
+  .session-table{min-width:650px}
+  .tablewrap{max-width:100%;width:100%}
+  .history-filters{gap:9px}
+  .history-filters label{min-width:0}
+  .import-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .import-controls .button,.import-controls .period{flex:1 1 145px}
+  #bulkInput,#financeInput{font-size:16px;line-height:1.55}
+  .chart-card{padding:14px}
+  .chart-meta{min-width:0}
+  .chart-summary{overflow-wrap:anywhere}
+  .lower>.card{min-width:0}
+}
+@media(max-width:380px){
+  .account-quick-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .account-quick-stats strong{font-size:11px}
+  .section#sessions>.grid .metric,.section#finance>.grid .metric{font-size:18px}
+  .section#sessions>.grid .card,.section#finance>.grid .card{padding:11px}
+}
+
 </style>
 </head>
 <body>
@@ -314,11 +389,11 @@ function renderAccounts(accountStats) {
     holder.innerHTML = '<div class="card empty">'+(accountStats.length ? 'По этому запросу аккаунты не найдены.' : 'Аккаунты появятся здесь после импорта прокатных сессий.')+'</div>';
     return;
   }
-  holder.innerHTML = '<div class="account-grid">'+accountRows.map(item => {
+  holder.innerHTML = '<div class="account-list">'+accountRows.map(item => {
     const expanded = expandedAccounts.has(item.name);
     const gameTags = item.games.slice(0,5).map(game=>'<span class="account-game">'+escapeHtml(game)+'</span>').join('')+(item.games.length>5?'<span class="account-game">+'+(item.games.length-5)+'</span>':'');
-    const detail = expanded ? '<div class="account-detail"><div class="sub">Последние прокаты</div><div class="tablewrap"><table class="session-table"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' сессий.</div>':'')+'</div>' : '';
-    return '<article class="account-card"><h2>'+escapeHtml(item.name)+'</h2><div class="sub">Последний прокат: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</div><div class="account-stats"><div class="account-stat"><span class="metric-label">Прокаты</span><strong>'+item.count.toLocaleString('ru-RU')+'</strong></div><div class="account-stat"><span class="metric-label">Минуты</span><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></div><div class="account-stat"><span class="metric-label">Расчётный доход</span><strong>'+money(item.income)+'</strong></div><div class="account-stat"><span class="metric-label">Игр использовано</span><strong>'+item.games.length+'</strong></div></div><div class="metric-label">Игры</div><div class="account-games">'+gameTags+'</div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'">'+(expanded?'Скрыть историю':'Показать историю прокатов')+'</button>'+detail+'</article>';
+    const detail = expanded ? '<div class="account-detail"><div class="account-detail-head"><div><strong>История прокатов</strong><div class="sub">Последние записи этого аккаунта</div></div><span class="account-game">'+item.games.length+' игр</span></div><div class="account-games">'+gameTags+'</div><div class="tablewrap"><table class="session-table"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' сессий.</div>':'')+'</div>' : '';
+    return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последний прокат: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Прокаты</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'История')+'</button></div>'+detail+'</article>';
   }).join('')+'</div>';
   holder.querySelectorAll('[data-account-toggle]').forEach(button=>button.addEventListener('click',()=>{
     const name=button.getAttribute('data-account-toggle');
