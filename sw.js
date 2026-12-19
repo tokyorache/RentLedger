@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v19-1-dark-orange-chart';
+const CACHE_NAME = 'rg-analytics-shell-v20-dark-theme';
 const SHELL_FILES = ['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
