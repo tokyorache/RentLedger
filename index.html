@@ -1003,6 +1003,7 @@ document.getElementById('historyReset')?.addEventListener('click',()=>{
   ['historyType','historyAccount','historySort'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=id==='historySort'?'new':'all';});
   renderHistory();
 });
+const financeTrendGranularity=document.getElementById('financeTrendGranularity');if(financeTrendGranularity)financeTrendGranularity.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');if(globalPeriodControl)globalPeriodControl.addEventListener('change',()=>{try{localStorage.setItem('rg-analytics-period',globalPeriodControl.value);}catch(e){}renderDerived();});
 const dashboardMetricControl=document.getElementById('dashboardMetric'); if(dashboardMetricControl)dashboardMetricControl.addEventListener('change',renderDerived);
 ['sessionSearch','sessionRange','sessionSort'].forEach(id=>document.getElementById(id)?.addEventListener(id==='sessionSearch'?'input':'change',renderSessions));
