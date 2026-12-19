@@ -221,6 +221,16 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   .mobile-account-history{display:grid;gap:10px}
   .mobile-account-history .mobile-record-card{margin:0}
 }
+
+/* RG Analytics v24.1 — expanded account detail */
+.account-detail-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}
+.account-detail-metrics>div{min-width:0;padding:11px;background:var(--surface2);border:1px solid var(--line);border-radius:11px}
+.account-detail-metrics small{display:block;color:var(--muted);font-size:10px}
+.account-detail-metrics strong{display:block;margin-top:5px;font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.account-detail-section{margin-top:16px}.account-detail-section>strong{display:block;margin-bottom:8px;font-size:12px}
+.account-game-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
+.account-game-row:last-child{border-bottom:0}.account-game-row strong{text-align:right;font-size:11px;font-variant-numeric:tabular-nums}
+@media(max-width:680px){.account-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.account-game-row{flex-direction:column;gap:4px}.account-game-row strong{text-align:left}}
 </style>
 </head>
 <body>
@@ -470,12 +480,21 @@ const expandedAccounts = new Set();
 function renderAccounts(accountStats) {
   const search = (document.getElementById('accountSearch')?.value || '').trim().toLocaleLowerCase('ru-RU');
   const sortMode = document.getElementById('accountSort')?.value || 'income';
+  const allIncome = demoSessions.reduce((sum,row)=>sum+Number(row.duration||0)*3.5/60,0);
   const accountRows = accountStats.map(([name, stats]) => {
     const rows = demoSessions.filter(item => item.account.toLocaleLowerCase('ru-RU') === name.toLocaleLowerCase('ru-RU'));
     const last = rows.slice().sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];
-    const games = [...new Set(rows.map(item=>item.game))].sort((a,b)=>a.localeCompare(b,'ru'));
-    return {name, ...stats, lastAt:last?.startedAt || '', games, rows:rows.sort((a,b)=>b.startedAt.localeCompare(a.startedAt))};
-  }).filter(item => item.name.toLocaleLowerCase('ru-RU').includes(search) || item.games.some(game=>game.toLocaleLowerCase('ru-RU').includes(search)));
+    const gameMap = new Map();
+    rows.forEach(row=>{
+      const key=String(row.game||'Без названия');
+      const current=gameMap.get(key)||{name:key,count:0,minutes:0,income:0};
+      current.count++;current.minutes+=Number(row.duration||0);current.income+=Number(row.duration||0)*3.5/60;
+      gameMap.set(key,current);
+    });
+    const games=[...gameMap.values()].sort((a,b)=>b.income-a.income);
+    const income=Number(stats.income)||0, minutes=Number(stats.minutes)||0, count=Number(stats.count)||0;
+    return {name,...stats,income,minutes,count,lastAt:last?.startedAt||'',games,rows:rows.sort((a,b)=>b.startedAt.localeCompare(a.startedAt)),average:count?minutes/count:0,share:allIncome?income/allIncome*100:0};
+  }).filter(item => item.name.toLocaleLowerCase('ru-RU').includes(search) || item.games.some(game=>game.name.toLocaleLowerCase('ru-RU').includes(search)));
   accountRows.sort((a,b) => {
     if (sortMode === 'name') return a.name.localeCompare(b.name,'ru');
     if (sortMode === 'minutes') return b.minutes-a.minutes;
@@ -483,22 +502,22 @@ function renderAccounts(accountStats) {
     if (sortMode === 'recent') return b.lastAt.localeCompare(a.lastAt);
     return b.income-a.income;
   });
-  const count = document.getElementById('accountResultsCount');
-  if (count) count.textContent = accountRows.length.toLocaleString('ru-RU');
-  const holder = document.getElementById('accountsContent');
-  if (!accountRows.length) {
-    holder.innerHTML = '<div class="card empty">'+(accountStats.length ? 'По этому запросу аккаунты не найдены.' : 'Аккаунты появятся здесь после импорта сессий использования.')+'</div>';
+  const countNode=document.getElementById('accountResultsCount');
+  if(countNode)countNode.textContent=accountRows.length.toLocaleString('ru-RU');
+  const holder=document.getElementById('accountsContent');
+  if(!accountRows.length){
+    holder.innerHTML='<div class="card empty">'+(accountStats.length?'По этому запросу аккаунты не найдены.':'Аккаунты появятся здесь после импорта сессий использования.')+'</div>';
     return;
   }
-  holder.innerHTML = '<div class="account-list">'+accountRows.map(item => {
-    const expanded = expandedAccounts.has(item.name);
-    const gameTags = item.games.slice(0,5).map(game=>'<span class="account-game">'+escapeHtml(game)+'</span>').join('')+(item.games.length>5?'<span class="account-game">+'+(item.games.length-5)+'</span>':'');
-    const detail = expanded ? '<div class=\"tablewrap desktop-account-history\"><table class=\"session-table\"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div><div class=\"mobile-account-history\">'+item.rows.slice(0,20).map(row=>'<article class=\"mobile-record-card\"><div class=\"mobile-record-date\">'+escapeHtml(row.startedAt)+'</div><div class=\"mobile-record-field\"><span>Игра</span><strong>'+escapeHtml(row.game)+'</strong></div><div class=\"mobile-record-stats\"><span><small>Минуты</small><strong>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(row.duration)*3.5/60)+'</strong></span></div></article>').join('')+'</div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' сессий.</div>':'')+'</div>' : '';
-    return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последнее использование: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Использование</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'История')+'</button></div>'+detail+'</article>';
+  holder.innerHTML='<div class="account-list">'+accountRows.map(item=>{
+    const expanded=expandedAccounts.has(item.name);
+    const gameRows=item.games.slice(0,8).map(game=>'<div class="account-game-row"><span>'+escapeHtml(game.name)+'</span><strong>'+game.count.toLocaleString('ru-RU')+' исп. · '+game.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин. · '+money(game.income)+'</strong></div>').join('');
+    const detail=expanded?'<section class="account-detail"><div class="account-detail-head"><strong>Подробная статистика аккаунта</strong><span class="sub">За всё время</span></div><div class="account-detail-metrics"><div><small>Доход за всё время</small><strong>'+money(item.income)+'</strong></div><div><small>Доля общего дохода</small><strong>'+item.share.toLocaleString('ru-RU',{maximumFractionDigits:2})+'%</strong></div><div><small>Средняя продолжительность</small><strong>'+item.average.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.</strong></div><div><small>Уникальных игр</small><strong>'+item.games.length.toLocaleString('ru-RU')+'</strong></div></div><div class="account-detail-section"><strong>Статистика игр</strong>'+(gameRows||'<p class="sub">Нет данных об играх.</p>')+'</div><div class="account-detail-section"><strong>Последние использования</strong><div class="tablewrap desktop-account-history"><table class="session-table"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div><div class="mobile-account-history">'+item.rows.slice(0,20).map(row=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(row.startedAt)+'</div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(row.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(row.duration)*3.5/60)+'</strong></span></div></article>').join('')+'</div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' записей.</div>':'')+'</div></section>':'';
+    return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последнее использование: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Использований</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'Подробнее')+'</button></div>'+detail+'</article>';
   }).join('')+'</div>';
   holder.querySelectorAll('[data-account-toggle]').forEach(button=>button.addEventListener('click',()=>{
     const name=button.getAttribute('data-account-toggle');
-    if(expandedAccounts.has(name)) expandedAccounts.delete(name); else expandedAccounts.add(name);
+    if(expandedAccounts.has(name))expandedAccounts.delete(name);else expandedAccounts.add(name);
     renderAccounts(accountStats);
   }));
 }
