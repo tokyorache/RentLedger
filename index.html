@@ -346,6 +346,12 @@ textarea:focus,input:focus,select:focus{border-color:#f47721;box-shadow:0 0 0 3p
  .mobile-tabbar button.active{background:#2b1d13;color:#ff9145}
 }
 
+
+/* v20.2 — primary navigation order and secondary mobile menu */
+#nav .nav-secondary-label{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);color:var(--sideMuted)}
+.mobile-tabbar{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mobile-tabbar button.active{background:#2b1d13;color:#ff9145}
+@media(max-width:680px){.mobile-tabbar{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -354,17 +360,18 @@ textarea:focus,input:focus,select:focus{border-color:#f47721;box-shadow:0 0 0 3p
  <div class="brand"><span class="logo">RG</span><span>RG Analytics<small>Rental workspace</small></span></div>
  <div class="nav-label">Рабочее пространство</div>
  <nav id="nav" aria-label="Основная навигация">
-  <button class="active" data-page="dashboard"><span class="nav-symbol">⌂</span>Главная</button><button data-page="sessions"><span class="nav-symbol">◷</span>Статистика</button><button data-page="accounts"><span class="nav-symbol">◎</span>Аккаунты</button><button data-page="finance"><span class="nav-symbol">₽</span>Финансы</button><button data-page="analytics"><span class="nav-symbol">⌁</span>Аналитика</button><button data-page="history"><span class="nav-symbol">▤</span>История</button><button data-page="diagnostics"><span class="nav-symbol">✓</span>Диагностика</button>
+  <button class="active" data-page="dashboard"><span class="nav-symbol">⌂</span>Главная</button><button data-page="analytics"><span class="nav-symbol">⌁</span>Аналитика</button><button data-page="accounts"><span class="nav-symbol">◎</span>Аккаунты</button>
+  <div class="nav-label nav-secondary-label">Дополнительные разделы</div>
+  <button data-page="sessions"><span class="nav-symbol">◷</span>Статистика</button><button data-page="finance"><span class="nav-symbol">₽</span>Финансы</button><button data-page="history"><span class="nav-symbol">▤</span>История</button><button data-page="diagnostics"><span class="nav-symbol">✓</span>Диагностика</button>
  </nav><div class="sidebar-spacer"></div><div class="sidebar-card"><div class="sidebar-card-title">Ваши данные под контролем</div><div class="sidebar-card-copy">Данные хранятся в этом браузере.<br><span id="backupStatus">Резервная копия не создана</span></div></div>
  <div class="sidebar-backup-tools" id="sidebarBackupTools" aria-label="Резервное копирование"></div>
  <div class="sidebar-footer"><span class="storage-status"><i class="status-dot" id="storageDot"></i><span id="storageStatus">Ожидает импорта</span></span><button class="iconbtn" id="theme" type="button" aria-label="Переключить тему">☾</button></div>
 </aside><button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Закрыть меню"></button>
-<nav class="mobile-tabbar" id="mobileTabbar" aria-label="Нижняя навигация">
+<nav class="mobile-tabbar" id="mobileTabbar" aria-label="Основная навигация">
  <button type="button" data-mobile-page="dashboard" class="active" aria-current="page"><span class="tab-icon">⌂</span><span>Главная</span></button>
- <button type="button" data-mobile-page="sessions"><span class="tab-icon">◷</span><span>Статистика</span></button>
+ <button type="button" data-mobile-page="analytics"><span class="tab-icon">⌁</span><span>Аналитика</span></button>
  <button type="button" data-mobile-page="accounts"><span class="tab-icon">◎</span><span>Аккаунты</span></button>
- <button type="button" data-mobile-page="finance"><span class="tab-icon">₽</span><span>Финансы</span></button>
- <button type="button" id="mobileMore" aria-label="Открыть дополнительные разделы" aria-expanded="false"><span class="tab-icon">•••</span><span>Ещё</span></button>
+ <button type="button" id="mobileMore" aria-label="Открыть боковое меню" aria-expanded="false"><span class="tab-icon">•••</span><span>Ещё</span></button>
 </nav>
 <div class="workspace"><header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" type="button" aria-label="Открыть меню">☰</button><div class="topbar-context">RG Analytics <span>/</span> <strong id="sectionContext">Главная</strong></div></div>
 <div class="topbar-actions"><span class="topbar-state"><i class="status-dot"></i><span id="topbarStatus">Локальные данные</span></span><button class="button button-quiet" id="importBackupButton" type="button">Восстановить</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="exportBackup" type="button">Экспорт данных</button></div></header><main>
@@ -480,6 +487,8 @@ function navigateTo(page,focusImport){
  const target=document.getElementById(page);if(!target)return;
  navButtons.forEach(x=>{const active=x.dataset.page===page;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
  mobilePageButtons.forEach(x=>{const active=x.dataset.mobilePage===page;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
+ const moreButton=document.getElementById('mobileMore'),moreActive=!['dashboard','analytics','accounts'].includes(page);
+ if(moreButton){moreButton.classList.toggle('active',moreActive);if(moreActive)moreButton.setAttribute('aria-current','page');else moreButton.removeAttribute('aria-current');}
  sections.forEach(x=>x.classList.toggle('active',x.id===page));
  document.getElementById('sectionContext').textContent=pageTitles[page]||'Главная';
  try{localStorage.setItem('rg-analytics-active-page',page);}catch(e){}
