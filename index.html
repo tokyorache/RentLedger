@@ -392,8 +392,7 @@ function exportSessionsCsv(){
  const visible=getVisibleSessions();if(!visible.length){showToast('Нет сессий для экспорта');return;}
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const rows=[['Дата и время','Аккаунт','Игра','Минуты','Расчётный доход, ₽'],...visible.map(x=>[x.startedAt,x.account,x.game,x.duration,(Number(x.duration)*3.5/60).toFixed(2).replace('.',',')])];
- const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(q).join(';')).join('\r
-')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='rg-rentals.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('CSV-файл подготовлен');
 }
 function groupBy(list, keyFn) { const map = new Map(); list.forEach(item => { const key = keyFn(item); if (!map.has(key)) map.set(key, []); map.get(key).push(item); }); return map; }
@@ -623,8 +622,7 @@ function parseDelimitedLine(line,delimiter){
 }
 function parseFinance(input) {
   const records = [], errors = [];
-  const lines = input.split(/\r?
-/).map(x => x.trim()).filter(Boolean);
+  const lines = input.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (!lines.length) return {records, errors:['Поле пустое. Вставьте финансовую историю RG.']};
   const field = String.raw`(?:-|[-+]?\d+(?:[.,]\d+)?\s*(?:мин\.?|руб\.?|₽|\$)?)`;
   const spacedRow = new RegExp(String.raw`^(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2})\s+(.+?)\s+(${field})\s+(${field})\s+(${field})\s+(${field})$`, 'i');
@@ -724,8 +722,7 @@ document.getElementById('financeInput').addEventListener('input',()=>{checkedFin
 document.getElementById('clearFinanceInput').addEventListener('click',()=>{document.getElementById('financeInput').value='';document.getElementById('financePreview').style.display='none';document.getElementById('financeStatus').textContent='Данные пока не проверены';parsedFinanceBatch=[];checkedFinanceText=null;});
 document.getElementById('clearFinanceData').addEventListener('click',()=>{if(confirm('Удалить все импортированные финансовые операции из локальной базы?')){demoFinance=[];localStorage.removeItem(FINANCE_STORAGE_KEY);renderFinance();renderDerived();document.getElementById('financeStatus').textContent='Финансовые данные удалены.';showToast('Финансовые данные удалены');}});
 function parseBulk(input) {
- const lines=input.split(/\r?
-/).map(x=>x.trim()).filter(Boolean),records=[],errors=[];
+ const lines=input.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),records=[],errors=[];
  if(!lines.length)return{records,errors:['Поле пустое. Вставьте данные из истории прокатов.']};
  const delimiters=['\t',';','|',','],delimiter=delimiters.find(d=>parseDelimitedLine(lines[0],d).length>=4);
  const add=(dateText,durationRaw,account,game,row)=>{
