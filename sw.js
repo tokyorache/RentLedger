@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v7-v23-mobile-terms';
+const CACHE_NAME = 'rg-analytics-shell-v8-v23-1-ios-layout';
 const SHELL_FILES = ['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
