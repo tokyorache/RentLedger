@@ -120,6 +120,33 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   .section#sessions>.grid .card,.section#finance>.grid .card{padding:11px}
 }
 
+
+/* v22.1 — mobile record cards and safer compact import controls */
+.mobile-session-cards,.mobile-account-history{display:none}
+.session-results{width:100%;min-width:0}
+.mobile-record-card{min-width:0;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--surface);box-shadow:var(--shadow)}
+.mobile-record-card+.mobile-record-card{margin-top:9px}
+.mobile-record-date{font-size:12px;font-weight:750;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:10px;overflow-wrap:anywhere}
+.mobile-record-field{display:grid;grid-template-columns:68px minmax(0,1fr);gap:8px;padding:5px 0;font-size:12px}
+.mobile-record-field span,.mobile-record-stats small{color:var(--muted)}
+.mobile-record-field strong{font-weight:650;overflow-wrap:anywhere;word-break:break-word}
+.mobile-record-stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+.mobile-record-stats span{min-width:0}
+.mobile-record-stats small{display:block;font-size:10px}
+.mobile-record-stats strong{display:block;margin-top:3px;font-size:13px;overflow-wrap:anywhere}
+.destructive-action{color:#b54747!important;border-color:#d9a3a3!important;background:color-mix(in srgb,#d9534f 7%,var(--surface))!important}
+@media(max-width:680px){
+ .desktop-session-table,.desktop-account-history{display:none!important}
+ .mobile-session-cards,.mobile-account-history{display:block}
+ #bulkInput{height:150px;min-height:120px}
+ #financeInput{height:135px;min-height:115px}
+ #clearSessions{width:100%;text-align:center}
+ #bulkImportCard .import-controls,#financeImportCard .import-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #bulkImportCard .import-controls>*,#financeImportCard .import-controls>*{min-width:0}
+ #bulkImportCard .import-controls .sub,#financeImportCard .import-controls .sub{grid-column:1/-1}
+ #bulkImportCard .import-controls button,#financeImportCard .import-controls button{min-height:44px;padding:10px 8px;white-space:normal}
+ .mobile-record-stats .delete-session{padding:7px 8px;font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -182,7 +209,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
     <div id="bulkPreview" style="display:none;margin-top:16px"></div>
   </div>
   <div class="card" style="margin-top:16px">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2>Список сессий</h2><div class="sub">Отфильтруйте записи, выгрузите таблицу или удалите отдельную сессию.</div></div><button class="button button-quiet" id="clearSessions" type="button">Удалить все сессии</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2>Список сессий</h2><div class="sub">Отфильтруйте записи, выгрузите таблицу или удалите отдельную сессию.</div></div><button class="button button-quiet" id="clearSessions" class="button button-quiet destructive-action" type="button">Удалить все сессии</button></div>
     <div class="session-toolbar"><input id="sessionSearch" type="search" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по сессиям"><select id="sessionSort" aria-label="Сортировка сессий"><option value="new">Сначала новые</option><option value="duration">По длительности / доходу</option><option value="account">По аккаунту</option><option value="game">По игре</option></select><select id="sessionRange" aria-label="Фильтр по периоду"><option value="all">За всё время</option><option value="30d">Последние 30 дней</option><option value="90d">Последние 90 дней</option></select><button class="button" id="exportSessionsCsv" type="button">Экспорт CSV</button></div><div id="sessionResultsSummary" class="sub"></div>
     <div id="sessionsTable" class="empty">Пока нет сессий. Импортируйте список прокатов из Rental Games.</div>
   </div>
@@ -210,7 +237,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   <div class="card" style="margin-top:16px" id="financeImportCard"><h2>Импорт финансовой истории RG</h2>
     <div class="sub">Вставьте таблицу из RG с шестью колонками: дата и время · описание операции · баланс до · количество · баланс после · сумма. Поддерживаются таблицы с разделителями |, табуляцией, Markdown и строки RG, где колонки разделены пробелами.</div>
     <textarea id="financeInput" rows="10" placeholder="2026-05-14 11:37:19 | Заявка обработана. | - | 41295 мин. | - | 2676 руб." style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
-    <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period" id="checkFinance" type="button" style="background:var(--accent);color:white;border:0">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period" id="clearFinanceData" type="button">Удалить финансовые данные</button><span class="sub" id="financeStatus">Данные пока не проверены</span></div>
+    <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period" id="checkFinance" type="button" style="background:var(--accent);color:white;border:0">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period destructive-action" id="clearFinanceData" type="button">Удалить финансовые данные</button><span class="sub" id="financeStatus">Данные пока не проверены</span></div>
     <div id="financePreview" style="display:none;margin-top:16px"></div>
   </div>
   <div class="finance-charts">
@@ -353,8 +380,8 @@ function renderSessions(){
  const query=(document.getElementById('sessionSearch')?.value||'').trim(),range=document.getElementById('sessionRange')?.value||'all';
  if(summary)summary.textContent=query||range!=='all'?'Показано '+rows.length+' из '+demoSessions.length+' сессий':demoSessions.length.toLocaleString('ru-RU')+' сессий';
  if(!rows.length){holder.className='empty';holder.textContent=demoSessions.length?'По выбранным условиям сессии не найдены.':'Пока нет сессий. Вставьте список выше и нажмите «Проверить данные».';return;}
- holder.className='tablewrap';
- holder.innerHTML='<table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Доход</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(x.startedAt)+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(x.duration)*3.5/60)+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>').join('')+'</tbody></table>';
+ holder.className='session-results';
+ holder.innerHTML='<div class="tablewrap desktop-session-table"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Доход</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(x.startedAt)+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(x.duration)*3.5/60)+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>').join('')+'</tbody></table></div><div class="mobile-session-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(x.startedAt)+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(x.duration)*3.5/60)+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></div></article>').join('')+'</div>';
  holder.querySelectorAll('[data-delete]').forEach(btn=>btn.addEventListener('click',()=>{const removed=demoSessions.find(x=>String(x.id)===btn.dataset.delete);demoSessions=demoSessions.filter(x=>String(x.id)!==btn.dataset.delete);saveSessions();showToast('Сессия удалена','Отменить',()=>{if(removed)demoSessions.push(removed);saveSessions();showToast('Сессия восстановлена');});}));
 }
 function exportSessionsCsv(){
@@ -392,7 +419,7 @@ function renderAccounts(accountStats) {
   holder.innerHTML = '<div class="account-list">'+accountRows.map(item => {
     const expanded = expandedAccounts.has(item.name);
     const gameTags = item.games.slice(0,5).map(game=>'<span class="account-game">'+escapeHtml(game)+'</span>').join('')+(item.games.length>5?'<span class="account-game">+'+(item.games.length-5)+'</span>':'');
-    const detail = expanded ? '<div class="account-detail"><div class="account-detail-head"><div><strong>История прокатов</strong><div class="sub">Последние записи этого аккаунта</div></div><span class="account-game">'+item.games.length+' игр</span></div><div class="account-games">'+gameTags+'</div><div class="tablewrap"><table class="session-table"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' сессий.</div>':'')+'</div>' : '';
+    const detail = expanded ? '<div class=\"tablewrap desktop-account-history\"><table class=\"session-table\"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div><div class=\"mobile-account-history\">'+item.rows.slice(0,20).map(row=>'<article class=\"mobile-record-card\"><div class=\"mobile-record-date\">'+escapeHtml(row.startedAt)+'</div><div class=\"mobile-record-field\"><span>Игра</span><strong>'+escapeHtml(row.game)+'</strong></div><div class=\"mobile-record-stats\"><span><small>Минуты</small><strong>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(row.duration)*3.5/60)+'</strong></span></div></article>').join('')+'</div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' сессий.</div>':'')+'</div>' : '';
     return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последний прокат: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Прокаты</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'История')+'</button></div>'+detail+'</article>';
   }).join('')+'</div>';
   holder.querySelectorAll('[data-account-toggle]').forEach(button=>button.addEventListener('click',()=>{
