@@ -252,6 +252,9 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 .account-chart-line{fill:none;stroke:var(--green);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
 .account-chart-point{fill:var(--surface);stroke:var(--green);stroke-width:3}
 @media(max-width:680px){.account-chart-shell{padding:10px 8px 5px}.account-chart-summary{gap:5px}.account-chart-summary>div{padding:8px 6px}.account-chart-summary span{font-size:9px}.account-chart-summary strong{font-size:11px}.account-monthly-svg text{font-size:10px}.account-monthly-svg .account-chart-y{font-size:9px}}
+
+/* RG Analytics v25.2 — finance period comparison */
+.finance-period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.finance-period-metric{min-width:0;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--surface2)}.finance-period-metric span,.finance-period-metric small{display:block;color:var(--muted);font-size:12px;line-height:1.4}.finance-period-metric strong{display:block;margin:7px 0;font-size:clamp(16px,2vw,22px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.finance-period-metric small{font-size:11px}@media(max-width:680px){.finance-period-grid{grid-template-columns:1fr;gap:8px}.finance-period-metric{padding:11px 13px}.finance-period-metric strong{font-size:18px}}
 </style>
 </head>
 <body>
@@ -345,6 +348,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
     <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period" id="checkFinance" type="button" style="background:var(--accent);color:white;border:0">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period destructive-action" id="clearFinanceData" type="button">Удалить финансовые данные</button><span class="sub" id="financeStatus">Данные пока не проверены</span></div>
     <div id="financePreview" style="display:none;margin-top:16px"></div>
   </div>
+  <div class="card finance-period-card" style="margin-top:16px"><h2>Сравнение финансовых периодов</h2><div class="sub" id="financePeriodCaption">Сравнение обработанных выплат и финансовых операций</div><div class="finance-period-grid"><div class="finance-period-metric"><span>Выплаты за период</span><strong id="financePeriodPayouts">—</strong><small id="financePeriodPayoutsDelta">—</small></div><div class="finance-period-metric"><span>Количество операций</span><strong id="financePeriodCount">—</strong><small id="financePeriodCountDelta">—</small></div><div class="finance-period-metric"><span>Изменение баланса</span><strong id="financePeriodBalanceChange">—</strong><small>По первым и последним остаткам периода</small></div></div></div>
   <div class="finance-charts">
     <div class="card"><h2>Баланс кошелька</h2><div class="sub">Последний остаток в каждом месяце</div><div id="financeBalanceChart"></div></div>
     <div class="card"><h2>Обработанные выплаты</h2><div class="sub">Суммы операций «Заявка обработана»</div><div id="financePayoutChart"></div></div>
@@ -824,6 +828,26 @@ function checkFinance() {
   });
 }
 function renderFinance(){
+  const mode=document.getElementById('globalPeriod')?.value||'30d',now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let start=null,end=null,prevStart=null,prevEnd=null,caption='За всё время';
+  if(mode==='30d'){start=new Date(today.getTime()-29*86400000);end=new Date(today.getTime()+86400000);prevStart=new Date(today.getTime()-59*86400000);prevEnd=start;caption='Последние 30 дней · сравнение с предыдущими 30 днями';}
+  else if(mode==='year'){start=new Date(now.getFullYear(),now.getMonth()-11,1);end=new Date(now.getFullYear(),now.getMonth()+1,1);prevStart=new Date(now.getFullYear(),now.getMonth()-23,1);prevEnd=start;caption='Последние 12 месяцев · сравнение с предыдущими 12 месяцами';}
+  const dateOf=x=>new Date(String(x.timestamp||'').replace(' ','T'));
+  const currentRows=mode==='all'?sorted:sorted.filter(x=>{const d=dateOf(x);return Number.isFinite(d.getTime())&&d>=start&&d<end;});
+  const previousRows=mode==='all'?[]:sorted.filter(x=>{const d=dateOf(x);return Number.isFinite(d.getTime())&&d>=prevStart&&d<prevEnd;});
+  const currentPayouts=currentRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0),previousPayouts=previousRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0);
+  const sumRows=rows=>rows.reduce((sum,x)=>sum+Number(x.amount||0),0),currentSum=sumRows(currentPayouts),previousSum=sumRows(previousPayouts);
+  const deltaText=(current,previous,unit='')=>{if(mode==='all')return 'Сравнение периодов отключено';if(!previous)return current?'Нет данных в предыдущем периоде':'Без изменений';const pct=(current-previous)/previous*100;return (pct>0?'+':'')+pct.toLocaleString('ru-RU',{maximumFractionDigits:1})+'% к предыдущему периоду';};
+  const setText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  setText('financePeriodCaption',caption);
+  setText('financePeriodPayouts',currentPayouts.length?money(currentSum):'0 ₽');
+  setText('financePeriodPayoutsDelta',deltaText(currentSum,previousSum));
+  setText('financePeriodCount',currentRows.length.toLocaleString('ru-RU'));
+  setText('financePeriodCountDelta',deltaText(currentRows.length,previousRows.length));
+  const periodBalances=currentRows.filter(x=>x.balanceAfter!==null&&x.balanceAfter!==undefined&&Number.isFinite(Number(x.balanceAfter))).sort((a,b)=>String(a.timestamp).localeCompare(String(b.timestamp)));
+  const balanceChange=periodBalances.length>1?Number(periodBalances[periodBalances.length-1].balanceAfter)-Number(periodBalances[0].balanceAfter):null;
+  setText('financePeriodBalanceChange',balanceChange===null?'Недостаточно данных':(balanceChange>0?'+':'')+balanceChange.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин.');
+
  const sorted=demoFinance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
  const balanceRows=sorted.filter(x=>x.balanceAfter!==null&&x.balanceAfter!==undefined&&Number.isFinite(Number(x.balanceAfter))),latestBalance=balanceRows.length?Number(balanceRows[balanceRows.length-1].balanceAfter):null;
  const payoutRows=sorted.filter(x=>/заявка обработана/i.test(x.description||'')&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0),payouts=payoutRows.reduce((s,x)=>s+Number(x.amount),0);
