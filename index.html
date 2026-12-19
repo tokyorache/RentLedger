@@ -280,7 +280,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
  <button type="button" id="mobileMore" aria-label="Открыть дополнительные разделы" aria-expanded="false"><span class="tab-icon">•••</span><span>Ещё</span></button>
 </nav>
 <div class="workspace"><header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" type="button" aria-label="Открыть меню">☰</button><div class="topbar-context">RG Analytics <span>/</span> <strong id="sectionContext">Главная</strong></div></div>
-<div class="topbar-actions"><select class="period global-period" id="globalPeriod" aria-label="Общий период"><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select><span class="topbar-state"><i class="status-dot"></i><span id="topbarStatus">Локальные данные</span></span><button class="button button-quiet" id="importBackupButton" type="button">Восстановить</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="exportBackup" type="button">Экспорт данных</button></div></header><main>
+<div class="topbar-actions"><select class="period global-period" id="globalPeriod" aria-label="Общий период"><option value="month">Текущий месяц</option><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select><span class="topbar-state"><i class="status-dot"></i><span id="topbarStatus">Локальные данные</span></span><button class="button button-quiet" id="importBackupButton" type="button">Восстановить</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="exportBackup" type="button">Экспорт данных</button></div></header><main>
 <section id="dashboard" class="section active">
 <div class="heading"><div><div class="eyebrow">Сводка работы</div><h1>Главная</h1><div class="sub">Данные использований и движения средств — в одном месте.</div></div><span class="period period-label" id="dashboardPeriodLabel">Последние 30 дней</span></div>
 <div class="grid dashboard-kpis">
@@ -599,6 +599,7 @@ function renderAnalytics() {
   const rows = demoSessions.filter(item => {
     const d = new Date(String(item.startedAt).replace(' ', 'T'));
     if (Number.isNaN(d.getTime())) return false;
+    if (mode === 'month') return d >= new Date(now.getFullYear(),now.getMonth(),1) && d < new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
     if (mode === '30d') return d >= new Date(today.getTime()-29*86400000) && d < new Date(today.getTime()+86400000);
     if (mode === 'year') return d >= new Date(now.getFullYear()-1,now.getMonth(),now.getDate()) && d <= now;
     return true;
@@ -690,7 +691,8 @@ function renderDerived(){
  const accountStats=sorted([...accounts].map(([n,r])=>[n,{count:r.length,minutes:r.reduce((s,x)=>s+Number(x.duration),0),income:r.reduce((s,x)=>s+Number(x.duration),0)*3.5/60,games:new Set(r.map(x=>x.game)).size}]));
  const mode=document.getElementById('globalPeriod')?.value||'30d',metricMode=document.getElementById('dashboardMetric')?.value||'income',now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
  let currentStart=null,currentEnd=null,previousStart=null,previousEnd=null;
- if(mode==='30d'){currentStart=new Date(today.getTime()-29*86400000);currentEnd=new Date(today.getTime()+86400000);previousStart=new Date(today.getTime()-59*86400000);previousEnd=currentStart;}
+ if(mode==='month'){currentStart=new Date(now.getFullYear(),now.getMonth(),1);currentEnd=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);previousStart=new Date(now.getFullYear(),now.getMonth()-1,1);previousEnd=new Date(now.getFullYear(),now.getMonth()-1,now.getDate()+1);}
+ else if(mode==='30d'){currentStart=new Date(today.getTime()-29*86400000);currentEnd=new Date(today.getTime()+86400000);previousStart=new Date(today.getTime()-59*86400000);previousEnd=currentStart;}
  else if(mode==='year'){currentStart=new Date(now.getFullYear(),now.getMonth()-11,1);currentEnd=new Date(now.getFullYear(),now.getMonth()+1,1);previousStart=new Date(now.getFullYear(),now.getMonth()-23,1);previousEnd=currentStart;}
  const validDate=x=>new Date(String(x.startedAt||'').replace(' ','T'));
  const inRange=(x,start,end)=>{const d=validDate(x);return Number.isFinite(d.getTime())&&d>=start&&d<end;};
@@ -708,18 +710,19 @@ function renderDerived(){
   el.textContent=sign+pct.toLocaleString('ru-RU',{maximumFractionDigits:1})+'% к предыдущему периоду';
  };
  delta('incomeDelta',income,prevIncome);delta('minutesDelta',mins,prevMins);delta('sessionsDelta',sessions.length,previous.length);delta('accountsDelta',active,prevAccounts);
- const key=d=>mode==='30d'?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+ const key=d=>(mode==='30d'||mode==='month')?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
  const aggregate=list=>{const out=new Map();list.forEach(x=>{const d=validDate(x),id=key(d),v=out.get(id)||{income:0,minutes:0,sessions:0};v.minutes+=Number(x.duration||0);v.income+=Number(x.duration||0)*3.5/60;v.sessions++;out.set(id,v);});return out;};
  const buckets=aggregate(sessions),priorBuckets=aggregate(previous),keys=[];
  if(mode==='30d')for(let i=29;i>=0;i--)keys.push(key(new Date(today.getTime()-i*86400000)));
+ else if(mode==='month')for(let d=new Date(currentStart);d<currentEnd;d.setDate(d.getDate()+1))keys.push(key(d));
  else if(mode==='year')for(let i=11;i>=0;i--)keys.push(key(new Date(now.getFullYear(),now.getMonth()-i,1)));
  else {const ds=sessions.map(validDate);if(ds.length){const first=ds.reduce((a,b)=>a<b?a:b),last=ds.reduce((a,b)=>a>b?a:b),d=new Date(first.getFullYear(),first.getMonth(),1),end=new Date(last.getFullYear(),last.getMonth(),1);while(d<=end){keys.push(key(d));d.setMonth(d.getMonth()+1);}}}
  const title=metricMode==='income'?'Расчётный доход':metricMode==='minutes'?'Минуты использования':'Количество сессий',unit=metricMode==='income'?'₽':metricMode==='minutes'?'мин.':'сессий',periodLabel=mode==='30d'?'Последние 30 дней':mode==='year'?'Последние 12 месяцев':'За всё время';
  const label=document.getElementById('dashboardPeriodLabel');if(label)label.textContent=periodLabel;
- document.getElementById('chartSubtitle').textContent=title+' · '+(mode==='30d'?'по дням':'по месяцам')+' · '+unit;
+ document.getElementById('chartSubtitle').textContent=title+' · '+((mode==='30d'||mode==='month')?'по дням':'по месяцам')+' · '+unit;
  document.getElementById('chartRangeSummary').textContent=periodLabel+' · '+sessions.length+' использований';
- const data=keys.map(id=>({id,label:mode==='30d'?id.slice(8,10)+'.'+id.slice(5,7):id.slice(5,7)+'.'+id.slice(2,4),value:(buckets.get(id)||{income:0,minutes:0,sessions:0})[metricMode]}));
- const priorValues=keys.map((id,i)=>mode==='all'?0:(priorBuckets.get(mode==='30d'?key(new Date(today.getTime()-59*86400000+i*86400000)):key(new Date(now.getFullYear(),now.getMonth()-23+i,1)))||{income:0,minutes:0,sessions:0})[metricMode]);
+ const data=keys.map(id=>({id,label:(mode==='30d'||mode==='month')?id.slice(8,10)+'.'+id.slice(5,7):id.slice(5,7)+'.'+id.slice(2,4),value:(buckets.get(id)||{income:0,minutes:0,sessions:0})[metricMode]}));
+ const priorValues=keys.map((id,i)=>mode==='all'?0:(priorBuckets.get(mode==='30d'?key(new Date(today.getTime()-59*86400000+i*86400000)):mode==='month'?key(new Date(now.getFullYear(),now.getMonth()-1,now.getDate()-Math.max(0,keys.length-1)+i)):key(new Date(now.getFullYear(),now.getMonth()-23+i,1)))||{income:0,minutes:0,sessions:0})[metricMode]);
  const legend=document.getElementById('chartLegend'),chart=document.getElementById('dashboardChart');
  if(chart)chart.innerHTML=(sessions.length||previous.length)?renderTrendSvg(data,'Динамика: '+title,'dashboardFill',metricMode,mode==='all'?null:priorValues):'<div class="empty trend-empty">Нет использований за выбранный период.</div>';
  if(legend)legend.innerHTML=(sessions.length||previous.length)?'<span class="legend-item"><i class="legend-swatch"></i>Текущий период</span>'+(mode==='all'?'':'<span class="legend-item"><i class="legend-swatch prior"></i>Предыдущий период</span>'):'';
@@ -837,7 +840,8 @@ function renderFinance(){
  const sorted=demoFinance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
   const mode=document.getElementById('globalPeriod')?.value||'30d',now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   let start=null,end=null,prevStart=null,prevEnd=null,caption='За всё время';
-  if(mode==='30d'){start=new Date(today.getTime()-29*86400000);end=new Date(today.getTime()+86400000);prevStart=new Date(today.getTime()-59*86400000);prevEnd=start;caption='Последние 30 дней · сравнение с предыдущими 30 днями';}
+  if(mode==='month'){start=new Date(now.getFullYear(),now.getMonth(),1);end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);prevStart=new Date(now.getFullYear(),now.getMonth()-1,1);prevEnd=new Date(now.getFullYear(),now.getMonth()-1,now.getDate()+1);caption='Текущий месяц · сравнение с аналогичным периодом прошлого месяца';}
+  else if(mode==='30d'){start=new Date(today.getTime()-29*86400000);end=new Date(today.getTime()+86400000);prevStart=new Date(today.getTime()-59*86400000);prevEnd=start;caption='Последние 30 дней · сравнение с предыдущими 30 днями';}
   else if(mode==='year'){start=new Date(now.getFullYear(),now.getMonth()-11,1);end=new Date(now.getFullYear(),now.getMonth()+1,1);prevStart=new Date(now.getFullYear(),now.getMonth()-23,1);prevEnd=start;caption='Последние 12 месяцев · сравнение с предыдущими 12 месяцами';}
   const dateOf=x=>new Date(String(x.timestamp||'').replace(' ','T'));
   const currentRows=mode==='all'?sorted:sorted.filter(x=>{const d=dateOf(x);return Number.isFinite(d.getTime())&&d>=start&&d<end;});
