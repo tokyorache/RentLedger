@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RG Analytics</title>
 <link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#13231d">
+<meta name="theme-color" content="#0d100e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RG Analytics">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -279,6 +279,73 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 .dashboard-trend-last-glow{fill:#f47721;opacity:.28;pointer-events:none}
 .dashboard-trend-last{fill:#ff8a36;stroke:#ffb16e;stroke-width:2;pointer-events:none}
 @media(max-width:680px){#dashboard .chart-card{padding:15px}.dashboard-trend-svg{min-height:205px}}
+
+/* RG Analytics v20 — unified dark graphite and orange visual system */
+:root{
+ --canvas:#0d100e;--surface:#141815;--surface2:#191f1b;--soft:#202822;
+ --text:#edf1ed;--muted:#89938c;--line:#29312b;
+ --accent:#f47721;--green:#f47721;--accentSoft:#2b1d13;
+ --amber:#e6a04e;--red:#ed7777;
+ --shadow:0 12px 32px #0005;--sidebar:#090c0a;--sideText:#edf1ed;--sideMuted:#89938c;
+ color-scheme:dark;
+}
+[data-theme=dark]{
+ --canvas:#0d100e;--surface:#141815;--surface2:#191f1b;--soft:#202822;
+ --text:#edf1ed;--muted:#89938c;--line:#29312b;
+ --accent:#f47721;--green:#f47721;--accentSoft:#2b1d13;
+ --amber:#e6a04e;--red:#ed7777;--shadow:0 12px 32px #0005;
+}
+html,body{background:var(--canvas);color:var(--text);color-scheme:dark}
+::selection{background:#f4772140;color:#fff}
+.topbar{background:color-mix(in srgb,#0d100e 91%,transparent);border-bottom-color:#252c27}
+.sidebar{background:#090c0a;border-right:1px solid #202722}
+.logo{background:#f47721;color:#1b1009;box-shadow:0 8px 22px #f4772128}
+nav button.active{background:#f477211b;color:#ff9a54;box-shadow:inset 3px 0 #f47721}
+nav button.active .nav-symbol,.nav-symbol{color:#f47721}
+.button,.account-toggle,.delete-session,.period,.history-filters select,.history-filters input,.formgrid input,.formgrid select,.session-toolbar input,.session-toolbar select,#bulkInput,#financeInput{
+ background:#171d19;color:#edf1ed;border-color:#303a32;
+}
+.button:hover,.account-toggle:hover,.delete-session:hover{border-color:#f47721;background:#211b16}
+.button-primary{background:#f47721;color:#1b1009;border-color:#f47721}
+.button-primary:hover{background:#ff8b3c;border-color:#ff8b3c}
+.card,.account-card,.account-row{background:#141815;border-color:#29312b;box-shadow:0 10px 28px #0003}
+.card:hover,.account-row:hover{border-color:#424b43}
+.kpi-icon,.activity-icon{background:#2b1d13;color:#ff9145}
+.kpi-card:nth-child(2) .kpi-icon,.kpi-card:nth-child(3) .kpi-icon,.kpi-card:nth-child(4) .kpi-icon{background:#211c17;color:#f5a15e}
+.account-stat{background:#191f1b;border-color:#29312b}
+.account-game,.history-type{background:#202822;color:#aab4ac}
+.rank-track,.analytics-barline{background:#28312a}
+.rank-track span,.analytics-barline span{background:#f47721}
+.analytics-table th,.preview-table th,.session-table th{color:#9aa49c}
+.analytics-table td,.preview-table td,.session-table td{border-color:#29312b}
+.tablewrap{border-color:#29312b;background:#141815}
+.empty{background:#171d19;border-color:#384239;color:#929c94}
+#bulkImportCard,#financeImportCard{background:linear-gradient(145deg,#141815,#1b1b16)}
+#bulkInput,#financeInput{background:#0f1411}
+.balance-panel{background:#171b18;border:1px solid #303a32}
+.balance-panel .pill{background:#f4772122;color:#ff9a54}
+.panel-link{color:#ff9145}
+.status-good,.warning{color:#f3a15e}
+.error{color:#ed7777}
+.delta.up,.delta.down{color:#f3a15e}
+.toast{background:#202722;border:1px solid #384239;color:#f3f5f3;box-shadow:0 16px 42px #0008}
+.toast button{color:#ff9a54;background:#f477211a}
+.mobile-tabbar{background:color-mix(in srgb,#111612 95%,transparent);border-top-color:#29312b;box-shadow:0 -8px 28px #0005}
+.mobile-tabbar button.active{background:#2b1d13;color:#ff9145}
+:focus-visible{outline-color:#f47721}
+textarea:focus,input:focus,select:focus{border-color:#f47721;box-shadow:0 0 0 3px #f4772124}
+#dashboard .chart-card{background:#101311!important}
+.trend-svg .trend-line,.trend-svg .trend-point{stroke:#f47721}
+.trend-svg .trend-point{fill:#151a16}
+.trend-svg .trend-area{opacity:.7}
+.trend-svg .gridline{stroke:#303831}
+.chart-legend .legend-swatch{background:#f47721}
+.chart-legend .legend-swatch.prior{background:#727b73;border-color:#727b73}
+@media(max-width:680px){
+ .mobile-tabbar{background:color-mix(in srgb,#111612 96%,transparent)}
+ .mobile-tabbar button.active{background:#2b1d13;color:#ff9145}
+}
+
 </style>
 </head>
 <body>
