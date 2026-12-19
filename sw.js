@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v5-v23';
+const CACHE_NAME = 'rg-analytics-shell-v6-v23-fix1';
 const SHELL_FILES = ['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
