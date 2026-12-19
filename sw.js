@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v17-v25-4-payout-insights';
+const CACHE_NAME = 'rg-analytics-shell-v18-current-month';
 const SHELL_FILES = ['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
