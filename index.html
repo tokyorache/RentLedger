@@ -36,8 +36,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 @media(max-width:900px){.global-period{min-width:112px}.finance-charts{grid-template-columns:1fr}}
 @media(max-width:680px){.topbar-actions .global-period{min-width:96px;width:96px;font-size:10px;padding:7px 5px}.lower{grid-template-columns:1fr}.chart-meta{flex-direction:column;gap:4px}.chart-legend{margin-left:10px}.finance-charts{grid-template-columns:1fr}.session-toolbar{grid-template-columns:1fr 1fr}.session-toolbar #sessionSearch{grid-column:1/-1}.session-toolbar #sessionSort,.session-toolbar #sessionRange{min-width:0}}
 
-@media (display-mode:standalone){.topbar{height:calc(68px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}.toast{bottom:calc(22px + env(safe-area-inset-bottom))}.sidebar{padding-top:calc(24px + env(safe-area-inset-top))}}
-@media (max-width:680px) and (display-mode:standalone){.topbar{height:calc(60px + env(safe-area-inset-top))}}
+@media (display-mode:standalone){main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}.toast{bottom:calc(22px + env(safe-area-inset-bottom))}.sidebar{padding-top:calc(24px + env(safe-area-inset-top))}}
 
 /* Mobile-first navigation and touch refinements — v21 */
 .mobile-tabbar{display:none}.sidebar-backup-tools{display:none}.sidebar-backup-tools[hidden]{display:none!important}
@@ -147,6 +146,9 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
  #bulkImportCard .import-controls button,#financeImportCard .import-controls button{min-height:44px;padding:10px 8px;white-space:normal}
  .mobile-record-stats .delete-session{padding:7px 8px;font-size:11px}
 }
+@media(max-width:680px){.desktop-history-table{display:none!important}.mobile-history-cards{display:block}}
+@media(min-width:681px){.mobile-history-cards{display:none!important}}
+@media (max-width:680px) and (display-mode:standalone){.topbar{height:calc(58px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 13px 0}}
 </style>
 </head>
 <body>
@@ -199,7 +201,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   <div class="card" id="bulkImportCard" style="margin-top:16px">
     <h2>Импорт прокатных сессий</h2>
     <div class="sub">Вставьте список целиком. Для каждой сессии укажите дату и время, длительность в минутах, логин аккаунта и игру. Можно также загрузить CSV или TSV.</div>
-    <textarea id="bulkInput" rows="12" placeholder="2026-12-01 15:00:46&#10;3&#10;yaroslavdem&#10;Battlefield 2042&#10;2026-12-01 18:38:33&#10;24&#10;yaroslavdem&#10;Grand Theft Auto V" style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
+    <textarea id="bulkInput" rows="12" placeholder="2026-12-01 15:00:46&#10;3&#10;yaroslavdem&#10;Battlefield 2042&#10;2026-12-01 18:38:33&#10;24&#10;yaroslavdem&#10;Grand Theft Auto V" style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
     <div class="import-controls">
       <input id="sessionImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="sessionFileButton" type="button">Загрузить CSV/TSV</button>
       <button class="period" id="checkBulk" type="button" style="background:var(--accent);color:white;border:0">Проверить данные</button>
@@ -209,7 +211,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
     <div id="bulkPreview" style="display:none;margin-top:16px"></div>
   </div>
   <div class="card" style="margin-top:16px">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2>Список сессий</h2><div class="sub">Отфильтруйте записи, выгрузите таблицу или удалите отдельную сессию.</div></div><button class="button button-quiet" id="clearSessions" class="button button-quiet destructive-action" type="button">Удалить все сессии</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2>Список сессий</h2><div class="sub">Отфильтруйте записи, выгрузите таблицу или удалите отдельную сессию.</div></div><button class="button button-quiet destructive-action" id="clearSessions" type="button">Удалить все сессии</button></div>
     <div class="session-toolbar"><input id="sessionSearch" type="search" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по сессиям"><select id="sessionSort" aria-label="Сортировка сессий"><option value="new">Сначала новые</option><option value="duration">По длительности / доходу</option><option value="account">По аккаунту</option><option value="game">По игре</option></select><select id="sessionRange" aria-label="Фильтр по периоду"><option value="all">За всё время</option><option value="30d">Последние 30 дней</option><option value="90d">Последние 90 дней</option></select><button class="button" id="exportSessionsCsv" type="button">Экспорт CSV</button></div><div id="sessionResultsSummary" class="sub"></div>
     <div id="sessionsTable" class="empty">Пока нет сессий. Импортируйте список прокатов из Rental Games.</div>
   </div>
@@ -236,7 +238,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   </div>
   <div class="card" style="margin-top:16px" id="financeImportCard"><h2>Импорт финансовой истории RG</h2>
     <div class="sub">Вставьте таблицу из RG с шестью колонками: дата и время · описание операции · баланс до · количество · баланс после · сумма. Поддерживаются таблицы с разделителями |, табуляцией, Markdown и строки RG, где колонки разделены пробелами.</div>
-    <textarea id="financeInput" rows="10" placeholder="2026-05-14 11:37:19 | Заявка обработана. | - | 41295 мин. | - | 2676 руб." style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
+    <textarea id="financeInput" rows="10" placeholder="2026-05-14 11:37:19 | Заявка обработана. | - | 41295 мин. | - | 2676 руб." style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
     <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period" id="checkFinance" type="button" style="background:var(--accent);color:white;border:0">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period destructive-action" id="clearFinanceData" type="button">Удалить финансовые данные</button><span class="sub" id="financeStatus">Данные пока не проверены</span></div>
     <div id="financePreview" style="display:none;margin-top:16px"></div>
   </div>
@@ -528,11 +530,16 @@ function renderHistory() {
   if(count)count.textContent=records.length.toLocaleString('ru-RU')+' записей';
   if(breakdown)breakdown.textContent=records.filter(x=>x.kind==='session').length+' прокатов · '+records.filter(x=>x.kind==='finance').length+' финансовых операций';
   if(!records.length){target.innerHTML='<div class="empty">По выбранным фильтрам записей нет.</div>';return;}
-  target.innerHTML='<div class="tablewrap"><table class="session-table"><thead><tr><th>Дата и время</th><th>Тип</th><th>Аккаунт / операция</th><th>Игра</th><th>Минуты</th><th>Сумма / доход</th></tr></thead><tbody>'+records.map(x=>{
+  const historyRows=records.map(x=>{
     if(x.kind==='session')return '<tr><td>'+escapeHtml(x.date)+'</td><td><span class="history-type">Прокат</span></td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(x.amount)+'</td></tr>';
     const f=x.source;
     return '<tr><td>'+escapeHtml(x.date)+'</td><td><span class="history-type">Финансы</span></td><td>'+escapeHtml(x.description)+'</td><td>—</td><td>'+escapeHtml(f.quantityRaw||'—')+'</td><td>'+escapeHtml(f.amountRaw||'—')+'</td></tr>';
-  }).join('')+'</tbody></table></div>';
+  }).join('');
+  const historyCards=records.map(x=>{
+    const finance=x.kind==='finance',f=x.source;
+    return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(x.date)+'</div><div class="mobile-record-field"><span>Тип</span><strong>'+(finance?'Финансовая операция':'Прокат')+'</strong></div><div class="mobile-record-field"><span>'+(finance?'Операция':'Аккаунт')+'</span><strong>'+escapeHtml(finance?x.description:x.account)+'</strong></div>'+(finance?'':'<div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div>')+'<div class="mobile-record-stats"><span><small>'+(finance?'Количество':'Минуты')+'</small><strong>'+escapeHtml(finance?(f.quantityRaw||'—'):x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1}))+'</strong></span><span><small>'+(finance?'Сумма':'Доход')+'</small><strong>'+escapeHtml(finance?(f.amountRaw||'—'):money(x.amount))+'</strong></span></div></article>';
+  }).join('');
+  target.innerHTML='<div class="tablewrap desktop-history-table"><table class="session-table"><thead><tr><th>Дата и время</th><th>Тип</th><th>Аккаунт / операция</th><th>Игра</th><th>Минуты</th><th>Сумма / доход</th></tr></thead><tbody>'+historyRows+'</tbody></table></div><div class="mobile-history-cards">'+historyCards+'</div>';
 }
 function renderDerived(){
  const totalMinutes=demoSessions.reduce((s,x)=>s+Number(x.duration||0),0),totalIncome=totalMinutes*3.5/60;
