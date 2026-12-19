@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RG Analytics">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
 <style>
 :root{--canvas:#f3f6f3;--surface:#fff;--surface2:#f8faf8;--soft:#edf2ee;--text:#19251f;--muted:#75817a;--line:#e2e8e2;--accent:#70d39b;--green:#188651;--accentSoft:#e5f5ec;--amber:#e2a947;--red:#cf5a5a;--shadow:0 12px 32px #1b30240d;--sidebar:#13231d;--sideText:#eff7f1;--sideMuted:#91a99a}
 [data-theme=dark]{--canvas:#111a16;--surface:#19231e;--surface2:#1d2923;--soft:#25342c;--text:#edf5ef;--muted:#9aaba0;--line:#314139;--green:#79dfa4;--accentSoft:#213c2d;--amber:#e6b25e;--red:#ed7777;--shadow:0 12px 32px #0003}
@@ -38,6 +38,13 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 
 @media (display-mode:standalone){.topbar{height:calc(68px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}.toast{bottom:calc(22px + env(safe-area-inset-bottom))}.sidebar{padding-top:calc(24px + env(safe-area-inset-top))}}
 @media (max-width:680px) and (display-mode:standalone){.topbar{height:calc(60px + env(safe-area-inset-top))}}
+
+/* Mobile-first navigation and touch refinements — v21 */
+.mobile-tabbar{display:none}.sidebar-backup-tools{display:none}
+@media(max-width:900px){.sidebar-backup-tools{display:grid;gap:8px;margin:12px 2px;padding:12px;border:1px solid #ffffff20;border-radius:13px;background:#ffffff09}.sidebar-backup-tools .topbar-state{display:flex;color:var(--sideMuted);font-size:11px}.sidebar-backup-tools .button{width:100%;min-height:42px;text-align:center;border-color:#ffffff24;background:#ffffff0d;color:#fff;font-size:12px}.sidebar-backup-tools .button-primary{background:var(--accent);border-color:var(--accent);color:#163323}.sidebar{overflow-y:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
+@media(max-width:680px){body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}main{padding:20px 13px calc(28px + env(safe-area-inset-bottom))}.topbar{height:58px;padding:0 13px}.topbar-actions{gap:6px}.topbar-actions .topbar-state,.topbar-actions #importBackupButton,.topbar-actions #importBackupFile,.topbar-actions #exportBackup{display:none!important}.mobile-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:18;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 7px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(18px);border-top:1px solid var(--line);box-shadow:0 -8px 26px #1020180c}.mobile-tabbar button{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:11px;background:transparent;color:var(--muted);font-size:10px;font-weight:650;cursor:pointer;touch-action:manipulation}.mobile-tabbar button .tab-icon{font-size:19px;line-height:1.15;font-weight:700}.mobile-tabbar button.active{background:var(--accentSoft);color:var(--green)}.mobile-tabbar button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}.heading h1{font-size:25px}.card,.account-card{border-radius:14px}.button,.account-toggle,.delete-session{min-height:40px}.toast{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100% - 24px)}.session-toolbar{gap:8px}.tablewrap{-webkit-overflow-scrolling:touch}}
+@media(min-width:681px){.mobile-tabbar{display:none!important}}
+@media(prefers-reduced-motion:reduce){.mobile-tabbar{backdrop-filter:none}}
 </style>
 </head>
 <body>
@@ -48,8 +55,16 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
  <nav id="nav" aria-label="Основная навигация">
   <button class="active" data-page="dashboard"><span class="nav-symbol">⌂</span>Главная</button><button data-page="sessions"><span class="nav-symbol">◷</span>Прокаты</button><button data-page="accounts"><span class="nav-symbol">◎</span>Аккаунты</button><button data-page="finance"><span class="nav-symbol">₽</span>Финансы</button><button data-page="analytics"><span class="nav-symbol">⌁</span>Аналитика</button><button data-page="history"><span class="nav-symbol">▤</span>История</button><button data-page="diagnostics"><span class="nav-symbol">✓</span>Диагностика</button>
  </nav><div class="sidebar-spacer"></div><div class="sidebar-card"><div class="sidebar-card-title">Ваши данные под контролем</div><div class="sidebar-card-copy">Данные хранятся в этом браузере.<br><span id="backupStatus">Резервная копия не создана</span></div></div>
+ <div class="sidebar-backup-tools" id="sidebarBackupTools" aria-label="Резервное копирование"></div>
  <div class="sidebar-footer"><span class="storage-status"><i class="status-dot" id="storageDot"></i><span id="storageStatus">Ожидает импорта</span></span><button class="iconbtn" id="theme" type="button" aria-label="Переключить тему">☾</button></div>
 </aside><button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Закрыть меню"></button>
+<nav class="mobile-tabbar" id="mobileTabbar" aria-label="Нижняя навигация">
+ <button type="button" data-mobile-page="dashboard" class="active" aria-current="page"><span class="tab-icon">⌂</span><span>Главная</span></button>
+ <button type="button" data-mobile-page="sessions"><span class="tab-icon">◷</span><span>Прокаты</span></button>
+ <button type="button" data-mobile-page="accounts"><span class="tab-icon">◎</span><span>Аккаунты</span></button>
+ <button type="button" data-mobile-page="finance"><span class="tab-icon">₽</span><span>Финансы</span></button>
+ <button type="button" id="mobileMore" aria-label="Открыть дополнительные разделы" aria-expanded="false"><span class="tab-icon">•••</span><span>Ещё</span></button>
+</nav>
 <div class="workspace"><header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" type="button" aria-label="Открыть меню">☰</button><div class="topbar-context">RG Analytics <span>/</span> <strong id="sectionContext">Главная</strong></div></div>
 <div class="topbar-actions"><select class="period global-period" id="globalPeriod" aria-label="Общий период"><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select><span class="topbar-state"><i class="status-dot"></i><span id="topbarStatus">Локальные данные</span></span><button class="button button-quiet" id="importBackupButton" type="button">Восстановить</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="exportBackup" type="button">Экспорт данных</button></div></header><main>
 <section id="dashboard" class="section active">
@@ -158,18 +173,27 @@ const navButtons=document.querySelectorAll('#nav button[data-page]');
 const sections=document.querySelectorAll('main .section');
 const sidebar=document.getElementById('sidebar'), sidebarBackdrop=document.getElementById('sidebarBackdrop');
 const pageTitles={dashboard:'Главная',sessions:'Прокаты',accounts:'Аккаунты',finance:'Финансы',analytics:'Аналитика',history:'История',diagnostics:'Диагностика'};
-function setMobileMenu(open){sidebar.classList.toggle('open',open);sidebarBackdrop.classList.toggle('show',open);document.body.style.overflow=open?'hidden':'';}
+function setMobileMenu(open){sidebar.classList.toggle('open',open);sidebarBackdrop.classList.toggle('show',open);document.body.style.overflow=open?'hidden':'';document.getElementById('mobileMore')?.setAttribute('aria-expanded',String(open));}
+const mobilePageButtons=document.querySelectorAll('#mobileTabbar [data-mobile-page]');
 function navigateTo(page,focusImport){
  const target=document.getElementById(page);if(!target)return;
- navButtons.forEach(x=>x.classList.toggle('active',x.dataset.page===page));sections.forEach(x=>x.classList.toggle('active',x.id===page));
+ navButtons.forEach(x=>{const active=x.dataset.page===page;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
+ mobilePageButtons.forEach(x=>{const active=x.dataset.mobilePage===page;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
+ sections.forEach(x=>x.classList.toggle('active',x.id===page));
  document.getElementById('sectionContext').textContent=pageTitles[page]||'Главная';
  try{localStorage.setItem('rg-analytics-active-page',page);}catch(e){}
  setMobileMenu(false);window.scrollTo({top:0,behavior:'smooth'});
  if(focusImport&&page==='sessions')setTimeout(()=>{document.getElementById('bulkImportCard')?.scrollIntoView({behavior:'smooth'});document.getElementById('bulkInput')?.focus({preventScroll:true});},220);
 }
 navButtons.forEach(x=>x.addEventListener('click',()=>navigateTo(x.dataset.page)));
+mobilePageButtons.forEach(x=>x.addEventListener('click',()=>navigateTo(x.dataset.mobilePage)));
+document.getElementById('mobileMore')?.addEventListener('click',()=>setMobileMenu(!sidebar.classList.contains('open')));
 document.querySelectorAll('[data-open-page]').forEach(x=>x.addEventListener('click',e=>{e.preventDefault();navigateTo(x.dataset.openPage,x.dataset.focusImport==='true');}));
 document.getElementById('menuToggle').addEventListener('click',()=>setMobileMenu(true));sidebarBackdrop.addEventListener('click',()=>setMobileMenu(false));
+const backupNodes=['topbarStatus','importBackupButton','importBackupFile','exportBackup'].map(id=>document.getElementById(id)).filter(Boolean);
+const backupTools=document.getElementById('sidebarBackupTools'),topbarActions=document.querySelector('.topbar-actions');
+function placeBackupTools(){const mobile=window.matchMedia('(max-width: 900px)').matches;backupNodes.forEach(node=>{if(mobile)backupTools.appendChild(node);else topbarActions.appendChild(node);});backupTools.hidden=!mobile;}
+placeBackupTools();window.addEventListener('resize',placeBackupTools);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setMobileMenu(false);});
 try{const saved=localStorage.getItem('rg-analytics-active-page');if(saved&&pageTitles[saved])navigateTo(saved,false);const p=localStorage.getItem('rg-analytics-period');if(['30d','year','all'].includes(p))document.getElementById('globalPeriod').value=p;}catch(e){}
 let toastTimer;
