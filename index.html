@@ -151,6 +151,20 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 @media (max-width:680px) and (display-mode:standalone){.topbar{height:calc(58px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 13px 0}}
 @media(max-width:680px){.finance-journal-desktop{display:none!important}.finance-journal-cards{display:block}}
 @media(min-width:681px){.finance-journal-cards{display:none!important}}
+
+/* Mobile layout corrections: history date fields and expanded account details */
+.history-filters,.history-filters label{min-width:0}
+.history-filters input[type="date"]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:680px){
+  .history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .history-filters label{width:100%;min-width:0}
+  .history-filters input,.history-filters select{min-width:0;max-width:100%;box-sizing:border-box}
+  .account-row-main{row-gap:12px}
+  .account-row .account-toggle{grid-column:1/-1;grid-row:auto;justify-self:end;min-width:104px}
+  .account-detail{margin-top:16px;padding-top:14px;clear:both}
+  .mobile-account-history{display:grid;gap:10px}
+  .mobile-account-history .mobile-record-card{margin:0}
+}
 </style>
 </head>
 <body>
@@ -159,14 +173,14 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
  <div class="brand"><span class="logo">RG</span><span>RG Analytics<small>Rental workspace</small></span></div>
  <div class="nav-label">Рабочее пространство</div>
  <nav id="nav" aria-label="Основная навигация">
-  <button class="active" data-page="dashboard"><span class="nav-symbol">⌂</span>Главная</button><button data-page="sessions"><span class="nav-symbol">◷</span>Прокаты</button><button data-page="accounts"><span class="nav-symbol">◎</span>Аккаунты</button><button data-page="finance"><span class="nav-symbol">₽</span>Финансы</button><button data-page="analytics"><span class="nav-symbol">⌁</span>Аналитика</button><button data-page="history"><span class="nav-symbol">▤</span>История</button><button data-page="diagnostics"><span class="nav-symbol">✓</span>Диагностика</button>
+  <button class="active" data-page="dashboard"><span class="nav-symbol">⌂</span>Главная</button><button data-page="sessions"><span class="nav-symbol">◷</span>Статистика</button><button data-page="accounts"><span class="nav-symbol">◎</span>Аккаунты</button><button data-page="finance"><span class="nav-symbol">₽</span>Финансы</button><button data-page="analytics"><span class="nav-symbol">⌁</span>Аналитика</button><button data-page="history"><span class="nav-symbol">▤</span>История</button><button data-page="diagnostics"><span class="nav-symbol">✓</span>Диагностика</button>
  </nav><div class="sidebar-spacer"></div><div class="sidebar-card"><div class="sidebar-card-title">Ваши данные под контролем</div><div class="sidebar-card-copy">Данные хранятся в этом браузере.<br><span id="backupStatus">Резервная копия не создана</span></div></div>
  <div class="sidebar-backup-tools" id="sidebarBackupTools" aria-label="Резервное копирование"></div>
  <div class="sidebar-footer"><span class="storage-status"><i class="status-dot" id="storageDot"></i><span id="storageStatus">Ожидает импорта</span></span><button class="iconbtn" id="theme" type="button" aria-label="Переключить тему">☾</button></div>
 </aside><button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Закрыть меню"></button>
 <nav class="mobile-tabbar" id="mobileTabbar" aria-label="Нижняя навигация">
  <button type="button" data-mobile-page="dashboard" class="active" aria-current="page"><span class="tab-icon">⌂</span><span>Главная</span></button>
- <button type="button" data-mobile-page="sessions"><span class="tab-icon">◷</span><span>Прокаты</span></button>
+ <button type="button" data-mobile-page="sessions"><span class="tab-icon">◷</span><span>Статистика</span></button>
  <button type="button" data-mobile-page="accounts"><span class="tab-icon">◎</span><span>Аккаунты</span></button>
  <button type="button" data-mobile-page="finance"><span class="tab-icon">₽</span><span>Финансы</span></button>
  <button type="button" id="mobileMore" aria-label="Открыть дополнительные разделы" aria-expanded="false"><span class="tab-icon">•••</span><span>Ещё</span></button>
@@ -174,25 +188,25 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 <div class="workspace"><header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" type="button" aria-label="Открыть меню">☰</button><div class="topbar-context">RG Analytics <span>/</span> <strong id="sectionContext">Главная</strong></div></div>
 <div class="topbar-actions"><select class="period global-period" id="globalPeriod" aria-label="Общий период"><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select><span class="topbar-state"><i class="status-dot"></i><span id="topbarStatus">Локальные данные</span></span><button class="button button-quiet" id="importBackupButton" type="button">Восстановить</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="exportBackup" type="button">Экспорт данных</button></div></header><main>
 <section id="dashboard" class="section active">
-<div class="heading"><div><div class="eyebrow">Сводка работы</div><h1>Главная</h1><div class="sub">Данные прокатов и движения средств — в одном месте.</div></div><span class="period period-label" id="dashboardPeriodLabel">Последние 30 дней</span></div>
+<div class="heading"><div><div class="eyebrow">Сводка работы</div><h1>Главная</h1><div class="sub">Данные использований и движения средств — в одном месте.</div></div><span class="period period-label" id="dashboardPeriodLabel">Последние 30 дней</span></div>
 <div class="grid dashboard-kpis">
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Доход от прокатов</span><span class="kpi-icon">↗</span></div><div class="metric">— ₽</div><div class="hint">Расчёт по тарифу 3,50 ₽/час</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Доход от использований</span><span class="kpi-icon">↗</span></div><div class="metric">— ₽</div><div class="hint">Расчёт по тарифу 3,50 ₽/час</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Получено выплатами</span><span class="kpi-icon">₽</span></div><div class="metric">Нет данных</div><div class="hint">Только обработанные выплаты</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Минуты проката</span><span class="kpi-icon">◷</span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="minutesDelta">—</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Количество прокатов</span><span class="kpi-icon">▤</span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="sessionsDelta">—</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Минуты использования</span><span class="kpi-icon">◷</span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="minutesDelta">—</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Количество использований</span><span class="kpi-icon">▤</span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="sessionsDelta">—</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Активные аккаунты</span><span class="kpi-icon">◎</span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="accountsDelta">—</div></div>
 </div>
 <div class="content">
- <div class="card chart-card"><div class="chart-head"><div><h2>Динамика прокатов</h2><div class="sub" id="chartSubtitle">Расчётный доход по дням · ₽</div></div><select class="period" id="dashboardMetric" aria-label="Показатель на графике"><option value="income">Расчётный доход</option><option value="minutes">Минуты проката</option><option value="sessions">Количество сессий</option></select></div><div class="chart-meta"><span class="chart-summary" id="chartRangeSummary">За выбранный период</span><span class="chart-summary" id="chartPeakSummary"></span></div><div class="chart-legend" id="chartLegend"></div><div id="dashboardChart" aria-live="polite"></div></div>
+ <div class="card chart-card"><div class="chart-head"><div><h2>Динамика использований</h2><div class="sub" id="chartSubtitle">Расчётный доход по дням · ₽</div></div><select class="period" id="dashboardMetric" aria-label="Показатель на графике"><option value="income">Расчётный доход</option><option value="minutes">Минуты использования</option><option value="sessions">Количество сессий</option></select></div><div class="chart-meta"><span class="chart-summary" id="chartRangeSummary">За выбранный период</span><span class="chart-summary" id="chartPeakSummary"></span></div><div class="chart-legend" id="chartLegend"></div><div id="dashboardChart" aria-live="polite"></div></div>
  <div class="card balance-panel"><div class="metric-label">Финансы RG</div><h2>Баланс кошелька</h2><div class="balance"><strong id="dashboardWallet">—</strong><span class="unit">минут</span></div><span class="pill">Последний подтверждённый остаток</span><div class="row"><span class="sub">Финансовые операции</span><strong id="dashboardFinanceCount">0</strong></div><a class="panel-link" href="#" data-open-page="finance">Открыть финансы →</a></div>
 </div>
-<div class="quick-actions"><button class="button button-primary" type="button" data-open-page="sessions" data-focus-import="true">＋ Добавить прокаты</button><button class="button" type="button" data-open-page="finance">Импортировать финансы</button><button class="button button-quiet" type="button" data-open-page="history">Открыть историю</button></div>
-<div class="lower"><div class="card"><h2>Лучшие аккаунты</h2><div class="sub">По расчётному доходу за период</div><div class="rank-list" id="topAccounts"></div></div><div class="card"><h2>Популярные игры</h2><div class="sub">По времени проката за период</div><div class="rank-list" id="topGames"></div></div><div class="card"><h2>Последняя активность</h2><div class="sub">Свежие записи из локальной базы</div><div class="activity-list" id="recentActivity"></div></div><div class="card"><h2>Ключевые сигналы</h2><div class="sub">Сводка по активности и длительности</div><div id="insightPanel" class="insight-list"></div></div></div>
+<div class="quick-actions"><button class="button button-primary" type="button" data-open-page="sessions" data-focus-import="true">＋ Импортировать данные использованияы</button><button class="button" type="button" data-open-page="finance">Импортировать финансы</button><button class="button button-quiet" type="button" data-open-page="history">Открыть историю</button></div>
+<div class="lower"><div class="card"><h2>Лучшие аккаунты</h2><div class="sub">По расчётному доходу за период</div><div class="rank-list" id="topAccounts"></div></div><div class="card"><h2>Популярные игры</h2><div class="sub">По времени использования за период</div><div class="rank-list" id="topGames"></div></div><div class="card"><h2>Последняя активность</h2><div class="sub">Свежие записи из локальной базы</div><div class="activity-list" id="recentActivity"></div></div><div class="card"><h2>Ключевые сигналы</h2><div class="sub">Сводка по активности и длительности</div><div id="insightPanel" class="insight-list"></div></div></div>
 </section>
 
 <section id="sessions" class="section">
   <div class="heading">
-    <div><div class="eyebrow">Учёт аренды</div><h1>Прокатные сессии</h1><div class="sub">Импортируйте историю прокатов списком и отслеживайте расчётный доход.</div></div>
+    <div><div class="eyebrow">Учёт аренды</div><h1>Статистика использования</h1><div class="sub">Импортируйте историю использований списком и отслеживайте расчётный доход.</div></div>
     <button class="period" id="showSessionForm">＋ Вставить список сессий</button>
   </div>
   <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -201,7 +215,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
     <div class="card"><div class="metric-label">Расчётный доход</div><div class="metric" id="sessionIncome">0,00 ₽</div><div class="hint">Тариф 3,50 ₽/час</div></div>
   </div>
   <div class="card" id="bulkImportCard" style="margin-top:16px">
-    <h2>Импорт прокатных сессий</h2>
+    <h2>Импорт сессий использования</h2>
     <div class="sub">Вставьте список целиком. Для каждой сессии укажите дату и время, длительность в минутах, логин аккаунта и игру. Можно также загрузить CSV или TSV.</div>
     <textarea id="bulkInput" rows="12" placeholder="2026-12-01 15:00:46&#10;3&#10;yaroslavdem&#10;Battlefield 2042&#10;2026-12-01 18:38:33&#10;24&#10;yaroslavdem&#10;Grand Theft Auto V" style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
     <div class="import-controls">
@@ -215,25 +229,25 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   <div class="card" style="margin-top:16px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2>Список сессий</h2><div class="sub">Отфильтруйте записи, выгрузите таблицу или удалите отдельную сессию.</div></div><button class="button button-quiet destructive-action" id="clearSessions" type="button">Удалить все сессии</button></div>
     <div class="session-toolbar"><input id="sessionSearch" type="search" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по сессиям"><select id="sessionSort" aria-label="Сортировка сессий"><option value="new">Сначала новые</option><option value="duration">По длительности / доходу</option><option value="account">По аккаунту</option><option value="game">По игре</option></select><select id="sessionRange" aria-label="Фильтр по периоду"><option value="all">За всё время</option><option value="30d">Последние 30 дней</option><option value="90d">Последние 90 дней</option></select><button class="button" id="exportSessionsCsv" type="button">Экспорт CSV</button></div><div id="sessionResultsSummary" class="sub"></div>
-    <div id="sessionsTable" class="empty">Пока нет сессий. Импортируйте список прокатов из Rental Games.</div>
+    <div id="sessionsTable" class="empty">Пока нет сессий. Импортируйте список использований из Rental Games.</div>
   </div>
 </section>
 
 <section id="accounts" class="section">
-  <div class="heading"><div><div class="eyebrow">Управление</div><h1>Аккаунты</h1><div class="sub">Сводка по каждому логину на основе импортированных прокатных сессий.</div></div></div>
+  <div class="heading"><div><div class="eyebrow">Управление</div><h1>Аккаунты</h1><div class="sub">Сводка по каждому логину на основе импортированных сессий использования.</div></div></div>
   <div class="card" style="margin-bottom:16px">
     <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:end">
       <label class="formgrid"><span class="sub">Поиск аккаунта или игры</span><input id="accountSearch" type="search" placeholder="Например, login или GTA V"></label>
-      <label class="formgrid"><span class="sub">Сортировка</span><select class="period" id="accountSort" style="width:100%"><option value="income">По доходу</option><option value="minutes">По минутам</option><option value="count">По количеству прокатов</option><option value="name">По логину А—Я</option><option value="recent">По последнему прокату</option></select></label>
+      <label class="formgrid"><span class="sub">Сортировка</span><select class="period" id="accountSort" style="width:100%"><option value="income">По доходу</option><option value="minutes">По минутам</option><option value="count">По количеству использований</option><option value="name">По логину А—Я</option><option value="recent">По последнему использованиеу</option></select></label>
       <div><div class="metric-label">Найдено аккаунтов</div><div class="metric" id="accountResultsCount">0</div></div>
     </div>
   </div>
   <div id="accountsContent"></div>
 </section>
 <section id="finance" class="section">
-  <div class="heading"><div><div class="eyebrow">Движение средств</div><h1>Финансы</h1><div class="sub">Финансовая история RG отдельно от расчётного дохода прокатов.</div></div></div>
+  <div class="heading"><div><div class="eyebrow">Движение средств</div><h1>Финансы</h1><div class="sub">Финансовая история RG отдельно от расчётного дохода использований.</div></div></div>
   <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
-    <div class="card"><div class="metric-label">Доход по прокатам</div><div class="metric" id="financeSessionIncome">0 ₽</div><div class="hint">Расчёт по тарифу 3,50 ₽/час</div></div>
+    <div class="card"><div class="metric-label">Доход по использованиям</div><div class="metric" id="financeSessionIncome">0 ₽</div><div class="hint">Расчёт по тарифу 3,50 ₽/час</div></div>
     <div class="card"><div class="metric-label">Баланс RG</div><div class="metric" id="financeWallet">Нет данных</div><div class="hint">Последний указанный остаток, мин.</div></div>
     <div class="card"><div class="metric-label">Обработанные выплаты</div><div class="metric" id="financePayouts">Нет данных</div><div class="hint">Только операции «Заявка обработана»</div></div>
     <div class="card"><div class="metric-label">Финансовые операции</div><div class="metric" id="financeCount">0</div><div class="hint">Импортированные строки</div></div>
@@ -252,16 +266,16 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   <p class="sub" style="margin-top:12px">Важно: баланс берётся из поля «баланс после», а не вычисляется сложением. Заявки на вывод не считаются полученными деньгами — учитываются только обработанные операции. Данные пока хранятся локально в этом браузере.</p>
 </section>
 <section id="analytics" class="section">
-  <div class="heading"><div><div class="eyebrow">Отчёты</div><h1>Аналитика</h1><div class="sub">Подробный анализ прокатов, аккаунтов и игр.</div></div>
+  <div class="heading"><div><div class="eyebrow">Отчёты</div><h1>Отчёт использования аккаунтов</h1><div class="sub">Подробный анализ использований, аккаунтов и игр.</div></div>
     
   </div>
   <div id="analyticsContent"></div>
 </section>
 <section id="history" class="section">
-  <div class="heading"><div><div class="eyebrow">Записи</div><h1>История</h1><div class="sub">Общий журнал прокатов и финансовых операций с фильтрами.</div></div></div>
+  <div class="heading"><div><div class="eyebrow">Записи</div><h1>История</h1><div class="sub">Общий журнал использований и финансовых операций с фильтрами.</div></div></div>
   <div class="card history-filters">
     <label><span class="sub">Поиск</span><input id="historySearch" type="search" placeholder="Логин, игра или описание операции"></label>
-    <label><span class="sub">Тип записи</span><select id="historyType" class="period"><option value="all">Все записи</option><option value="session">Прокаты</option><option value="finance">Финансы</option></select></label>
+    <label><span class="sub">Тип записи</span><select id="historyType" class="period"><option value="all">Все записи</option><option value="session">Использование</option><option value="finance">Финансы</option></select></label>
     <label><span class="sub">Аккаунт</span><select id="historyAccount" class="period"><option value="all">Все аккаунты</option></select></label>
     <label><span class="sub">С даты</span><input id="historyFrom" type="date"></label>
     <label><span class="sub">По дату</span><input id="historyTo" type="date"></label>
@@ -271,14 +285,14 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   <div class="history-summary"><span id="historyCount">0 записей</span><span id="historyBreakdown" class="sub"></span></div>
   <div class="card"><div id="historyFeed"></div></div>
 </section>
-<section id="diagnostics" class="section"><div class="heading"><div><div class="eyebrow">Контроль качества</div><h1>Диагностика</h1><div class="sub">Проверки текущего набора прокатных данных.</div></div></div><div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал импорта</h2><div class="sub">История подтверждённых импортов в этом браузере.</div><div id="importLogContent" class="empty">Импортов пока нет.</div></div></section>
+<section id="diagnostics" class="section"><div class="heading"><div><div class="eyebrow">Контроль качества</div><h1>Диагностика</h1><div class="sub">Проверки текущего набора данных использования.</div></div></div><div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал импорта</h2><div class="sub">История подтверждённых импортов в этом браузере.</div><div id="importLogContent" class="empty">Импортов пока нет.</div></div></section>
 </main></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 // Навигация между разделами
 const navButtons=document.querySelectorAll('#nav button[data-page]');
 const sections=document.querySelectorAll('main .section');
 const sidebar=document.getElementById('sidebar'), sidebarBackdrop=document.getElementById('sidebarBackdrop');
-const pageTitles={dashboard:'Главная',sessions:'Прокаты',accounts:'Аккаунты',finance:'Финансы',analytics:'Аналитика',history:'История',diagnostics:'Диагностика'};
+const pageTitles={dashboard:'Главная',sessions:'Использование',accounts:'Аккаунты',finance:'Финансы',analytics:'Аналитика',history:'История',diagnostics:'Диагностика'};
 function setMobileMenu(open){sidebar.classList.toggle('open',open);sidebarBackdrop.classList.toggle('show',open);document.body.style.overflow=open?'hidden':'';document.getElementById('mobileMore')?.setAttribute('aria-expanded',String(open));}
 const mobilePageButtons=document.querySelectorAll('#mobileTabbar [data-mobile-page]');
 function navigateTo(page,focusImport){
@@ -347,7 +361,7 @@ document.getElementById('importBackupFile').addEventListener('change', async e=>
     const goodSessions=data.sessions.every(x=>x&&typeof x.startedAt==='string'&&Number.isFinite(Number(x.duration))&&Number(x.duration)>0&&typeof x.account==='string'&&typeof x.game==='string');
     const goodFinance=data.finance.every(x=>x&&typeof x.timestamp==='string'&&typeof x.description==='string');
     if(!goodSessions||!goodFinance)throw new Error('В файле есть записи с неверной структурой.');
-    if(!confirm('Восстановить '+data.sessions.length+' прокатов и '+data.finance.length+' финансовых операций? Текущие данные будут заменены.'))return;
+    if(!confirm('Восстановить '+data.sessions.length+' использований и '+data.finance.length+' финансовых операций? Текущие данные будут заменены.'))return;
     demoSessions=data.sessions;demoFinance=data.finance;importLog=Array.isArray(data.importLog)?data.importLog:[];
     localStorage.setItem(STORAGE_KEY,JSON.stringify(demoSessions));localStorage.setItem(FINANCE_STORAGE_KEY,JSON.stringify(demoFinance));localStorage.setItem(IMPORT_LOG_KEY,JSON.stringify(importLog));localStorage.setItem('rg-analytics-last-backup',data.exportedAt||new Date().toISOString());
     renderSessions();renderDerived();renderFinance();renderImportLog();updateShellStatus();showToast('Резервная копия восстановлена');
@@ -417,14 +431,14 @@ function renderAccounts(accountStats) {
   if (count) count.textContent = accountRows.length.toLocaleString('ru-RU');
   const holder = document.getElementById('accountsContent');
   if (!accountRows.length) {
-    holder.innerHTML = '<div class="card empty">'+(accountStats.length ? 'По этому запросу аккаунты не найдены.' : 'Аккаунты появятся здесь после импорта прокатных сессий.')+'</div>';
+    holder.innerHTML = '<div class="card empty">'+(accountStats.length ? 'По этому запросу аккаунты не найдены.' : 'Аккаунты появятся здесь после импорта сессий использования.')+'</div>';
     return;
   }
   holder.innerHTML = '<div class="account-list">'+accountRows.map(item => {
     const expanded = expandedAccounts.has(item.name);
     const gameTags = item.games.slice(0,5).map(game=>'<span class="account-game">'+escapeHtml(game)+'</span>').join('')+(item.games.length>5?'<span class="account-game">+'+(item.games.length-5)+'</span>':'');
     const detail = expanded ? '<div class=\"tablewrap desktop-account-history\"><table class=\"session-table\"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div><div class=\"mobile-account-history\">'+item.rows.slice(0,20).map(row=>'<article class=\"mobile-record-card\"><div class=\"mobile-record-date\">'+escapeHtml(row.startedAt)+'</div><div class=\"mobile-record-field\"><span>Игра</span><strong>'+escapeHtml(row.game)+'</strong></div><div class=\"mobile-record-stats\"><span><small>Минуты</small><strong>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(row.duration)*3.5/60)+'</strong></span></div></article>').join('')+'</div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' сессий.</div>':'')+'</div>' : '';
-    return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последний прокат: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Прокаты</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'История')+'</button></div>'+detail+'</article>';
+    return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последний использование: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Использование</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'История')+'</button></div>'+detail+'</article>';
   }).join('')+'</div>';
   holder.querySelectorAll('[data-account-toggle]').forEach(button=>button.addEventListener('click',()=>{
     const name=button.getAttribute('data-account-toggle');
@@ -492,10 +506,10 @@ function renderAnalytics() {
     if(!list.length) return '<div class="empty">Нет данных за выбранный период</div>';
     const maxIncome=Math.max(1,...list.map(x=>x.income));
     const label=kind==='account'?'Аккаунт':'Игра';
-    return '<div class="tablewrap"><table class="analytics-table"><thead><tr><th>#</th><th>'+label+'</th><th>Прокаты</th><th>Минуты</th><th>Доход</th><th>₽ / прокат</th><th>Доля</th></tr></thead><tbody>'+list.map((x,i)=>'<tr><td class="analytics-rank">'+(i+1)+'</td><td><strong>'+escapeHtml(x.name||'—')+'</strong><div class="analytics-barline"><span style="width:'+(x.income/maxIncome*100)+'%"></span></div></td><td>'+x.count.toLocaleString('ru-RU')+'</td><td>'+x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(x.income)+'</td><td>'+money(x.avgIncome)+'</td><td>'+x.share.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%</td></tr>').join('')+'</tbody></table></div>';
+    return '<div class="tablewrap"><table class="analytics-table"><thead><tr><th>#</th><th>'+label+'</th><th>Использование</th><th>Минуты</th><th>Доход</th><th>₽ / использование</th><th>Доля</th></tr></thead><tbody>'+list.map((x,i)=>'<tr><td class="analytics-rank">'+(i+1)+'</td><td><strong>'+escapeHtml(x.name||'—')+'</strong><div class="analytics-barline"><span style="width:'+(x.income/maxIncome*100)+'%"></span></div></td><td>'+x.count.toLocaleString('ru-RU')+'</td><td>'+x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(x.income)+'</td><td>'+money(x.avgIncome)+'</td><td>'+x.share.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%</td></tr>').join('')+'</tbody></table></div>';
   };
-  const comboTable=comboRows.length?'<div class="tablewrap"><table class="analytics-table"><thead><tr><th>#</th><th>Аккаунт</th><th>Игра</th><th>Прокаты</th><th>Минуты</th><th>Доход</th></tr></thead><tbody>'+comboRows.map((x,i)=>{const parts=x.name.split('|||');return '<tr><td class="analytics-rank">'+(i+1)+'</td><td>'+escapeHtml(parts[0])+'</td><td>'+escapeHtml(parts[1])+'</td><td>'+x.count.toLocaleString('ru-RU')+'</td><td>'+x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(x.income)+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Нет данных</div>';
-  target.innerHTML='<div class="analytics-kpis"><div class="card"><div class="metric-label">Расчётный доход</div><div class="metric">'+money(income)+'</div><div class="hint">По прокатам за период</div></div><div class="card"><div class="metric-label">Средний доход с проката</div><div class="metric">'+money(averageIncome)+'</div><div class="hint">На одну сессию</div></div><div class="card"><div class="metric-label">Всего прокатов</div><div class="metric">'+rows.length.toLocaleString('ru-RU')+'</div><div class="hint">За выбранный период</div></div><div class="card"><div class="metric-label">Средняя длительность</div><div class="metric">'+average.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.</div><div class="hint">На один прокат</div></div></div><div class="card"><h2>Динамика расчётного дохода</h2><div class="sub">'+(mode==='30d'?'По дням':'По месяцам')+' · ₽</div>'+trend+'</div><div class="analytics-layout"><div class="card"><h2>Доходность аккаунтов</h2><div class="sub">Рейтинг по суммарному доходу; доля — от общего дохода периода</div>'+renderRankTable(accountRows,'account')+'</div><div class="card"><h2>Доходность игр</h2><div class="sub">Рейтинг по суммарному доходу; средний доход — на один прокат</div>'+renderRankTable(gameRows,'game')+'</div></div><div class="card" style="margin-top:16px"><h2>Самые доходные сочетания «аккаунт + игра»</h2><div class="sub">Топ-10 сочетаний по суммарному расчётному доходу за выбранный период</div>'+comboTable+'</div><p class="sub" style="margin-top:12px">Доход рассчитан по тарифу 3,50 ₽/час. Это выручка по прокатам, а не чистая прибыль: расходы и себестоимость в импортируемых данных не учитываются. Финансовые выплаты и баланс RG в эти показатели не включены.</p>';
+  const comboTable=comboRows.length?'<div class="tablewrap"><table class="analytics-table"><thead><tr><th>#</th><th>Аккаунт</th><th>Игра</th><th>Использование</th><th>Минуты</th><th>Доход</th></tr></thead><tbody>'+comboRows.map((x,i)=>{const parts=x.name.split('|||');return '<tr><td class="analytics-rank">'+(i+1)+'</td><td>'+escapeHtml(parts[0])+'</td><td>'+escapeHtml(parts[1])+'</td><td>'+x.count.toLocaleString('ru-RU')+'</td><td>'+x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(x.income)+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Нет данных</div>';
+  target.innerHTML='<div class="analytics-kpis"><div class="card"><div class="metric-label">Расчётный доход</div><div class="metric">'+money(income)+'</div><div class="hint">По использованиям за период</div></div><div class="card"><div class="metric-label">Средний доход с использования</div><div class="metric">'+money(averageIncome)+'</div><div class="hint">На одну сессию</div></div><div class="card"><div class="metric-label">Всего использований</div><div class="metric">'+rows.length.toLocaleString('ru-RU')+'</div><div class="hint">За выбранный период</div></div><div class="card"><div class="metric-label">Средняя длительность</div><div class="metric">'+average.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.</div><div class="hint">На один использование</div></div></div><div class="card"><h2>Динамика расчётного дохода</h2><div class="sub">'+(mode==='30d'?'По дням':'По месяцам')+' · ₽</div>'+trend+'</div><div class="analytics-layout"><div class="card"><h2>Доходность аккаунтов</h2><div class="sub">Рейтинг по суммарному доходу; доля — от общего дохода периода</div>'+renderRankTable(accountRows,'account')+'</div><div class="card"><h2>Доходность игр</h2><div class="sub">Рейтинг по суммарному доходу; средний доход — на один использование</div>'+renderRankTable(gameRows,'game')+'</div></div><div class="card" style="margin-top:16px"><h2>Самые доходные сочетания «аккаунт + игра»</h2><div class="sub">Топ-10 сочетаний по суммарному расчётному доходу за выбранный период</div>'+comboTable+'</div><p class="sub" style="margin-top:12px">Доход рассчитан по тарифу 3,50 ₽/час. Это выручка по использованиям, а не чистая прибыль: расходы и себестоимость в импортируемых данных не учитываются. Финансовые выплаты и баланс RG в эти показатели не включены.</p>';
 }
 
 function renderHistory() {
@@ -516,7 +530,7 @@ function renderHistory() {
   const to=document.getElementById('historyTo')?.value||'';
   const sort=document.getElementById('historySort')?.value||'new';
   const records=[
-    ...demoSessions.map(x=>({kind:'session',date:x.startedAt,account:x.account||'',game:x.game||'',description:'Прокат · '+(x.game||''),minutes:Number(x.duration)||0,amount:(Number(x.duration)||0)*3.5/60,source:x})),
+    ...demoSessions.map(x=>({kind:'session',date:x.startedAt,account:x.account||'',game:x.game||'',description:'Использование · '+(x.game||''),minutes:Number(x.duration)||0,amount:(Number(x.duration)||0)*3.5/60,source:x})),
     ...demoFinance.map(x=>({kind:'finance',date:x.timestamp||'',account:'',game:'',description:x.description||'Финансовая операция',minutes:null,amount:x.amount,source:x}))
   ].filter(x=>{
     if(type!=='all'&&x.kind!==type)return false;
@@ -530,16 +544,16 @@ function renderHistory() {
   const count=document.getElementById('historyCount');
   const breakdown=document.getElementById('historyBreakdown');
   if(count)count.textContent=records.length.toLocaleString('ru-RU')+' записей';
-  if(breakdown)breakdown.textContent=records.filter(x=>x.kind==='session').length+' прокатов · '+records.filter(x=>x.kind==='finance').length+' финансовых операций';
+  if(breakdown)breakdown.textContent=records.filter(x=>x.kind==='session').length+' использований · '+records.filter(x=>x.kind==='finance').length+' финансовых операций';
   if(!records.length){target.innerHTML='<div class="empty">По выбранным фильтрам записей нет.</div>';return;}
   const historyRows=records.map(x=>{
-    if(x.kind==='session')return '<tr><td>'+escapeHtml(x.date)+'</td><td><span class="history-type">Прокат</span></td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(x.amount)+'</td></tr>';
+    if(x.kind==='session')return '<tr><td>'+escapeHtml(x.date)+'</td><td><span class="history-type">Использование</span></td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(x.amount)+'</td></tr>';
     const f=x.source;
     return '<tr><td>'+escapeHtml(x.date)+'</td><td><span class="history-type">Финансы</span></td><td>'+escapeHtml(x.description)+'</td><td>—</td><td>'+escapeHtml(f.quantityRaw||'—')+'</td><td>'+escapeHtml(f.amountRaw||'—')+'</td></tr>';
   }).join('');
   const historyCards=records.map(x=>{
     const finance=x.kind==='finance',f=x.source;
-    return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(x.date)+'</div><div class="mobile-record-field"><span>Тип</span><strong>'+(finance?'Финансовая операция':'Прокат')+'</strong></div><div class="mobile-record-field"><span>'+(finance?'Операция':'Аккаунт')+'</span><strong>'+escapeHtml(finance?x.description:x.account)+'</strong></div>'+(finance?'':'<div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div>')+'<div class="mobile-record-stats"><span><small>'+(finance?'Количество':'Минуты')+'</small><strong>'+escapeHtml(finance?(f.quantityRaw||'—'):x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1}))+'</strong></span><span><small>'+(finance?'Сумма':'Доход')+'</small><strong>'+escapeHtml(finance?(f.amountRaw||'—'):money(x.amount))+'</strong></span></div></article>';
+    return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(x.date)+'</div><div class="mobile-record-field"><span>Тип</span><strong>'+(finance?'Финансовая операция':'Использование')+'</strong></div><div class="mobile-record-field"><span>'+(finance?'Операция':'Аккаунт')+'</span><strong>'+escapeHtml(finance?x.description:x.account)+'</strong></div>'+(finance?'':'<div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div>')+'<div class="mobile-record-stats"><span><small>'+(finance?'Количество':'Минуты')+'</small><strong>'+escapeHtml(finance?(f.quantityRaw||'—'):x.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1}))+'</strong></span><span><small>'+(finance?'Сумма':'Доход')+'</small><strong>'+escapeHtml(finance?(f.amountRaw||'—'):money(x.amount))+'</strong></span></div></article>';
   }).join('');
   target.innerHTML='<div class="tablewrap desktop-history-table"><table class="session-table"><thead><tr><th>Дата и время</th><th>Тип</th><th>Аккаунт / операция</th><th>Игра</th><th>Минуты</th><th>Сумма / доход</th></tr></thead><tbody>'+historyRows+'</tbody></table></div><div class="mobile-history-cards">'+historyCards+'</div>';
 }
@@ -573,34 +587,34 @@ function renderDerived(){
  if(mode==='30d')for(let i=29;i>=0;i--)keys.push(key(new Date(today.getTime()-i*86400000)));
  else if(mode==='year')for(let i=11;i>=0;i--)keys.push(key(new Date(now.getFullYear(),now.getMonth()-i,1)));
  else {const ds=sessions.map(validDate);if(ds.length){const first=ds.reduce((a,b)=>a<b?a:b),last=ds.reduce((a,b)=>a>b?a:b),d=new Date(first.getFullYear(),first.getMonth(),1),end=new Date(last.getFullYear(),last.getMonth(),1);while(d<=end){keys.push(key(d));d.setMonth(d.getMonth()+1);}}}
- const title=metricMode==='income'?'Расчётный доход':metricMode==='minutes'?'Минуты проката':'Количество сессий',unit=metricMode==='income'?'₽':metricMode==='minutes'?'мин.':'сессий',periodLabel=mode==='30d'?'Последние 30 дней':mode==='year'?'Последние 12 месяцев':'За всё время';
+ const title=metricMode==='income'?'Расчётный доход':metricMode==='minutes'?'Минуты использования':'Количество сессий',unit=metricMode==='income'?'₽':metricMode==='minutes'?'мин.':'сессий',periodLabel=mode==='30d'?'Последние 30 дней':mode==='year'?'Последние 12 месяцев':'За всё время';
  const label=document.getElementById('dashboardPeriodLabel');if(label)label.textContent=periodLabel;
  document.getElementById('chartSubtitle').textContent=title+' · '+(mode==='30d'?'по дням':'по месяцам')+' · '+unit;
- document.getElementById('chartRangeSummary').textContent=periodLabel+' · '+sessions.length+' прокатов';
+ document.getElementById('chartRangeSummary').textContent=periodLabel+' · '+sessions.length+' использований';
  const data=keys.map(id=>({id,label:mode==='30d'?id.slice(8,10)+'.'+id.slice(5,7):id.slice(5,7)+'.'+id.slice(2,4),value:(buckets.get(id)||{income:0,minutes:0,sessions:0})[metricMode]}));
  const priorValues=keys.map((id,i)=>mode==='all'?0:(priorBuckets.get(mode==='30d'?key(new Date(today.getTime()-59*86400000+i*86400000)):key(new Date(now.getFullYear(),now.getMonth()-23+i,1)))||{income:0,minutes:0,sessions:0})[metricMode]);
  const legend=document.getElementById('chartLegend'),chart=document.getElementById('dashboardChart');
- if(chart)chart.innerHTML=(sessions.length||previous.length)?renderTrendSvg(data,'Динамика: '+title,'dashboardFill',metricMode,mode==='all'?null:priorValues):'<div class="empty trend-empty">Нет прокатов за выбранный период.</div>';
+ if(chart)chart.innerHTML=(sessions.length||previous.length)?renderTrendSvg(data,'Динамика: '+title,'dashboardFill',metricMode,mode==='all'?null:priorValues):'<div class="empty trend-empty">Нет использований за выбранный период.</div>';
  if(legend)legend.innerHTML=(sessions.length||previous.length)?'<span class="legend-item"><i class="legend-swatch"></i>Текущий период</span>'+(mode==='all'?'':'<span class="legend-item"><i class="legend-swatch prior"></i>Предыдущий период</span>'):'';
  const peak=data.reduce((a,b)=>b.value>a.value?b:a,{value:0});document.getElementById('chartPeakSummary').innerHTML=peak.value?'Пик: <strong>'+escapeHtml(peak.label)+' · '+(metricMode==='income'?money(peak.value):peak.value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' '+unit)+'</strong>':'';
  const rank=(group,field)=>[...group].map(([name,rows])=>({name,value:rows.reduce((s,x)=>s+Number(x.duration||0),0)*(field==='income'?3.5/60:1)})).sort((a,b)=>b.value-a.value).slice(0,5);
  const draw=(items,field)=>items.length?items.map(x=>'<div class="rank-row"><span class="rank-name" title="'+escapeHtml(x.name)+'">'+escapeHtml(x.name)+'</span><span class="rank-value">'+(field==='income'?money(x.value):x.value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.')+'</span><div class="rank-track"><span style="width:'+Math.max(3,x.value/Math.max(1,items[0].value)*100)+'%"></span></div></div>').join(''):'<div class="empty">Нет данных за этот период.</div>';
  document.getElementById('topAccounts').innerHTML=draw(rank(groupBy(sessions,x=>x.account),'income'),'income');document.getElementById('topGames').innerHTML=draw(rank(groupBy(sessions,x=>x.game),'minutes'),'minutes');
- const recent=[...demoSessions.map(x=>({date:x.startedAt,icon:'◷',title:(x.game||'Прокат')+' · '+(x.account||'')})),...demoFinance.map(x=>({date:x.timestamp,icon:'₽',title:x.description||'Финансовая операция'}))].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,4);
+ const recent=[...demoSessions.map(x=>({date:x.startedAt,icon:'◷',title:(x.game||'Использование')+' · '+(x.account||'')})),...demoFinance.map(x=>({date:x.timestamp,icon:'₽',title:x.description||'Финансовая операция'}))].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,4);
  document.getElementById('recentActivity').innerHTML=recent.length?recent.map(x=>{const d=new Date(String(x.date||'').replace(' ','T'));return '<div class="activity-item"><span class="activity-icon">'+x.icon+'</span><span class="activity-title" title="'+escapeHtml(x.title)+'">'+escapeHtml(x.title)+'</span><time class="activity-time">'+(Number.isFinite(d.getTime())?d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'—')+'</time></div>';}).join(''):'<div class="empty">Активность появится после импорта данных.</div>';
  const weekday=['вс','пн','вт','ср','чт','пт','сб'],weekdayCounts=Array(7).fill(0);sessions.forEach(x=>{const d=validDate(x);if(Number.isFinite(d.getTime()))weekdayCounts[d.getDay()]++;});
  const peakDay=weekdayCounts.indexOf(Math.max(0,...weekdayCounts)),lastThirty=new Date(today.getTime()-29*86400000),lastForAccount=new Map();
  demoSessions.forEach(x=>{const d=validDate(x),old=lastForAccount.get(x.account);if(Number.isFinite(d.getTime())&&(!old||d>old))lastForAccount.set(x.account,d);});
  const inactive=[...lastForAccount.values()].filter(d=>d<lastThirty).length,longest=sessions.reduce((a,x)=>Number(x.duration)>Number(a?.duration||0)?x:a,null);
- const insight=document.getElementById('insightPanel');if(insight)insight.innerHTML=sessions.length?'<div class="insight-item"><span>Самый активный день недели</span><strong>'+weekday[peakDay]+' · '+weekdayCounts[peakDay]+' прокатов</strong></div><div class="insight-item"><span>Аккаунты без прокатов 30+ дней</span><strong>'+inactive+'</strong></div><div class="insight-item"><span>Самая длинная сессия периода</span><strong>'+(longest?escapeHtml(longest.account)+' · '+Number(longest.duration).toLocaleString('ru-RU')+' мин.':'—')+'</strong></div>':'<div class="empty">Сводка появится после импорта прокатов.</div>';
+ const insight=document.getElementById('insightPanel');if(insight)insight.innerHTML=sessions.length?'<div class="insight-item"><span>Самый активный день недели</span><strong>'+weekday[peakDay]+' · '+weekdayCounts[peakDay]+' использований</strong></div><div class="insight-item"><span>Аккаунты без использований 30+ дней</span><strong>'+inactive+'</strong></div><div class="insight-item"><span>Самая длинная сессия периода</span><strong>'+(longest?escapeHtml(longest.account)+' · '+Number(longest.duration).toLocaleString('ru-RU')+' мин.':'—')+'</strong></div>':'<div class="empty">Сводка появится после импорта использований.</div>';
  const totalLong=demoSessions.filter(x=>Number(x.duration)>=120).length;if(insight&&sessions.length)insight.innerHTML+='<div class="insight-item"><span>Сессии от 2 часов за всё время</span><strong>'+totalLong+'</strong></div>';
  document.getElementById('financeSessionIncome').textContent=money(totalMinutes*3.5/60);renderFinance();renderAccounts(accountStats);renderAnalytics();renderHistory();
  const dup=groupBy(demoSessions,sessionKey),dups=[...dup.values()].reduce((n,r)=>n+(r.length>1?r.length-1:0),0);
- document.getElementById('diagnosticsContent').innerHTML='<div class="card"><div class="row"><span>Импортированные прокатные записи</span><strong>'+demoSessions.length+'</strong></div><div class="row"><span>Повторяющиеся записи прокатов</span><strong class="'+(dups?'warning':'status-good')+'">'+dups+'</strong></div><div class="row"><span>Финансовые операции</span><strong>'+demoFinance.length+'</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>'+countFinanceDuplicates()+'</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="'+(demoFinance.every(x=>x.timestamp&&x.description)?'status-good':'warning')+'">'+(demoFinance.every(x=>x.timestamp&&x.description)?'Пройдена':'Есть проблемы')+'</strong></div></div>';
+ document.getElementById('diagnosticsContent').innerHTML='<div class="card"><div class="row"><span>Импортированные использованиеные записи</span><strong>'+demoSessions.length+'</strong></div><div class="row"><span>Повторяющиеся записи использований</span><strong class="'+(dups?'warning':'status-good')+'">'+dups+'</strong></div><div class="row"><span>Финансовые операции</span><strong>'+demoFinance.length+'</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>'+countFinanceDuplicates()+'</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="'+(demoFinance.every(x=>x.timestamp&&x.description)?'status-good':'warning')+'">'+(demoFinance.every(x=>x.timestamp&&x.description)?'Пройдена':'Есть проблемы')+'</strong></div></div>';
  renderImportLog();updateShellStatus();
 }
 function updateBackupStatus(){const el=document.getElementById('backupStatus');if(!el)return;try{const stamp=localStorage.getItem('rg-analytics-last-backup');if(!stamp)el.textContent='Резервная копия не создана';else{const date=new Date(stamp),stale=Date.now()-date.getTime()>30*86400000;el.textContent=(stale?'Обновите копию · ':'Копия создана · ')+date.toLocaleDateString('ru-RU');}}catch(e){el.textContent='Создайте резервную копию перед переносом';}}
-function updateShellStatus(){updateBackupStatus();const yes=demoSessions.length>0||demoFinance.length>0,dot=document.getElementById('storageDot');dot?.classList.toggle('has-data',yes);const label=document.getElementById('storageStatus');if(label)label.textContent=yes?'Данные сохранены':'Ожидает импорта';const top=document.getElementById('topbarStatus');if(top)top.textContent=yes?demoSessions.length+' прокатов · '+demoFinance.length+' операций':'Локальное хранилище';}
+function updateShellStatus(){updateBackupStatus();const yes=demoSessions.length>0||demoFinance.length>0,dot=document.getElementById('storageDot');dot?.classList.toggle('has-data',yes);const label=document.getElementById('storageStatus');if(label)label.textContent=yes?'Данные сохранены':'Ожидает импорта';const top=document.getElementById('topbarStatus');if(top)top.textContent=yes?demoSessions.length+' использований · '+demoFinance.length+' операций':'Локальное хранилище';}
 function parseAmount(raw, unit) {
   const value = String(raw || '').trim().replace(/\s/g, '').replace(',', '.');
   if (!value || value === '-') return null;
@@ -723,7 +737,7 @@ document.getElementById('clearFinanceInput').addEventListener('click',()=>{docum
 document.getElementById('clearFinanceData').addEventListener('click',()=>{if(confirm('Удалить все импортированные финансовые операции из локальной базы?')){demoFinance=[];localStorage.removeItem(FINANCE_STORAGE_KEY);renderFinance();renderDerived();document.getElementById('financeStatus').textContent='Финансовые данные удалены.';showToast('Финансовые данные удалены');}});
 function parseBulk(input) {
  const lines=input.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),records=[],errors=[];
- if(!lines.length)return{records,errors:['Поле пустое. Вставьте данные из истории прокатов.']};
+ if(!lines.length)return{records,errors:['Поле пустое. Вставьте данные из истории использований.']};
  const delimiters=['\t',';','|',','],delimiter=delimiters.find(d=>parseDelimitedLine(lines[0],d).length>=4);
  const add=(dateText,durationRaw,account,game,row)=>{
   const duration=Number(String(durationRaw||'').replace(',','.')),m=String(dateText||'').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})$/);
@@ -740,7 +754,7 @@ function parseBulk(input) {
   const ix={date:head.findIndex(x=>/дата|время|date|start/.test(x)),duration:head.findIndex(x=>/мин|длит|duration|minutes/.test(x)),account:head.findIndex(x=>/аккаунт|логин|account|login/.test(x)),game:head.findIndex(x=>/игр|game/.test(x))};
   const hasHeader=Object.values(ix).every(x=>x>=0),col=hasHeader?ix:{date:0,duration:1,account:2,game:3};
   rows.slice(hasHeader?1:0).forEach((row,i)=>{const n=i+(hasHeader?2:1);if(Math.max(col.date,col.duration,col.account,col.game)>=row.length){errors.push('Строка '+n+': не хватает колонок. Нужны дата, длительность, аккаунт и игра.');return;}add(row[col.date],row[col.duration],row[col.account],row[col.game],n);});
-  if(!records.length&&!errors.length)errors.push('В файле нет строк прокатов.');
+  if(!records.length&&!errors.length)errors.push('В файле нет строк использований.');
   return{records,errors};
  }
  const remainder=lines.length%4;if(remainder)errors.push('После удаления пустых строк осталось '+lines.length+' строк. В конце неполный блок из '+remainder+' строк.');
@@ -797,7 +811,7 @@ function checkBulk() {
     });
     const duplicateCount=parsedBatch.length-parsedBatch.filter((item,index)=>!known.has(sessionKey(item))&&parsedBatch.findIndex(other=>sessionKey(other)===sessionKey(item))===index).length;
     toAdd.forEach(item => demoSessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ...item }));
-    recordImport('Прокаты',parsedBatch.length+result.errors.length,toAdd.length,duplicateCount,result.errors.length);
+    recordImport('Использование',parsedBatch.length+result.errors.length,toAdd.length,duplicateCount,result.errors.length);
     saveSessions(); updateShellStatus();
     status.textContent = 'Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.';
     preview.innerHTML = `<p class="status-good"><strong>Импорт завершён.</strong> Добавлено записей: ${toAdd.length}.</p>`;
@@ -815,7 +829,7 @@ document.getElementById('clearBulk').addEventListener('click', () => {
   parsedBatch = []; checkedBulkText=null;
 });
 document.getElementById('clearSessions').addEventListener('click', () => {
-  if(confirm('Удалить все прокатные сессии из локальной базы?')){const previous=demoSessions.slice();demoSessions=[];saveSessions();showToast('Все прокатные сессии удалены','Отменить',()=>{demoSessions=previous;saveSessions();showToast('Сессии восстановлены');});}
+  if(confirm('Удалить все использованиеные сессии из локальной базы?')){const previous=demoSessions.slice();demoSessions=[];saveSessions();showToast('Все использованиеные сессии удалены','Отменить',()=>{demoSessions=previous;saveSessions();showToast('Сессии восстановлены');});}
 });
 renderSessions();
 const accountSearchControl = document.getElementById('accountSearch');
