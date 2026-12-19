@@ -176,17 +176,26 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   .history-filters label:nth-child(5){
     grid-column:1/-1!important;
   }
-  .history-filters input[type="date"]{
+  .history-filters label:nth-child(4),
+  .history-filters label:nth-child(5){
+    grid-column:1/-1!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  .history-filters label:nth-child(4) input[type="date"],
+  .history-filters label:nth-child(5) input[type="date"]{
     display:block!important;
     width:100%!important;
     min-width:0!important;
     max-width:100%!important;
+    min-inline-size:0!important;
+    max-inline-size:100%!important;
+    inline-size:100%!important;
     box-sizing:border-box!important;
-    padding:9px 10px!important;
+    flex:0 1 auto!important;
+    margin:0!important;
+    padding:9px 11px!important;
     font-size:16px!important;
-    text-align:left!important;
-    -webkit-appearance:auto;
-    appearance:auto;
   }
   .account-row-main{
     display:flex!important;
