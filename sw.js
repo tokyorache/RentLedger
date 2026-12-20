@@ -1,9 +1,22 @@
-const CACHE_NAME = 'rg-analytics-shell-v26-review-3';
+const CACHE_NAME = 'rg-analytics-shell-v27-modules';
 const SHELL_FILES = [
   './',
   './index.html',
   './styles.css',
   './rg-core.js',
+  './core.js',
+  './ui.js',
+  './events.js',
+  './selectors.js',
+  './charts.js',
+  './store.js',
+  './views/dashboard.js',
+  './views/accounts.js',
+  './views/analytics.js',
+  './views/history.js',
+  './views/finance.js',
+  './views/sessions.js',
+  './views/diagnostics.js',
   './app.js',
   './manifest.webmanifest',
   './icon.svg',

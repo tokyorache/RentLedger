@@ -138,8 +138,7 @@
 </section>
 <section id="diagnostics" class="section"><div class="heading"><div><div class="eyebrow">Контроль качества</div><h1>Диагностика</h1><div class="sub">Проверки текущего набора данных сессий.</div></div></div><div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал импорта</h2><div class="sub">История подтверждённых импортов в этом браузере.</div><div id="importLogContent" class="empty">Импортов пока нет.</div></div></section>
 </main></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./rg-core.js"></script>
-<script src="./app.js"></script>
+<script type="module" src="./app.js"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

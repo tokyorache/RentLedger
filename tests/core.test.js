@@ -1,8 +1,6 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const core = require('../rg-core.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import core from '../core.js';
 
 function local(y, m, d, hh = 0, mm = 0) {
   return new Date(y, m - 1, d, hh, mm);
