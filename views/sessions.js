@@ -89,7 +89,7 @@ export function checkBulk() {
       if(!toAdd.length){ status.textContent='Новых сессий нет — импортировать нечего.'; return; }
       toAdd.forEach(item => state.sessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ...item }));
       if(!saveSessions()){ status.textContent='Не удалось сохранить сессии.'; emitDataChanged(); return; }
-      recordImport('Сессия',parsedBatch.length+result.errors.length,toAdd.length,duplicateCount,result.errors.length);
+      if(!recordImport('Сессия',parsedBatch.length+result.errors.length,toAdd.length,duplicateCount,result.errors.length)){ resetSessionsImportState('Сессии сохранены, но журнал импорта записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
       status.textContent = 'Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.';
       preview.innerHTML = `<p class="status-good"><strong>Импорт завершён.</strong> Добавлено записей: ${toAdd.length}.</p>`;
       document.getElementById('bulkInput').value = '';

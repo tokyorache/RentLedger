@@ -47,7 +47,7 @@ export function checkFinance() {
       if(!add.length){ status.textContent='Новых финансовых операций нет — импортировать нечего.'; return; }
       add.forEach(x=>state.finance.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),...x}));
       if(!saveFinance()){ status.textContent='Не удалось сохранить финансовые операции.'; emitDataChanged(); return; }
-      recordImport('Финансы',parsedFinanceBatch.length+result.errors.length,add.length,duplicateCount,result.errors.length);
+      if(!recordImport('Финансы',parsedFinanceBatch.length+result.errors.length,add.length,duplicateCount,result.errors.length)){ resetFinanceImportState('Финансовые операции сохранены, но журнал импорта записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
       status.textContent=`Импорт завершён: добавлено ${add.length} операций.`;
       box.innerHTML=`<p class="status-good"><strong>Импорт завершён.</strong> Добавлено операций: ${add.length}.</p>`;
       document.getElementById('financeInput').value='';
