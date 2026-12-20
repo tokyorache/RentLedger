@@ -5,5 +5,6 @@
   "description": "Локальный PWA-учёт сессий и финансов RentalGames",
   "scripts": {
     "test": "node --test tests/*.test.js"
-  }
+  },
+  "type": "module"
 }
