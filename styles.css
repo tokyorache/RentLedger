@@ -21,7 +21,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 .insight-list{display:grid;gap:10px;margin-top:13px}.insight-item{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid var(--line);padding:9px 0}.insight-item:last-child{border:0}.insight-item span{font-size:11px;color:var(--muted)}.insight-item strong{font-size:12px;text-align:right}
 .toast button{border:0;background:#ffffff1a;color:var(--accent);border-radius:7px;padding:5px 8px;margin-left:12px;font-weight:700;cursor:pointer}
 @media(max-width:900px){.global-period{min-width:112px}.finance-charts{grid-template-columns:1fr}}
-@media(max-width:680px){.topbar-actions .global-period{min-width:96px;width:96px;font-size:10px;padding:7px 5px}.lower{grid-template-columns:1fr}.chart-meta{flex-direction:column;gap:4px}.chart-legend{margin-left:10px}.finance-charts{grid-template-columns:1fr}.session-toolbar{grid-template-columns:1fr 1fr}.session-toolbar #sessionSearch{grid-column:1/-1}.session-toolbar #sessionSort,.session-toolbar #sessionRange{min-width:0}}
+@media(max-width:680px){.topbar-actions .global-period{min-width:112px;width:112px;font-size:10px;padding:7px 5px}.lower{grid-template-columns:1fr}.chart-meta{flex-direction:column;gap:4px}.chart-legend{margin-left:10px}.finance-charts{grid-template-columns:1fr}.session-toolbar{grid-template-columns:1fr 1fr}.session-toolbar #sessionSearch{grid-column:1/-1}.session-toolbar #sessionSort,.session-toolbar #sessionRange{min-width:0}}
 
 @media (display-mode:standalone){main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}.toast{bottom:calc(22px + env(safe-area-inset-bottom))}.sidebar{padding-top:calc(24px + env(safe-area-inset-top))}}
 
@@ -165,10 +165,10 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
   }
   .history-filters input[type="date"]{
     display:block!important;
-    width:0!important;
+    width:100%!important;
     min-width:0!important;
     max-width:100%!important;
-    flex:1 1 100%!important;
+    flex:0 0 auto!important;
     align-self:stretch!important;
     box-sizing:border-box!important;
     margin:0!important;

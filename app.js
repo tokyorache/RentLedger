@@ -3,7 +3,8 @@
 import core from './core.js';
 import {
   state, loadState, saveSessions, saveFinance,
-  replaceFromBackup, setStorageProblemHandler, markBackupExported, getLastBackupStamp
+  replaceFromBackup, setStorageProblemHandler, setStorageConflictHandler,
+  markBackupExported, getLastBackupStamp, ACCOUNT_STORAGE_KEYS, getQuarantineEntries
 } from './store.js';
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
@@ -18,6 +19,11 @@ import { renderDiagnostics } from './views/diagnostics.js';
 const { validateBackup } = core;
 
 setStorageProblemHandler(message => showToast(message));
+setStorageConflictHandler(() => {
+  showToast('Данные изменены в другой вкладке. Загружены актуальные данные.');
+  loadState();
+  emitDataChanged();
+});
 const storageWarnings = loadState();
 
 // Навигация между разделами
@@ -101,6 +107,32 @@ function renderAll(){
   renderFinance(); renderSessions(); renderDiagnostics(); updateShellStatus();
 }
 document.addEventListener(DATA_CHANGED, renderAll);
+
+let storageRefreshTimer;
+window.addEventListener('storage', event => {
+  if (!event || event.storageArea !== localStorage) return;
+  if (event.key !== null && !ACCOUNT_STORAGE_KEYS.includes(event.key)) return;
+  clearTimeout(storageRefreshTimer);
+  storageRefreshTimer = setTimeout(() => {
+    loadState();
+    renderAll();
+    showToast('Данные обновлены из другой вкладки.');
+  }, 80);
+});
+
+function downloadQuarantine(kind) {
+  const entry = getQuarantineEntries()[kind];
+  if (!entry) return;
+  const blob = new Blob([JSON.stringify(entry, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'rg-analytics-quarantine-' + kind + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Карантин сохранён в файл.');
+}
+document.getElementById('diagnosticsContent').addEventListener('click', event => {
+  const button = event.target.closest('[data-quarantine-download]');
+  if (button) downloadQuarantine(button.getAttribute('data-quarantine-download'));
+});
 
 // Обработчики импорта и фильтров.
 document.getElementById('checkFinance').addEventListener('click',checkFinance);

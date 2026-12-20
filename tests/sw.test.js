@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const ORIGIN = 'https://example.test';
+const SCOPE = ORIGIN + '/app/';
+
+function loadWorker(network) {
+  const store = new Map();
+  const cache = {
+    async put(request, response) {
+      const key = typeof request === 'string' ? request : request.url;
+      store.set(key, response);
+    },
+    async match(request) {
+      const key = typeof request === 'string' ? request : request.url;
+      return store.get(key);
+    }
+  };
+  const caches = {
+    async open() { return cache; },
+    async match(request) { return cache.match(request); },
+    async keys() { return [...store.keys()]; },
+    async delete() { return true; }
+  };
+  const listeners = {};
+  const self = {
+    location: { origin: ORIGIN },
+    registration: { scope: SCOPE },
+    addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
+    skipWaiting() { return Promise.resolve(); },
+    clients: { claim() { return Promise.resolve(); } }
+  };
+  const context = { self, caches, fetch: network, URL, Response, console };
+  vm.createContext(context);
+  vm.runInContext(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), context);
+  return { store, listeners };
+}
+
+test('SW: HTML auth.html не перезаписывает index.html и офлайн открывается по своему URL', async () => {
+  let online = true;
+  const worker = loadWorker(async request => {
+    if (!online) throw new Error('offline');
+    return new Response('PAGE ' + request.url, { status: 200, headers: { 'content-type': 'text/html' } });
+  });
+  const navigate = async target => {
+    let result;
+    worker.listeners.fetch[0]({
+      request: { url: target, mode: 'navigate', method: 'GET' },
+      respondWith(value) { result = value; },
+      waitUntil() {}
+    });
+    return result;
+  };
+
+  assert.equal(await (await navigate(SCOPE)).text(), 'PAGE ' + SCOPE);
+  assert.ok(worker.store.has(SCOPE + 'index.html'));
+  assert.equal(await (await navigate(SCOPE + 'auth.html')).text(), 'PAGE ' + SCOPE + 'auth.html');
+  assert.ok(worker.store.has(SCOPE + 'auth.html'));
+
+  online = false;
+  assert.equal(await (await navigate(SCOPE)).text(), 'PAGE ' + SCOPE);
+  assert.equal(await (await navigate(SCOPE + 'auth.html')).text(), 'PAGE ' + SCOPE + 'auth.html');
+  assert.equal((await navigate(SCOPE + 'missing.html')).type, 'error');
+});

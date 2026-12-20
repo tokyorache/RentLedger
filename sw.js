@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v27-modules';
+const CACHE_NAME = 'rg-analytics-shell-v29-audit-hardening';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -47,19 +47,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith((async () => {
-      const indexUrl = new URL('./index.html', self.registration.scope);
-      try {
-        const response = await fetch(request);
-        if (response.ok) {
-          const copy = response.clone();
-          await caches.open(CACHE_NAME).then(cache => cache.put(indexUrl, copy)).catch(() => {});
-        }
-        return response;
-      } catch (error) {
-        return (await caches.match(indexUrl)) || (await caches.match(new URL('./', self.registration.scope))) || Response.error();
-      }
-    })());
+    event.respondWith(handleNavigation(request));
     return;
   }
 
@@ -78,3 +66,27 @@ self.addEventListener('fetch', event => {
     }
   })());
 });
+
+// Навигация: сеть → кэш фактического документа. Под index.html попадает только
+// корневая страница приложения, чтобы auth.html и другие документы не подменяли её.
+async function handleNavigation(request) {
+  const scopeUrl = new URL('./', self.registration.scope);
+  const indexUrl = new URL('./index.html', self.registration.scope);
+  const url = new URL(request.url);
+  const scopePath = scopeUrl.pathname, rootPath = scopePath.replace(/\/$/, '');
+  const isRoot = url.pathname === scopePath || url.pathname === rootPath || url.pathname === indexUrl.pathname;
+  const cacheKey = isRoot ? indexUrl.href : request.url;
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      const copy = response.clone();
+      await caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, copy)).catch(() => {});
+    }
+    return response;
+  } catch (error) {
+    const cached = await caches.match(cacheKey);
+    if (cached) return cached;
+    if (isRoot) return (await caches.match(scopeUrl.href)) || (await caches.match(indexUrl.href)) || Response.error();
+    return Response.error();
+  }
+}

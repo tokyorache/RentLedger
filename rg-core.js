@@ -11,6 +11,7 @@
   const TARIFF_RUB_PER_HOUR = 3.5;
   const MINUTES_PER_HOUR = 60;
   const RUB_PER_MINUTE = TARIFF_RUB_PER_HOUR / MINUTES_PER_HOUR;
+  const MAX_SESSION_MINUTES = 60 * 24 * 30;
 
   function incomeForMinutes(minutes) {
     return (Number(minutes) || 0) * RUB_PER_MINUTE;
@@ -40,18 +41,30 @@
     return normalizeText(value).toLocaleLowerCase('ru-RU');
   }
 
+  function timestampKey(value) {
+    const d = parseDateTime(value);
+    return d ? String(d.getTime()) : String(value ?? '');
+  }
+
+  function valueKey(numeric, raw) {
+    let n = numeric;
+    if (n === null || n === undefined || n === '') n = parseAmount(raw);
+    if (n === null || n === undefined || n === '') return '';
+    return Number.isFinite(Number(n)) ? String(Number(n)) : String(n);
+  }
+
   function sessionKey(item) {
-    return [item.startedAt, Number(item.duration), accountKey(item.account), gameKey(item.game)].join('|');
+    return [timestampKey(item.startedAt), Number(item.duration), accountKey(item.account), gameKey(item.game)].join('|');
   }
 
   function financeKey(item) {
     return [
-      item.timestamp,
+      timestampKey(item.timestamp),
       textKey(item.description),
-      textKey(item.balanceBeforeRaw),
-      textKey(item.quantityRaw),
-      textKey(item.balanceAfterRaw),
-      textKey(item.amountRaw)
+      valueKey(item.balanceBefore, item.balanceBeforeRaw),
+      valueKey(item.quantity, item.quantityRaw),
+      valueKey(item.balanceAfter, item.balanceAfterRaw),
+      valueKey(item.amount, item.amountRaw)
     ].join('|');
   }
 
@@ -158,6 +171,7 @@
         return;
       }
       if (!Number.isFinite(duration) || duration <= 0) { errors.push('Строка ' + row + ': длительность должна быть положительным числом.'); return; }
+      if (duration > MAX_SESSION_MINUTES) { errors.push('Строка ' + row + ': длительность больше 30 суток — проверьте значение.'); return; }
       const acc = normalizeAccount(account), gm = normalizeGame(game);
       if (!acc) { errors.push('Строка ' + row + ': не указан логин аккаунта.'); return; }
       if (!gm) { errors.push('Строка ' + row + ': не указана игра.'); return; }
@@ -323,6 +337,7 @@
     if (!parseDateTime(x.startedAt)) return 'некорректная дата начала';
     const duration = Number(x.duration);
     if (!Number.isFinite(duration) || duration <= 0) return 'некорректная длительность';
+    if (duration > MAX_SESSION_MINUTES) return 'неправдоподобная длительность (больше 30 суток)';
     if (!isNonEmptyString(x.account)) return 'не указан аккаунт';
     if (!isNonEmptyString(x.game)) return 'не указана игра';
     return null;
@@ -366,18 +381,29 @@
     const errors = [];
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, errors: ['Корень файла должен быть объектом.'], value: null };
     if (data.format !== 'rg-analytics-backup') errors.push('Неверный формат файла (ожидается rg-analytics-backup).');
+    if (data.version !== 1) errors.push('Неподдерживаемая версия резервной копии (ожидается 1).');
     if (!Array.isArray(data.sessions)) errors.push('В файле нет массива sessions.');
     if (!Array.isArray(data.finance)) errors.push('В файле нет массива finance.');
     const log = validateImportLog(data.importLog);
     if (!log.ok) errors.push(...log.errors.slice(0, 3));
-    if (Array.isArray(data.sessions)) data.sessions.forEach((x, i) => {
-      const err = sessionRecordError(x);
-      if (err) errors.push(`Сессия ${i + 1}: ${err}.`);
-    });
-    if (Array.isArray(data.finance)) data.finance.forEach((x, i) => {
-      const err = financeRecordError(x);
-      if (err) errors.push(`Финансовая операция ${i + 1}: ${err}.`);
-    });
+    if (Array.isArray(data.sessions)) {
+      const seen = new Set();
+      data.sessions.forEach((x, i) => {
+        const err = sessionRecordError(x);
+        if (err) { errors.push(`Сессия ${i + 1}: ${err}.`); return; }
+        if (seen.has(x.id)) errors.push(`Сессия ${i + 1}: повторяется id «${x.id}».`);
+        else seen.add(x.id);
+      });
+    }
+    if (Array.isArray(data.finance)) {
+      const seen = new Set();
+      data.finance.forEach((x, i) => {
+        const err = financeRecordError(x);
+        if (err) { errors.push(`Финансовая операция ${i + 1}: ${err}.`); return; }
+        if (seen.has(x.id)) errors.push(`Финансовая операция ${i + 1}: повторяется id «${x.id}».`);
+        else seen.add(x.id);
+      });
+    }
     if (errors.length) return { ok: false, errors, value: null };
     return {
       ok: true,
@@ -395,6 +421,7 @@
     TARIFF_RUB_PER_HOUR,
     MINUTES_PER_HOUR,
     RUB_PER_MINUTE,
+    MAX_SESSION_MINUTES,
     incomeForMinutes,
     normalizeText,
     normalizeAccount,
