@@ -151,8 +151,6 @@ document.getElementById('clearSessions').addEventListener('click', () => {
     showToast('Все сессии удалены','Отменить',()=>{state.sessions=previous;if(saveSessions()){emitDataChanged();showToast('Сессии восстановлены');}else emitDataChanged();});
   }
 });
-document.getElementById('accountSearch')?.addEventListener('input',()=>renderAccounts());
-document.getElementById('accountSort')?.addEventListener('change',()=>renderAccounts());
 document.getElementById('financeTrendGranularity')?.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');
 if(globalPeriodControl)globalPeriodControl.addEventListener('change',()=>{try{localStorage.setItem('rg-analytics-period',globalPeriodControl.value);}catch(e){}renderAll();});

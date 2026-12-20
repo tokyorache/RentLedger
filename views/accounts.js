@@ -12,8 +12,6 @@ const {
 const expandedAccounts = new Set();
 export function renderAccounts() {
   const accountStats=buildAccountStats(state.sessions);
-  const search = (document.getElementById('accountSearch')?.value || '').trim().toLocaleLowerCase('ru-RU');
-  const sortMode = document.getElementById('accountSort')?.value || 'income';
   const periodMode=document.getElementById('globalPeriod')?.value||'30d';
   const period=getPeriodRange(periodMode,new Date());
   const periodRows=state.sessions.filter(row=>isInPeriod(row.startedAt,period));
@@ -35,16 +33,7 @@ export function renderAccounts() {
     const income=Number(stats.income)||0, minutes=Number(stats.minutes)||0, count=Number(stats.count)||0;
     const periodAccountIncome=periodRows.filter(row=>accountKey(row.account)===key).reduce((sum,row)=>sum+Number(row.duration||0)*RUB_PER_MINUTE,0);
     return {name,...stats,income,minutes,count,lastAt:last?.startedAt||'',games,rows:rows.sort((a,b)=>b.startedAt.localeCompare(a.startedAt)),average:count?minutes/count:0,averageIncome:count?income/count:0,share:allIncome?periodAccountIncome/allIncome*100:0,shareAll:allTimeIncome?income/allTimeIncome*100:0};
-  }).filter(item => item.name.toLocaleLowerCase('ru-RU').includes(search) || accountKey(item.name).includes(search) || item.games.some(game=>game.name.toLocaleLowerCase('ru-RU').includes(search)));
-  accountRows.sort((a,b) => {
-    if (sortMode === 'name') return a.name.localeCompare(b.name,'ru');
-    if (sortMode === 'minutes') return b.minutes-a.minutes;
-    if (sortMode === 'count') return b.count-a.count;
-    if (sortMode === 'recent') return b.lastAt.localeCompare(a.lastAt);
-    return b.income-a.income;
-  });
-  const countNode=document.getElementById('accountResultsCount');
-  if(countNode)countNode.textContent=accountRows.length.toLocaleString('ru-RU');
+  }).sort((a,b) => b.income-a.income);
   const holder=document.getElementById('accountsContent');
   if(!accountRows.length){
     holder.innerHTML='<div class="card empty">'+(accountStats.length?'По этому запросу аккаунты не найдены.':'Аккаунты появятся здесь после импорта сессий.')+'</div>';
