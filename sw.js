@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v38-mvp';
+const CACHE_NAME = 'rg-analytics-shell-v40-mvp';
 const SHELL_FILES = [
   './',
   './index.html',

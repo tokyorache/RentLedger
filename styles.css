@@ -592,7 +592,7 @@ body{
  -moz-osx-font-smoothing:grayscale;
  font-synthesis:none;
 }
-.heading{align-items:flex-end;gap:24px;margin:0 0 24px}
+@media(min-width:681px){.heading{gap:24px;margin:0 0 24px}}
 .heading h1{
  font-size:clamp(26px,2.2vw,30px);
  line-height:1.1;
@@ -626,7 +626,15 @@ body{
 .account-chart-summary strong,.finance-period-metric strong{letter-spacing:-.025em}
 
 /* spacing rhythm: use one 14px step for grids and card gaps */
-.grid,.dashboard-kpis,.content,.lower{gap:14px}
-.content,.lower{margin-top:14px}
-.card{padding:20px}
+@media(min-width:681px){
+ .grid,.dashboard-kpis,.content,.lower{gap:14px}
+ .content,.lower{margin-top:14px}
+ .card{padding:20px}
+}
 .account-chart-summary,.finance-period-grid{gap:10px}
+
+/* v39: avoid an orphan third KPI card in two-column mobile/tablet grids */
+@media(max-width:900px){
+ #sessions > .grid > .card:last-child,
+ #finance > .grid > .card:last-child{grid-column:1/-1}
+}
