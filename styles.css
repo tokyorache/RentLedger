@@ -463,3 +463,13 @@ textarea:focus,input:focus,select:focus{border-color:#82dcc4;box-shadow:0 0 0 3p
  .topbar .brand .logo{width:30px;height:30px;font-size:10px}
  .service-button{width:34px;height:34px;font-size:16px}
 }
+
+/* v36: inline SVG icon system */
+.icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
+.icon{display:inline-block;width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.nav-symbol .icon{width:18px;height:18px}
+.tab-icon .icon{display:block;width:20px;height:20px}
+.kpi-icon .icon{width:16px;height:16px}
+.service-button .icon{width:19px;height:19px}
+.premium-account-toggle .icon{width:22px;height:22px;stroke-width:2}
+.with-icon{display:inline-flex;align-items:center;justify-content:center;gap:7px}

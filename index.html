@@ -14,12 +14,26 @@
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
+ <symbol id="i-overview" viewBox="0 0 24 24"><path d="M3.5 10.8 12 3.5l8.5 7.3"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h3.5v-5.5h4V21h3.5a1 1 0 0 0 1-1V9.5"/></symbol>
+ <symbol id="i-accounts" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="i-sessions" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+ <symbol id="i-finance" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h4"/></symbol>
+ <symbol id="i-service" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-income" viewBox="0 0 24 24"><path d="M3 17.5 9 11.5l4 4 8-8"/><path d="M15 7.5h6v6"/></symbol>
+ <symbol id="i-payout" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+ <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+</svg>
 <div class="app-shell">
 <nav class="mobile-tabbar" id="mobileTabbar" aria-label="Основная навигация">
- <button type="button" data-page="dashboard" class="active" aria-current="page"><span class="tab-icon">⌂</span><span>Обзор</span></button>
- <button type="button" data-page="accounts"><span class="tab-icon">◎</span><span>Аккаунты</span></button>
- <button type="button" data-page="sessions"><span class="tab-icon">◷</span><span>Сессии</span></button>
- <button type="button" data-page="finance"><span class="tab-icon">₽</span><span>Финансы</span></button>
+ <button type="button" data-page="dashboard" class="active" aria-current="page"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-overview"></use></svg></span><span>Обзор</span></button>
+ <button type="button" data-page="accounts"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span><span>Аккаунты</span></button>
+ <button type="button" data-page="sessions"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span><span>Сессии</span></button>
+ <button type="button" data-page="finance"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span><span>Финансы</span></button>
 </nav>
 <div class="workspace"><header class="topbar">
  <div class="topbar-left">
@@ -27,25 +41,25 @@
    <span class="logo">RL</span><span class="brand-name">RentLedger<small>Локальный учёт</small></span>
   </button>
   <nav class="top-nav" id="nav" aria-label="Основная навигация">
-   <button type="button" class="active" data-page="dashboard"><span class="nav-symbol">⌂</span>Обзор</button>
-   <button type="button" data-page="accounts"><span class="nav-symbol">◎</span>Аккаунты</button>
-   <button type="button" data-page="sessions"><span class="nav-symbol">◷</span>Сессии</button>
-   <button type="button" data-page="finance"><span class="nav-symbol">₽</span>Финансы</button>
+   <button type="button" class="active" data-page="dashboard"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-overview"></use></svg></span>Обзор</button>
+   <button type="button" data-page="accounts"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span>Аккаунты</button>
+   <button type="button" data-page="sessions"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span>Сессии</button>
+   <button type="button" data-page="finance"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span>Финансы</button>
   </nav>
  </div>
  <div class="topbar-actions">
   <select class="period global-period topbar-period-select" id="globalPeriod" aria-label="Период статистики"><option value="month">Текущий месяц</option><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select>
-  <button class="service-button" id="serviceButton" type="button" data-page="diagnostics" aria-label="Сервис" title="Сервис">⚙</button>
+  <button class="service-button" id="serviceButton" type="button" data-page="diagnostics" aria-label="Сервис" title="Сервис"><svg class="icon" aria-hidden="true"><use href="#i-service"></use></svg></button>
  </div>
 </header>
 <main>
 <section id="dashboard" class="section active">
 <div class="heading"><div><h1>Обзор</h1><div class="sub">Сводка по начислениям и выплатам за выбранный период.</div></div></div>
 <div class="grid dashboard-kpis">
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Начислено</span><span class="kpi-icon">↗</span></div><div class="metric">— ₽</div><div class="hint">Минуты × 3,50 ₽/час</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Выплачено</span><span class="kpi-icon">₽</span></div><div class="metric">Нет данных</div><div class="hint">Операции «Заявка обработана» за период</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Минуты</span><span class="kpi-icon">◷</span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="minutesDelta">—</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Сессии</span><span class="kpi-icon">▤</span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="sessionsDelta">—</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Начислено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span></div><div class="metric">— ₽</div><div class="hint">Минуты × 3,50 ₽/час</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Выплачено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-payout"></use></svg></span></div><div class="metric">Нет данных</div><div class="hint">Операции «Заявка обработана» за период</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Минуты</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="minutesDelta">—</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Сессии</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-list"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="sessionsDelta">—</div></div>
 </div>
 <div class="content">
  <div class="card chart-card"><div class="chart-head"><div><h2>Динамика</h2><div class="sub" id="chartSubtitle">Начислено по дням · ₽</div></div><select class="period" id="dashboardMetric" aria-label="Показатель на графике"><option value="income">Начислено</option><option value="minutes">Минуты</option><option value="sessions">Сессии</option></select></div><div class="chart-meta"><span class="chart-summary" id="chartRangeSummary">За выбранный период</span><span class="chart-summary" id="chartPeakSummary"></span></div><div class="chart-legend" id="chartLegend"></div><div id="dashboardChart" aria-live="polite"></div></div>
@@ -56,7 +70,7 @@
 <section id="sessions" class="section">
   <div class="heading">
     <div><h1>Сессии</h1><div class="sub">Импорт сессий из RentalGames и журнал записей.</div></div>
-    <button class="period" id="showSessionForm">＋ Вставить список сессий</button>
+    <button class="period with-icon" id="showSessionForm"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Вставить список сессий</button>
   </div>
   <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <div class="card"><div class="metric-label">Сессий</div><div class="metric" id="sessionCount">0</div></div>
@@ -110,7 +124,7 @@
   <p class="sub" style="margin-top:12px">Важно: остаток минут берётся из поля «баланс после», а не вычисляется сложением. Заявки на вывод не считаются полученными деньгами — учитываются только обработанные операции. Данные пока хранятся локально в этом браузере.</p>
 </section>
 <section id="diagnostics" class="section"><div class="heading"><div><h1>Сервис</h1><div class="sub">Состояние локальных данных, журнал импорта и карантин.</div></div></div><div class="card service-backup-card">
-  <div class="service-backup-top"><div><h2>Резервная копия</h2><div class="sub" id="backupStatus">Резервная копия не создана</div></div><div class="service-backup-actions"><button class="button button-quiet" id="importBackupButton" type="button">Восстановить из копии</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="exportBackup" type="button">Экспорт данных</button></div></div>
+  <div class="service-backup-top"><div><h2>Резервная копия</h2><div class="sub" id="backupStatus">Резервная копия не создана</div></div><div class="service-backup-actions"><button class="button button-quiet with-icon" id="importBackupButton" type="button"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Восстановить из копии</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary with-icon" id="exportBackup" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Экспорт данных</button></div></div>
   <div class="service-storage-line"><span class="storage-status"><i class="status-dot" id="storageDot"></i><span id="storageStatus">Ожидает импорта</span></span><span class="sub" id="topbarStatus">Локальное хранилище</span></div>
   <p class="sub service-backup-note">Данные хранятся только в этом браузере. Резервная копия — способ перенести их на другое устройство.</p>
  </div>
