@@ -1,0 +1,251 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const core = require('../rg-core.js');
+
+function local(y, m, d, hh = 0, mm = 0) {
+  return new Date(y, m - 1, d, hh, mm);
+}
+
+test('тариф: доход считается в одном месте', () => {
+  assert.equal(core.TARIFF_RUB_PER_HOUR, 3.5);
+  assert.equal(core.incomeForMinutes(60), 3.5);
+  assert.equal(core.incomeForMinutes(3), 0.175);
+  assert.equal(core.incomeForMinutes(0), 0);
+});
+
+test('нормализация аккаунта не зависит от регистра и пробелов', () => {
+  assert.equal(core.accountKey('  Ivan  '), core.accountKey('ivan'));
+  assert.equal(core.accountKey('Ivan   Petrov'), core.accountKey('ivan petrov'));
+  assert.equal(core.normalizeAccount('  Ivan   Petrov  '), 'Ivan Petrov');
+});
+
+test('sessionKey нормализует регистр аккаунта и игры', () => {
+  const a = { startedAt: '2026-12-01 10:00:00', duration: 15, account: 'Ivan', game: 'Dota 2' };
+  const b = { ...a, duration: '15', account: ' ivan ', game: ' dota  2 ' };
+  assert.equal(core.sessionKey(a), core.sessionKey(b));
+});
+
+test('financeKey нормализует текстовые поля', () => {
+  const a = { timestamp: '2026-12-01 10:00:00', description: 'Заявка обработана.', balanceBeforeRaw: '-', quantityRaw: '-', balanceAfterRaw: '-', amountRaw: '100 руб.' };
+  const b = { ...a, description: '  ЗАЯВКА ОБРАБОТАНА. ', amountRaw: ' 100  руб.' };
+  assert.equal(core.financeKey(a), core.financeKey(b));
+});
+
+test('classifyBatch: первое вхождение нового ключа — новое, повторы и существующие — дубликаты', () => {
+  const records = [{ k: 'a' }, { k: 'b' }, { k: 'a' }, { k: 'c' }, { k: 'c' }];
+  const result = core.classifyBatch(records, x => x.k, ['c']);
+  assert.deepEqual(result.duplicateFlags, [false, false, true, true, true]);
+  assert.equal(result.newCount, 2);
+  assert.equal(result.duplicateCount, 3);
+});
+
+test('classifyBatch: две одинаковые новые записи дают 1 новую и 1 дубликат', () => {
+  const result = core.classifyBatch([{ k: 'x' }, { k: 'x' }], x => x.k, []);
+  assert.deepEqual(result.duplicateFlags, [false, true]);
+  assert.equal(result.newCount, 1);
+  assert.equal(result.duplicateCount, 1);
+});
+
+test('classifyBatch не мутирует переданный Set существующих ключей', () => {
+  const existing = new Set(['old']);
+  core.classifyBatch([{ k: 'new' }], x => x.k, existing);
+  assert.deepEqual([...existing], ['old']);
+});
+
+test('parseAmount понимает единицы, пробелы, запятую и прочерк', () => {
+  assert.equal(core.parseAmount('41295 мин.'), 41295);
+  assert.equal(core.parseAmount('2 676,50 руб.'), 2676.5);
+  assert.equal(core.parseAmount('-'), null);
+  assert.equal(core.parseAmount(''), null);
+  assert.ok(Number.isNaN(core.parseAmount('не число')));
+  assert.ok(Number.isNaN(core.parseAmount('12,34,56')));
+});
+
+test('parseDateTime проверяет реальные даты', () => {
+  assert.ok(core.parseDateTime('2026-12-20 17:45:00') instanceof Date);
+  assert.equal(core.parseDateTime('2026-02-30 10:00:00'), null);
+  assert.equal(core.parseDateTime('2026-12-20 24:00:00'), null);
+  assert.equal(core.parseDateTime('не дата'), null);
+  assert.ok(core.parseDateTime('2026-12-20 7:05') instanceof Date);
+});
+
+test('период «текущий месяц»: с 1-го числа по конец сегодняшнего дня', () => {
+  const now = local(2026, 12, 20, 17, 30);
+  const p = core.getPeriodRange('month', now);
+  assert.equal(p.start.getTime(), local(2026, 12, 1).getTime());
+  assert.equal(p.end.getTime(), local(2026, 12, 21).getTime());
+  assert.equal(p.previousStart.getTime(), local(2026, 11, 1).getTime());
+  assert.equal(p.previousEnd.getTime(), local(2026, 11, 21).getTime());
+  assert.equal(p.compare, true);
+
+  assert.equal(core.isInPeriod('2026-12-01 00:00:00', p), true);
+  assert.equal(core.isInPeriod('2026-12-20 23:59:59', p), true);
+  assert.equal(core.isInPeriod('2026-12-21 00:00:00', p), false);
+  assert.equal(core.isInPeriod('2026-11-30 23:59:59', p), false);
+});
+
+test('предыдущий месяц короче текущего: конец предыдущего окна ограничен его последним днём', () => {
+  const p = core.getPeriodRange('month', local(2026, 3, 31));
+  assert.equal(p.previousEnd.getTime(), local(2026, 3, 1).getTime());
+  assert.equal(core.isInPreviousPeriod('2026-02-28 23:59:59', p), true);
+  assert.equal(core.isInPreviousPeriod('2026-03-01 00:00:00', p), false);
+});
+
+test('период «30 дней» — скользящее окно, предыдущее окно сдвинуто на 30 дней', () => {
+  const p = core.getPeriodRange('30d', local(2026, 12, 20));
+  assert.equal(p.start.getTime(), local(2026, 11, 21).getTime());
+  assert.equal(p.end.getTime(), local(2026, 12, 21).getTime());
+  assert.equal(p.previousStart.getTime(), local(2026, 10, 22).getTime());
+  assert.equal(p.previousEnd.getTime(), local(2026, 11, 21).getTime());
+  assert.equal(core.isInPeriod('2026-11-21 00:00:00', p), true);
+  assert.equal(core.isInPeriod('2026-11-20 23:59:59', p), false);
+});
+
+test('период «12 месяцев» — 12 календарных месяцев включая текущий, одинаково для всех разделов', () => {
+  const now = local(2026, 12, 20);
+  const p = core.getPeriodRange('year', now);
+  assert.equal(p.start.getTime(), local(2026, 1, 1).getTime());
+  assert.equal(p.end.getTime(), local(2026, 12, 21).getTime());
+  assert.equal(p.previousStart.getTime(), local(2025, 1, 1).getTime());
+  assert.equal(p.previousEnd.getTime(), local(2026, 1, 1).getTime());
+  assert.equal(core.isInPeriod('2025-12-31 23:59:59', p), false);
+  assert.equal(core.isInPeriod('2026-01-01 00:00:00', p), true);
+  assert.equal(core.isInPeriod('2026-12-31 00:00:00', p), false);
+  assert.equal(core.isInPreviousPeriod('2025-12-31 23:59:59', p), true);
+});
+
+test('период «всё время» не фильтрует валидные даты и отключает сравнение', () => {
+  const p = core.getPeriodRange('all', local(2026, 12, 20));
+  assert.equal(p.compare, false);
+  assert.equal(core.isInPeriod('2020-01-01 00:00:00', p), true);
+  assert.equal(core.isInPeriod('не дата', p), false);
+  assert.equal(core.isInPreviousPeriod('2026-01-01 00:00:00', p), false);
+});
+
+test('buildMonthWindow строит непрерывный диапазон и не теряет ранние месяцы', () => {
+  const keys = ['2025-11', '2026-01', '2026-12'];
+  const window = core.buildMonthWindow(keys);
+  assert.equal(window.length, 12);
+  assert.equal(window[0], '2026-01');
+  assert.equal(window[11], '2026-12');
+
+  const sparse = core.buildMonthWindow(['2026-02', '2026-06', '2026-12']);
+  assert.equal(sparse[0], '2026-02');
+  assert.equal(sparse[sparse.length - 1], '2026-12');
+  assert.equal(sparse.length, 11);
+  assert.ok(sparse.includes('2026-03'));
+
+  const capped = core.buildMonthWindow(['2025-01', '2026-12']);
+  assert.equal(capped.length, 12);
+  assert.equal(capped[0], '2026-01');
+
+  assert.deepEqual(core.buildMonthWindow([]), []);
+});
+
+test('parseBulk: 4 строки на запись', () => {
+  const text = ['2026-12-01 15:00:46', '3', 'yaroslavdem', 'Battlefield 2042', '2026-12-01 18:38:33', '24', 'yaroslavdem', 'Grand Theft Auto V'].join('\n');
+  const { records, errors } = core.parseBulk(text);
+  assert.equal(errors.length, 0);
+  assert.equal(records.length, 2);
+  assert.equal(records[0].startedAt, '2026-12-01 15:00:46');
+  assert.equal(records[0].duration, 3);
+  assert.equal(records[1].game, 'Grand Theft Auto V');
+});
+
+test('parseBulk: таблица с заголовком и разделителем ;', () => {
+  const text = ['Дата и время;Аккаунт;Игра;Минуты', '2026-12-01 15:00:46;user;Dota 2;15', '2026-12-01 16:00:00;user;CS2;30'].join('\n');
+  const { records, errors } = core.parseBulk(text);
+  assert.equal(errors.length, 0);
+  assert.equal(records.length, 2);
+  assert.equal(records[1].duration, 30);
+  assert.equal(records[1].startedAt, '2026-12-01 16:00:00');
+});
+
+test('parseBulk: отчёт об ошибках с номером строки, а не общий сбой', () => {
+  const text = ['2026-02-30 15:00:46', '3', 'user', 'Game', '2026-12-01 18:38:33', '-2', 'user', 'Game'].join('\n');
+  const { records, errors } = core.parseBulk(text);
+  assert.equal(records.length, 0);
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /не существуют/);
+  assert.match(errors[1], /положительным/);
+});
+
+test('parseFinance: строка RG с разделителями | и заголовок', () => {
+  const text = [
+    'Дата и время | Операция | Баланс до | Количество | Баланс после | Сумма',
+    '2026-05-14 11:37:19 | Заявка обработана. | - | 41295 мин. | - | 2676 руб.',
+    '2026-05-15 09:00:00 | Пополнение Steam | 12 500 мин. | 2 000 мин. | 10 500 мин. | 2 400 руб.'
+  ].join('\n');
+  const { records, errors } = core.parseFinance(text);
+  assert.equal(errors.length, 0);
+  assert.equal(records.length, 2);
+  assert.equal(records[0].amount, 2676);
+  assert.equal(records[0].balanceAfter, null);
+  assert.equal(records[1].quantity, 2000);
+  assert.equal(records[1].balanceAfter, 10500);
+});
+
+test('parseFinance: Markdown-разделитель пропускается, неверная дата попадает в ошибки', () => {
+  const text = ['| Дата и время | Описание операции | Баланс до | Количество | Баланс после | Сумма |', '| --- | --- | --- | --- | --- | --- |', '| 2026-05-14 11:37:19 | Заявка обработана. | - | 100 | - | 50 руб. |', '| 2026-02-30 11:37:19 | X | - | 100 | - | 50 руб. |'].join('\n');
+  const { records, errors } = core.parseFinance(text);
+  assert.equal(records.length, 1);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /дата или время не существуют/);
+});
+
+function validBackup() {
+  return {
+    format: 'rg-analytics-backup',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    sessions: [{ id: 's1', startedAt: '2026-12-01 15:00:46', duration: 3, account: 'user', game: 'Dota 2' }],
+    finance: [{ id: 'f1', timestamp: '2026-05-14 11:37:19', description: 'Заявка обработана.', balanceBeforeRaw: '-', quantityRaw: '-', balanceAfterRaw: '-', amountRaw: '2676 руб.', balanceBefore: null, quantity: null, balanceAfter: null, amount: 2676 }],
+    importLog: [{ id: 'i1', type: 'Использование', importedAt: new Date().toISOString(), total: 1, added: 1, duplicates: 0, errors: 0 }]
+  };
+}
+
+test('validateBackup принимает корректный файл', () => {
+  const result = core.validateBackup(validBackup());
+  assert.equal(result.ok, true);
+  assert.equal(result.value.sessions.length, 1);
+  assert.equal(result.value.finance.length, 1);
+});
+
+test('validateBackup отклоняет финансовую запись без сырых полей, не роняясь', () => {
+  const data = validBackup();
+  data.finance[0] = { id: 'f1', timestamp: '2026-05-14 11:37:19', description: 'x' };
+  const result = core.validateBackup(data);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(e => /balanceBeforeRaw/.test(e)));
+});
+
+test('validateBackup отклоняет HTML в числовом поле журнала импорта', () => {
+  const data = validBackup();
+  data.importLog[0].total = '<img src=x onerror=alert(1)>';
+  const result = core.validateBackup(data);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(e => /Журнал импорта/.test(e)));
+});
+
+test('validateBackup отклоняет неверную длительность и отсутствие id', () => {
+  const a = validBackup();
+  a.sessions[0].duration = 0;
+  assert.equal(core.validateBackup(a).ok, false);
+  const b = validBackup();
+  delete b.sessions[0].id;
+  assert.equal(core.validateBackup(b).ok, false);
+});
+
+test('validateBackup отклоняет файл другого формата', () => {
+  const data = validBackup();
+  data.format = 'something-else';
+  assert.equal(core.validateBackup(data).ok, false);
+});
+
+test('formatDateTime не показывает сырой ISO в интерфейсе', () => {
+  const formatted = core.formatDateTime('2026-12-19 18:59:33');
+  assert.match(formatted, /^19\.12\.2026[, ]/);
+  assert.equal(core.formatDateTime('не дата'), 'не дата');
+});
