@@ -32,7 +32,18 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
 <button class="primary" id="checkBtn">Проверить чужие записи</button>
 </div>
 <div class="section">
-<h2>3. Проверить profiles текущего аккаунта</h2>
+<h2>3. Проверка подмены user_id</h2>
+<p>Выполняется только под аккаунтом B. Страница попробует создать три искусственные записи, указав владельцем аккаунт A. При корректной RLS все три INSERT должны быть отклонены.</p>
+<label for="spoofTargetUid">UID аккаунта A (владелец, которого пытаются подставить)</label><input id="spoofTargetUid" readonly value="e5e9dd64-8630-4f73-8707-0bae577f024c">
+<button class="primary" id="spoofBtn">Проверить защиту от подмены user_id</button>
+<label for="spoofSessionMarker">Маркер sessions (если INSERT неожиданно прошёл)</label><input id="spoofSessionMarker" readonly>
+<label for="spoofFinanceMarker">Маркер finance (если INSERT неожиданно прошёл)</label><input id="spoofFinanceMarker" readonly>
+<label for="spoofImportMarker">Маркер import_logs (если INSERT неожиданно прошёл)</label><input id="spoofImportMarker" readonly>
+<p class="small">Если хотя бы один INSERT неожиданно прошёл, остановись. Запись будет принадлежать A; войди под A и используй кнопку очистки ниже после проверки маркера.</p>
+<button id="cleanupSpoofBtn">Очистить записи подмены, созданные от имени A (войти под A)</button>
+</div>
+<div class="section">
+<h2>4. Проверить profiles текущего аккаунта</h2>
 <p>Проверяет собственное чтение и временное изменение display_name с последующим восстановлением. Затем проверяет, что чужой профиль не читается и не изменяется.</p>
 <label for="otherUid">UID второго аккаунта (для проверки под первым)</label><input id="otherUid" placeholder="Вставь UID второго пользователя">
 <button id="profileBtn">Проверить собственный и чужой профиль</button>
@@ -76,6 +87,53 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
   }
   const ok=results.length===2&&results.every(x=>!x.includes('ERROR')&&!x.startsWith('FAIL'))&&results.every(x=>/SELECT 0; UPDATE 0; DELETE 0/.test(x));
   say(results.join('\n')+'\n\n'+(ok?'PASS — чужие строки недоступны во всех трёх операциях.':'Проверка не пройдена полностью. Скопируй результат и остановись.'),ok?'good':'bad');
+ };
+ $('spoofBtn').onclick=async()=>{
+  if(!current)return;
+  const expectedB='aff846c9-3c84-4de8-b04b-4db8c81e3ac0';
+  const targetA=$('spoofTargetUid').value.trim();
+  if(current.id!==expectedB){say('ОСТАНОВКА: войди именно под аккаунтом B. Текущий UID: '+current.id,'bad');return;}
+  if(targetA!=='e5e9dd64-8630-4f73-8707-0bae577f024c'){say('UID аккаунта A не совпадает с согласованным тестовым UID.','bad');return;}
+  $('spoofBtn').disabled=true;
+  const nonce=crypto.randomUUID();
+  const tests=[
+   {table:'sessions',marker:'RLS-SPOOF-SES-'+nonce,payload:{user_id:targetA,legacy_id:'RLS-SPOOF-SES-'+nonce,started_at:new Date().toISOString(),duration:1,account:'RLS SPOOF TEST',game:'RLS-SPOOF-SES-'+nonce,raw_data:{test_only:true,security_test:'user_id_spoof'}} ,field:'spoofSessionMarker'},
+   {table:'finance',marker:'RLS-SPOOF-FIN-'+nonce,payload:{user_id:targetA,timestamp:new Date().toISOString(),description:'RLS-SPOOF-FIN-'+nonce,amount:1,raw_data:{test_only:true,security_test:'user_id_spoof'}},field:'spoofFinanceMarker'},
+   {table:'import_logs',marker:'RLS-SPOOF-IMP-'+nonce,payload:{user_id:targetA,type:'RLS-SPOOF-IMP-'+nonce,imported_at:new Date().toISOString(),total:1,added:1,duplicates:0,errors:0,raw_data:{test_only:true,security_test:'user_id_spoof'}},field:'spoofImportMarker'}
+  ];
+  const out=[];let allBlocked=true;
+  for(const t of tests){
+   const {data,error}=await client.from(t.table).insert(t.payload).select('id');
+   if(error){
+    const policyDenied=error.code==='42501'||/row-level security|policy/i.test(error.message||'');
+    out.push(t.table+': '+(policyDenied?'BLOCKED — отказ RLS':'ERROR — '+error.message));
+    if(!policyDenied)allBlocked=false;
+   }else{
+    allBlocked=false;
+    $(t.field).value=t.marker;
+    out.push(t.table+': SECURITY FAILURE — INSERT принят; id='+((data&&data[0]&&data[0].id)||'не возвращён'));
+    out.push('Маркер для последующей очистки владельцем A: '+t.marker);
+   }
+  }
+  $('spoofBtn').disabled=false;
+  say(out.join('\n')+'\n\n'+(allBlocked?'PASS — все три попытки подмены user_id заблокированы политиками RLS.':'НЕ PASS — есть ошибка, не связанная с RLS, либо INSERT неожиданно принят. Скопируй результат; если INSERT принят, не продолжай тесты.'),allBlocked?'good':'bad');
+ };
+ $('cleanupSpoofBtn').onclick=async()=>{
+  if(!current)return;
+  const targetA='e5e9dd64-8630-4f73-8707-0bae577f024c';
+  if(current.id!==targetA){say('Для очистки войди под аккаунтом A. Текущий UID: '+current.id,'bad');return;}
+  const items=[
+   ['sessions','legacy_id',$('spoofSessionMarker').value.trim()],
+   ['finance','description',$('spoofFinanceMarker').value.trim()],
+   ['import_logs','type',$('spoofImportMarker').value.trim()]
+  ];
+  const out=[];
+  for(const [table,column,marker] of items){
+   if(!marker)continue;
+   const {data,error}=await client.from(table).delete().eq(column,marker).eq('user_id',current.id).select('id');
+   if(error){out.push(table+': ERROR '+error.message);}else out.push(table+': удалено '+data.length);
+  }
+  say(out.length?out.join('\n'):'Маркеры для очистки отсутствуют.',out.some(x=>x.includes('ERROR'))?'bad':'good');
  };
  $('profileBtn').onclick=async()=>{
   if(!current)return;const other=$('otherUid').value.trim();if(!other){say('Вставь UID второго аккаунта.','bad');return;}
