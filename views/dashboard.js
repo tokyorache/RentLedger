@@ -46,7 +46,7 @@ export function renderDashboard(){
  if(dailyMode){for(let d=new Date(period.start);d<period.end;d.setDate(d.getDate()+1))keys.push(dayKey(d));}
  else if(mode==='year'){for(let i=0;i<12;i++){const d=new Date(period.start.getFullYear(),period.start.getMonth()+i,1);keys.push(monthKey(d));}}
  else {const ds=sessions.map(validDate).filter(Boolean);if(ds.length){const first=ds.reduce((a,b)=>a<b?a:b),last=ds.reduce((a,b)=>a>b?a:b),d=new Date(first.getFullYear(),first.getMonth(),1),end=new Date(last.getFullYear(),last.getMonth(),1);while(d<=end){keys.push(monthKey(d));d.setMonth(d.getMonth()+1);}}}
- const title=metricMode==='income'?'Расчётный доход':metricMode==='minutes'?'Минуты сессий':'Количество сессий',unit=metricMode==='income'?'₽':metricMode==='minutes'?'мин.':'сессий';
+ const title=metricMode==='income'?'Начислено':metricMode==='minutes'?'Минуты':'Сессии',unit=metricMode==='income'?'₽':metricMode==='minutes'?'мин.':'сессий';
  const periodLabel=mode==='month'?'Текущий месяц':mode==='30d'?'Последние 30 дней':mode==='year'?'Последние 12 месяцев':'За всё время';
  document.getElementById('chartSubtitle').textContent=title+' · '+(dailyMode?'по дням':'по месяцам')+' · '+unit;
  document.getElementById('chartRangeSummary').textContent=periodLabel+' · '+sessions.length+' '+pluralRu(sessions.length,['сессия','сессии','сессий']);

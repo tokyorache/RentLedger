@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "RG Analytics",
-  "short_name": "RG Analytics",
-  "description": "Учёт прокатных сессий и финансов Rental Games",
+  "name": "RentLedger",
+  "short_name": "RentLedger",
+  "description": "Локальный учёт аренды игровых аккаунтов, сессий и выплат",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",

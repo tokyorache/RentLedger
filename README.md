@@ -14,7 +14,7 @@
 | `events.js` | Событие `rg:data-changed` — связь действий с обновлением интерфейса |
 | `selectors.js` | Производные агрегаты: группировки, статистика аккаунтов, дубликаты |
 | `charts.js` | SVG-графики (тренды, помесячные, dashboard) |
-| `views/*.js` | Рендеры разделов: dashboard, accounts, analytics, history, finance, sessions, diagnostics |
+| `views/*.js` | Рендеры разделов: dashboard, accounts, sessions, finance, diagnostics |
 | `core.js` | ES-модульная обёртка над `rg-core.js` |
 | `rg-core.js` | Чистая логика: парсеры, периоды, нормализация, ключи, проверка бэкапа |
 | `sw.js` | Service worker: офлайн-оболочка |

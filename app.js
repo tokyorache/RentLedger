@@ -11,8 +11,6 @@ import { DATA_CHANGED, emitDataChanged } from './events.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js';
 import { renderAccounts, clearExpandedAccounts } from './views/accounts.js';
-import { renderAnalytics } from './views/analytics.js';
-import { renderHistory } from './views/history.js';
 import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js';
 import { renderDiagnostics } from './views/diagnostics.js';
 
@@ -30,17 +28,17 @@ const storageWarnings = loadState();
 const navButtons=document.querySelectorAll('#nav button[data-page]');
 const sections=document.querySelectorAll('main .section');
 const sidebar=document.getElementById('sidebar'), sidebarBackdrop=document.getElementById('sidebarBackdrop');
-const pageTitles={dashboard:'Главная',sessions:'Статистика',accounts:'Аккаунты',finance:'Финансы',analytics:'Аналитика',history:'История',diagnostics:'Диагностика'};
+const pageTitles={dashboard:'Обзор',accounts:'Аккаунты',sessions:'Сессии',finance:'Финансы',diagnostics:'Сервис'};
 function setMobileMenu(open){sidebar.classList.toggle('open',open);sidebarBackdrop.classList.toggle('show',open);document.body.style.overflow=open?'hidden':'';document.getElementById('mobileMore')?.setAttribute('aria-expanded',String(open));}
 const mobilePageButtons=document.querySelectorAll('#mobileTabbar [data-mobile-page]');
 function navigateTo(page,focusImport){
  const target=document.getElementById(page);if(!target)return;
  navButtons.forEach(x=>{const active=x.dataset.page===page;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
  mobilePageButtons.forEach(x=>{const active=x.dataset.mobilePage===page;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
- const moreButton=document.getElementById('mobileMore'),moreActive=!['dashboard','analytics','accounts'].includes(page);
+ const moreButton=document.getElementById('mobileMore'),moreActive=!['dashboard','accounts','sessions'].includes(page);
  if(moreButton){moreButton.classList.toggle('active',moreActive);if(moreActive)moreButton.setAttribute('aria-current','page');else moreButton.removeAttribute('aria-current');}
  sections.forEach(x=>x.classList.toggle('active',x.id===page));
- document.getElementById('sectionContext').textContent=pageTitles[page]||'Главная';
+ document.getElementById('sectionContext').textContent=pageTitles[page]||'Обзор';
  try{localStorage.setItem('rg-analytics-active-page',page);}catch(e){}
  setMobileMenu(false);window.scrollTo({top:0,behavior:'smooth'});
  if(focusImport&&page==='sessions'){setImportCollapsed('bulkImportCard',false);setTimeout(()=>{document.getElementById('bulkImportCard')?.scrollIntoView({behavior:'smooth'});document.getElementById('bulkInput')?.focus({preventScroll:true});},220);}
@@ -103,8 +101,7 @@ document.getElementById('importBackupFile').addEventListener('change', async e=>
 
 // Единая точка обновления интерфейса после изменения данных.
 function renderAll(){
-  renderDashboard(); renderAccounts(); renderAnalytics(); renderHistory();
-  renderFinance(); renderSessions(); renderDiagnostics(); updateShellStatus();
+  renderDashboard(); renderAccounts(); renderFinance(); renderSessions(); renderDiagnostics(); updateShellStatus();
 }
 document.addEventListener(DATA_CHANGED, renderAll);
 
@@ -156,15 +153,6 @@ document.getElementById('clearSessions').addEventListener('click', () => {
 });
 document.getElementById('accountSearch')?.addEventListener('input',()=>renderAccounts());
 document.getElementById('accountSort')?.addEventListener('change',()=>renderAccounts());
-['historySearch','historyType','historyAccount','historyFrom','historyTo','historySort'].forEach(id=>{
-  const control=document.getElementById(id);
-  if(control) control.addEventListener(id==='historySearch'?'input':'change',renderHistory);
-});
-document.getElementById('historyReset')?.addEventListener('click',()=>{
-  ['historySearch','historyFrom','historyTo'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  ['historyType','historyAccount','historySort'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=id==='historySort'?'new':'all';});
-  renderHistory();
-});
 document.getElementById('financeTrendGranularity')?.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');
 if(globalPeriodControl)globalPeriodControl.addEventListener('change',()=>{try{localStorage.setItem('rg-analytics-period',globalPeriodControl.value);}catch(e){}renderAll();});
