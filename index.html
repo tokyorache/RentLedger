@@ -352,6 +352,50 @@ textarea:focus,input:focus,select:focus{border-color:#f47721;box-shadow:0 0 0 3p
 .mobile-tabbar{grid-template-columns:repeat(4,minmax(0,1fr))}
 .mobile-tabbar button.active{background:#2b1d13;color:#ff9145}
 @media(max-width:680px){.mobile-tabbar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* RG Analytics v20.4 — premium account cards */
+.account-list{gap:14px}
+.premium-account-card{padding:22px 24px;border-radius:22px;background:#141a16;border:1px solid #303a33;box-shadow:0 12px 30px #0004}
+.premium-account-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.premium-account-head .account-identity h2{font-size:clamp(20px,2.3vw,27px);font-weight:760;letter-spacing:-.025em;margin:0 0 5px}
+.premium-account-head .account-identity .sub{font-size:13px;color:#929b94}
+.premium-account-primary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:22px 0;padding:20px 0;border-top:1px solid #303a33;border-bottom:1px solid #303a33}
+.premium-account-stat{display:grid;gap:7px;min-width:0}
+.premium-account-stat small,.premium-account-secondary small{font-size:13px;color:#929b94;line-height:1.35}
+.premium-account-stat strong{font-size:clamp(21px,3vw,30px);line-height:1.15;font-weight:760;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#f0f3ef}
+.premium-account-stat.premium-income strong{color:#ff9145}
+.premium-account-secondary{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:4px 0 18px}
+.premium-account-secondary>div{display:grid;gap:6px;min-width:0}
+.premium-account-secondary strong{font-size:clamp(17px,2.2vw,22px);font-weight:720;color:#f0f3ef;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.premium-account-share{margin:0 0 18px}
+.premium-share-track{height:8px;background:#28312a;border-radius:99px;overflow:hidden}
+.premium-share-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#f47721,#ff9145)}
+.premium-share-label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:9px;color:#929b94;font-size:13px}
+.premium-share-label strong{font-size:17px;color:#ff9145;font-variant-numeric:tabular-nums}
+.account-row .premium-account-toggle{display:flex;width:100%;min-height:54px;align-items:center;justify-content:center;gap:12px;border-radius:999px;border:1px solid #48514a;background:transparent;color:#e9eee9;font-size:17px;font-weight:650}
+.account-row .premium-account-toggle:hover{border-color:#f47721;background:#211b16}
+.account-row.expanded{border-color:#f47721}
+@media(max-width:680px){
+ .premium-account-card{padding:18px 17px;border-radius:19px}
+ .premium-account-primary{gap:9px;margin:18px 0;padding:17px 0}
+ .premium-account-stat small{font-size:11px}
+ .premium-account-stat strong{font-size:clamp(17px,5.2vw,24px)}
+ .premium-account-secondary{gap:12px}
+ .premium-account-secondary small{font-size:11px}
+ .premium-account-secondary strong{font-size:17px}
+ .premium-share-label{font-size:11px}
+ .premium-share-label strong{font-size:15px}
+ .account-row .premium-account-toggle{min-height:50px;font-size:16px}
+}
+@media(max-width:360px){
+ .premium-account-card{padding:15px 13px}
+ .premium-account-primary{gap:6px}
+ .premium-account-stat small{font-size:10px}
+ .premium-account-stat strong{font-size:16px}
+ .premium-account-secondary{gap:8px}
+ .premium-account-secondary small{font-size:10px}
+ .premium-account-secondary strong{font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -597,7 +641,15 @@ const expandedAccounts = new Set();
 function renderAccounts(accountStats) {
   const search = (document.getElementById('accountSearch')?.value || '').trim().toLocaleLowerCase('ru-RU');
   const sortMode = document.getElementById('accountSort')?.value || 'income';
-  const allIncome = demoSessions.reduce((sum,row)=>sum+Number(row.duration||0)*3.5/60,0);
+  const periodMode=document.getElementById('globalPeriod')?.value||'30d';
+  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let periodStart=null,periodEnd=null;
+  if(periodMode==='month'){periodStart=new Date(now.getFullYear(),now.getMonth(),1);periodEnd=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);}
+  else if(periodMode==='30d'){periodStart=new Date(today.getTime()-29*86400000);periodEnd=new Date(today.getTime()+86400000);}
+  else if(periodMode==='year'){periodStart=new Date(now.getFullYear(),now.getMonth()-11,1);periodEnd=new Date(now.getFullYear(),now.getMonth()+1,1);}
+  const isInPeriod=row=>{if(periodMode==='all')return true;const d=new Date(String(row.startedAt||'').replace(' ','T'));return Number.isFinite(d.getTime())&&d>=periodStart&&d<periodEnd;};
+  const periodRows=demoSessions.filter(isInPeriod);
+  const allIncome=periodRows.reduce((sum,row)=>sum+Number(row.duration||0)*3.5/60,0);
   const accountRows = accountStats.map(([name, stats]) => {
     const rows = demoSessions.filter(item => item.account.toLocaleLowerCase('ru-RU') === name.toLocaleLowerCase('ru-RU'));
     const last = rows.slice().sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];
@@ -610,7 +662,8 @@ function renderAccounts(accountStats) {
     });
     const games=[...gameMap.values()].sort((a,b)=>b.income-a.income);
     const income=Number(stats.income)||0, minutes=Number(stats.minutes)||0, count=Number(stats.count)||0;
-    return {name,...stats,income,minutes,count,lastAt:last?.startedAt||'',games,rows:rows.sort((a,b)=>b.startedAt.localeCompare(a.startedAt)),average:count?minutes/count:0,share:allIncome?income/allIncome*100:0};
+    const periodAccountIncome=periodRows.filter(row=>row.account.toLocaleLowerCase('ru-RU')===name.toLocaleLowerCase('ru-RU')).reduce((sum,row)=>sum+Number(row.duration||0)*3.5/60,0);
+    return {name,...stats,income,minutes,count,lastAt:last?.startedAt||'',games,rows:rows.sort((a,b)=>b.startedAt.localeCompare(a.startedAt)),average:count?minutes/count:0,averageIncome:count?income/count:0,share:allIncome?periodAccountIncome/allIncome*100:0};
   }).filter(item => item.name.toLocaleLowerCase('ru-RU').includes(search) || item.games.some(game=>game.name.toLocaleLowerCase('ru-RU').includes(search)));
   accountRows.sort((a,b) => {
     if (sortMode === 'name') return a.name.localeCompare(b.name,'ru');
@@ -635,7 +688,8 @@ function renderAccounts(accountStats) {
     const monthlyTrend=monthKeys.length?(()=>{const end=monthKeys[monthKeys.length-1],parts=end.split('-').map(Number),lastDate=new Date(parts[0],parts[1]-1,1);return Array.from({length:Math.min(12,monthKeys.length)},(_,i)=>{const d=new Date(lastDate.getFullYear(),lastDate.getMonth()-Math.min(12,monthKeys.length)+1+i,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return {label:d.toLocaleDateString('ru-RU',{month:'short',year:'2-digit'}),value:monthTotals.get(key)||0};});})():[];
     const monthlyChart=monthlyTrend.length?renderAccountMonthlyChart(monthlyTrend,'accountTrend'+accountIndex): '<div class="empty trend-empty">Недостаточно данных для помесячного графика.</div>';
     const detail=expanded?'<section class="account-detail"><div class="account-detail-head"><strong>Подробная статистика аккаунта</strong><span class="sub">За всё время</span></div><div class="account-detail-metrics"><div><small>Доход за всё время</small><strong>'+money(item.income)+'</strong></div><div><small>Доля общего дохода</small><strong>'+item.share.toLocaleString('ru-RU',{maximumFractionDigits:2})+'%</strong></div><div><small>Средняя продолжительность</small><strong>'+item.average.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.</strong></div><div><small>Уникальных игр</small><strong>'+item.games.length.toLocaleString('ru-RU')+'</strong></div></div><div class="account-detail-section"><strong>Динамика дохода по месяцам</strong><div class="sub">Последние 12 месяцев с данными · расчётный доход</div>'+monthlyChart+'</div><div class="account-detail-section"><strong>Статистика игр</strong>'+(gameRows||'<p class="sub">Нет данных об играх.</p>')+'</div><div class="account-detail-section"><strong>Последние использования</strong><div class="tablewrap desktop-account-history"><table class="session-table"><thead><tr><th>Дата и время</th><th>Игра</th><th>Мин.</th><th>Доход</th></tr></thead><tbody>'+item.rows.slice(0,20).map(row=>'<tr><td>'+escapeHtml(row.startedAt)+'</td><td>'+escapeHtml(row.game)+'</td><td>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(row.duration)*3.5/60)+'</td></tr>').join('')+'</tbody></table></div><div class="mobile-account-history">'+item.rows.slice(0,20).map(row=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(row.startedAt)+'</div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(row.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+Number(row.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(row.duration)*3.5/60)+'</strong></span></div></article>').join('')+'</div>'+(item.rows.length>20?'<div class="sub">Показаны последние 20 из '+item.rows.length+' записей.</div>':'')+'</div></section>':'';
-    return '<article class="account-row'+(expanded?' expanded':'')+'"><div class="account-row-main"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последнее использование: '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div><div class="account-quick-stats"><span><small>Использований</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></span><span><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(item.income)+'</strong></span></div><button class="account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'Подробнее')+'</button></div>'+detail+'</article>';
+    const shareLabel=periodMode==='all'?'Доля дохода · за всё время':'Доля дохода · за выбранный период';
+    return '<article class="account-row premium-account-card'+(expanded?' expanded':'')+'"><div class="premium-account-head"><div class="account-identity"><h2>'+escapeHtml(item.name)+'</h2><span class="sub">Последнее использование · '+(item.lastAt?escapeHtml(item.lastAt):'нет данных')+'</span></div></div><div class="premium-account-primary"><div class="premium-account-stat premium-income"><small>Доход</small><strong>'+money(item.income)+'</strong></div><div class="premium-account-stat"><small>Использований</small><strong>'+item.count.toLocaleString('ru-RU')+'</strong></div><div class="premium-account-stat"><small>Минуты</small><strong>'+item.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></div></div><div class="premium-account-secondary"><div><small>Средний доход за использование</small><strong>'+money(item.averageIncome)+'</strong></div><div><small>Средняя длительность</small><strong>'+item.average.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.</strong></div></div><div class="premium-account-share"><div class="premium-share-track"><span style="width:'+Math.max(0,Math.min(100,item.share)).toFixed(2)+'%"></span></div><div class="premium-share-label"><span>'+shareLabel+'</span><strong>'+item.share.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%</strong></div></div><button class="account-toggle premium-account-toggle" type="button" data-account-toggle="'+escapeHtml(item.name)+'" aria-expanded="'+String(expanded)+'">'+(expanded?'Скрыть':'Подробнее')+' <span aria-hidden="true">→</span></button>'+detail+'</article>';
   }).join('')+'</div>';
   holder.querySelectorAll('[data-account-toggle]').forEach(button=>button.addEventListener('click',()=>{
     const name=button.getAttribute('data-account-toggle');
