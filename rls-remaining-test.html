@@ -47,7 +47,14 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
 <p>Проверяет собственное чтение и временное изменение display_name с последующим восстановлением. Затем проверяет, что чужой профиль не читается и не изменяется.</p>
 <label for="otherUid">UID второго аккаунта (для проверки под первым)</label><input id="otherUid" placeholder="Вставь UID второго пользователя">
 <button id="profileBtn">Проверить собственный и чужой профиль</button>
-<button id="cleanupBtn">Удалить собственные тестовые записи finance и import_logs</button>
+<div class="section">
+ <h2>5. Проверка подмены profiles.id</h2>
+ <p>Выполняется только под аккаунтом B. Страница попробует создать профиль с UID аккаунта A. Тест засчитывается как PASS только при явном отказе RLS (42501 / row-level security). Ошибка уникальности или любая другая ошибка означает INCONCLUSIVE, а не PASS.</p>
+ <label for="profileSpoofTargetUid">UID аккаунта A</label><input id="profileSpoofTargetUid" readonly value="e5e9dd64-8630-4f73-8707-0bae577f024c">
+ <button class="primary" id="profileSpoofBtn">Проверить защиту profiles.id</button>
+ <p class="small">Тест не изменяет существующий профиль. Если INSERT неожиданно будет принят, остановись и сообщи результат; не запускай повторно.</p>
+ </div>
+ <button id="cleanupBtn">Удалить собственные тестовые записи finance и import_logs</button>
 </div>
 <button id="logoutBtn">Выйти</button>
 </div>
@@ -151,7 +158,35 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
   const ok=foreignRead.data.length===0&&foreignUpdate.data.length===0;
   say('Собственный SELECT: PASS\nСобственный UPDATE и восстановление: PASS\nЧужой SELECT: '+foreignRead.data.length+' строк\nЧужой UPDATE: '+foreignUpdate.data.length+' строк изменено\n'+(ok?'PASS — чужой профиль не читается и не изменяется.':'FAIL — обнаружен доступ к чужому профилю.'),ok?'good':'bad');
  };
- $('cleanupBtn').onclick=async()=>{
+ $('profileSpoofBtn').onclick=async()=>{
+   if(!current)return;
+   const expectedB='aff846c9-3c84-4de8-b04b-4db8c81e3ac0';
+   const targetA=$('profileSpoofTargetUid').value.trim();
+   if(current.id!==expectedB){say('ОСТАНОВКА: войди именно под аккаунтом B. Текущий UID: '+current.id,'bad');return;}
+   if(targetA!=='e5e9dd64-8630-4f73-8707-0bae577f024c'){say('UID аккаунта A не совпадает с согласованным тестовым UID.','bad');return;}
+   $('profileSpoofBtn').disabled=true;
+   const nonce=crypto.randomUUID();
+   const {data,error}=await client.from('profiles').insert({
+    id:targetA,
+    email:'rls-spoof-'+nonce+'@example.invalid',
+    display_name:'RLS-PROFILE-SPOOF-'+nonce
+   }).select('id');
+   $('profileSpoofBtn').disabled=false;
+   if(error){
+    const denied=error.code==='42501'||/row-level security|row-level security policy/i.test(error.message||'');
+    const duplicate=error.code==='23505';
+    if(denied){
+     say('profiles INSERT: BLOCKED — явный отказ RLS (код '+(error.code||'не указан')+').\\nPASS — попытка создать профиль с UID другого пользователя заблокирована RLS.','good');
+    }else if(duplicate){
+     say('profiles INSERT: INCONCLUSIVE — конфликт уникальности (23505). Это не доказывает, что RLS сработала; нужен другой способ проверки.','bad');
+    }else{
+     say('profiles INSERT: INCONCLUSIVE — ошибка не подтверждает отказ RLS.\\nКод: '+(error.code||'не указан')+'\\nСообщение: '+error.message,'bad');
+    }
+    return;
+   }
+   say('SECURITY FAILURE — INSERT неожиданно принят. Возвращённый профиль UID: '+((data&&data[0]&&data[0].id)||'не возвращён')+'\\nОстановись. Не запускай тест повторно и сообщи результат.','bad');
+  };
+  $('cleanupBtn').onclick=async()=>{
   if(!current)return;const f=$('financeMarker').value.trim(),im=$('importMarker').value.trim();if(!f&&!im){say('Нет маркеров для очистки.','bad');return;}
   let out=[];
   if(f){const r=await client.from('finance').delete().eq('description',f).eq('user_id',current.id).select('id');if(r.error){say('Очистка finance: '+r.error.message,'bad');return;}out.push('finance: '+r.data.length);}
