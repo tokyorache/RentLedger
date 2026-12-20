@@ -56,7 +56,7 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
   const f='RLS-TEST-FIN-'+crypto.randomUUID(), im='RLS-TEST-IMP-'+crypto.randomUUID();
   const fr=await client.from('finance').insert({user_id:current.id,timestamp:new Date().toISOString(),description:f,amount:1,raw_data:{test_only:true,marker:f}}).select('id');
   if(fr.error){say('Создание finance: '+fr.error.message,'bad');return;}
-  const ir=await client.from('import_logs').insert({user_id:current.id,type:im,total:1,added:1,duplicates:0,errors:0,raw_data:{test_only:true,marker:im}}).select('id');
+  const ir=await client.from('import_logs').insert({user_id:current.id,type:im,imported_at:new Date().toISOString(),total:1,added:1,duplicates:0,errors:0,raw_data:{test_only:true,marker:im}}).select('id');
   if(ir.error){await client.from('finance').delete().eq('description',f).eq('user_id',current.id);say('Создание import_logs: '+ir.error.message+'\nТестовая строка finance удалена попыткой очистки.','bad');return;}
   $('financeMarker').value=f;$('importMarker').value=im;
   say('Обе тестовые записи созданы под текущим аккаунтом. Сохрани маркеры и проверь их под вторым аккаунтом.\nfinance: '+f+'\nimport_logs: '+im,'good');
