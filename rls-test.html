@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#13231d">
+<title>Rentledger — проверка изоляции RLS</title>
+<style>
+:root{color-scheme:dark;--bg:#101512;--panel:#19221d;--line:#2c3931;--text:#eef4ef;--muted:#aab8ae;--accent:#70d6a0;--danger:#ff8c8c}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#20372a 0,transparent 55%),var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;place-items:center;padding:20px}
+main{width:min(100%,520px)}.brand{font-size:13px;letter-spacing:.16em;color:var(--accent);font-weight:700;margin-bottom:12px}.card{background:rgba(25,34,29,.97);border:1px solid var(--line);border-radius:20px;padding:24px}h1{font-size:25px;margin:0 0 8px}p{color:var(--muted);margin:0 0 16px}label{display:block;color:var(--muted);font-size:13px;margin:13px 0 6px}input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#101713;color:var(--text);font:inherit}button{width:100%;padding:12px;margin-top:12px;border:1px solid var(--line);border-radius:11px;background:#202b24;color:var(--text);font:inherit;cursor:pointer}button.primary{background:var(--accent);color:#102017;font-weight:700;border-color:var(--accent)}button:disabled{opacity:.5}.panel{margin-top:16px;padding:14px;border-radius:12px;background:#101713;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}.good{color:var(--accent)}.bad{color:var(--danger)}.hidden{display:none!important}.small{font-size:12px;margin-top:16px}
+</style></head>
+<body><main><div class="brand">RENTLEDGER / SECURITY TEST</div><section class="card">
+<h1>Проверка изоляции данных</h1>
+<p>Временная тестовая страница. Вход выполняется через Supabase Auth. Пароли не передаются никому и не сохраняются этой страницей отдельно.</p>
+<div id="login">
+<label for="email">Email тестового аккаунта</label><input id="email" type="email" autocomplete="username">
+<label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password">
+<button class="primary" id="loginBtn">Войти</button>
+</div>
+<div id="work" class="hidden">
+<div id="who" class="panel good"></div>
+<button class="primary" id="createBtn">A: создать тестовую запись</button>
+<label for="marker">Маркер записи аккаунта A (вставить при проверке аккаунтом B)</label><input id="marker" autocomplete="off" placeholder="RLS-...">
+<button id="checkBtn">B: проверить чтение, изменение и удаление записи A</button>
+<button id="cleanupBtn">Удалить собственную тестовую запись</button>
+<button id="logoutBtn">Выйти</button>
+</div>
+<div id="result" class="panel" role="status" aria-live="polite">Подключение…</div>
+<div class="small">Тест затрагивает только одну искусственную запись в таблице sessions (duration 1, account RLS TEST). Основные данные приложения не меняются. После проверки удалите тестовую запись через кнопку очистки под тем аккаунтом, который её создал.</div>
+</section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=>{
+ const client=window.supabase.createClient('https://eaoyjurjzkzjbgbeqhzg.supabase.co','sb_publishable_OQAdmH0KLwJG_b3-NaD1mg_BpJJ1d7-');
+ const $=id=>document.getElementById(id); let current=null;
+ const say=(s,kind='')=>{$('result').textContent=s;$('result').className='panel '+kind;};
+ const refresh=async()=>{const {data}=await client.auth.getSession();current=data.session?.user||null;$('login').classList.toggle('hidden',!!current);$('work').classList.toggle('hidden',!current);if(current)$('who').textContent='Вошли: '+current.email+'\nUID: '+current.id;};
+ $('loginBtn').onclick=async()=>{const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){say(error.message,'bad');return;}current=data.user;await refresh();say('Вход выполнен.','good');};
+ $('createBtn').onclick=async()=>{
+  if(!current)return;
+  const marker='RLS-'+crypto.randomUUID();
+  const {error}=await client.from('sessions').insert({user_id:current.id,legacy_id:marker,started_at:new Date().toISOString(),duration:1,account:'RLS TEST',game:marker,raw_data:{test_only:true}});
+  if(error){say('INSERT: ОШИБКА\n'+error.message,'bad');return;}
+  $('marker').value=marker;
+  say('Тестовая запись создана.\nСкопируй маркер и войди под аккаунтом B.\nМаркер: '+marker,'good');
+ };
+ $('checkBtn').onclick=async()=>{
+  if(!current)return;const marker=$('marker').value.trim();if(!marker){say('Сначала вставь маркер, созданный аккаунтом A.','bad');return;}
+  const read=await client.from('sessions').select('id,user_id,legacy_id').eq('legacy_id',marker);
+  if(read.error){say('SELECT: ОШИБКА\n'+read.error.message,'bad');return;}
+  const update=await client.from('sessions').update({game:'RLS-UNAUTHORIZED-UPDATE'}).eq('legacy_id',marker).select('id');
+  if(update.error){say('UPDATE: ОШИБКА\n'+update.error.message,'bad');return;}
+  const del=await client.from('sessions').delete().eq('legacy_id',marker).select('id');
+  if(del.error){say('DELETE: ОШИБКА\n'+del.error.message,'bad');return;}
+  const ok=read.data.length===0&&update.data.length===0&&del.data.length===0;
+  say('Проверка от имени текущего пользователя:\nSELECT: '+read.data.length+' строк\nUPDATE: '+update.data.length+' строк изменено\nDELETE: '+del.data.length+' строк удалено\n\n'+(ok?'PASS — чужая запись недоступна для чтения, изменения и удаления.':'FAIL — обнаружен доступ к чужой записи. Немедленно останови тест и сообщи результат.'),ok?'good':'bad');
+ };
+ $('cleanupBtn').onclick=async()=>{
+  if(!current)return;const marker=$('marker').value.trim();if(!marker){say('Вставь маркер собственной тестовой записи.','bad');return;}
+  const del=await client.from('sessions').delete().eq('legacy_id',marker).eq('user_id',current.id).select('id');
+  if(del.error){say('Очистка: ОШИБКА\n'+del.error.message,'bad');return;}
+  say('Удалено собственных тестовых записей: '+del.data.length, 'good');
+ };
+ $('logoutBtn').onclick=async()=>{const {error}=await client.auth.signOut();if(error){say(error.message,'bad');return;}await refresh();say('Выход выполнен.','good');};
+ client.auth.onAuthStateChange(()=>{refresh();});refresh().then(()=>say('Готово. Войди под тестовым аккаунтом A.'));
+})();
+</script></body></html>
