@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#13231d">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
 <title>Rentledger — проверка изоляции RLS</title>
 <style>
 :root{color-scheme:dark;--bg:#101512;--panel:#19221d;--line:#2c3931;--text:#eef4ef;--muted:#aab8ae;--accent:#70d6a0;--danger:#ff8c8c}
@@ -11,11 +12,11 @@ main{width:min(100%,520px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
 <body><main><div class="brand">RENTLEDGER / SECURITY TEST</div><section class="card">
 <h1>Проверка изоляции данных</h1>
 <p>Временная тестовая страница. Вход выполняется через Supabase Auth. Пароли не передаются никому и не сохраняются этой страницей отдельно.</p>
-<div id="login">
-<label for="email">Email тестового аккаунта</label><input id="email" type="email" autocomplete="username">
-<label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password">
-<button class="primary" id="loginBtn">Войти</button>
-</div>
+<form id="login">
+<label for="email">Email тестового аккаунта</label><input id="email" name="email" type="email" autocomplete="username">
+<label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="current-password">
+<button type="button" class="primary" id="loginBtn">Войти</button>
+</form>
 <div id="work" class="hidden">
 <div id="who" class="panel good"></div>
 <button class="primary" id="createBtn">A: создать тестовую запись</button>
@@ -27,11 +28,13 @@ main{width:min(100%,520px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
 <div id="result" class="panel" role="status" aria-live="polite">Подключение…</div>
 <div class="small">Тест затрагивает только одну искусственную запись в таблице sessions (duration 1, account RLS TEST). Основные данные приложения не меняются. После проверки удалите тестовую запись через кнопку очистки под тем аккаунтом, который её создал.</div>
 </section></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script>
 (()=>{
+ if(!window.supabase){const r=document.getElementById('result');if(r){r.textContent='Не удалось загрузить библиотеку Supabase. Проверьте подключение и обновите страницу.';r.className='panel bad';}return;}
  const client=window.supabase.createClient('https://eaoyjurjzkzjbgbeqhzg.supabase.co','sb_publishable_OQAdmH0KLwJG_b3-NaD1mg_BpJJ1d7-');
  const $=id=>document.getElementById(id); let current=null;
+ $('login').addEventListener('submit',e=>{e.preventDefault();$('loginBtn').click();});
  const say=(s,kind='')=>{$('result').textContent=s;$('result').className='panel '+kind;};
  const refresh=async()=>{const {data}=await client.auth.getSession();current=data.session?.user||null;$('login').classList.toggle('hidden',!!current);$('work').classList.toggle('hidden',!current);if(current)$('who').textContent='Вошли: '+current.email+'\nUID: '+current.id;};
  $('loginBtn').onclick=async()=>{const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){say(error.message,'bad');return;}current=data.user;await refresh();say('Вход выполнен.','good');};

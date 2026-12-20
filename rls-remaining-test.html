@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#13231d">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
 <title>Rentledger — RLS: оставшиеся таблицы</title>
 <style>
 :root{color-scheme:dark;--bg:#101512;--panel:#19221d;--line:#2c3931;--text:#eef4ef;--muted:#aab8ae;--accent:#70d6a0;--danger:#ff8c8c}
@@ -10,12 +11,12 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
 </style></head>
 <body><main><div class="brand">RENTLEDGER / SECURITY TEST</div><section class="card">
 <h1>Проверка RLS: оставшиеся таблицы</h1>
-<p>Тестовая страница для двух собственных аккаунтов. Создаёт только искусственные записи в finance и import_logs. Для profiles временно меняет display_name текущего пользователя и затем восстанавливает его.</p>
-<div id="login">
-<label for="email">Email тестового аккаунта</label><input id="email" type="email" autocomplete="username">
-<label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password">
-<button class="primary" id="loginBtn">Войти</button>
-</div>
+<p>Тестовая страница для двух собственных аккаунтов. Создаёт искусственные записи в finance и import_logs. Для profiles временно меняет display_name текущего пользователя и затем восстанавливает его. В разделе 5 при аномально успешном INSERT может появиться новая строка профиля с UID аккаунта A — это будет SECURITY FAILURE.</p>
+<form id="login">
+<label for="email">Email тестового аккаунта</label><input id="email" name="email" type="email" autocomplete="username">
+<label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="current-password">
+<button type="button" class="primary" id="loginBtn">Войти</button>
+</form>
 <div id="work" class="hidden">
 <div id="who" class="panel good"></div>
 <div class="section">
@@ -50,7 +51,7 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
 </div>
 <div class="section">
  <h2>5. Проверка подмены profiles.id</h2>
- <p>Проверяет попытку INSERT под аккаунтом B с UID аккаунта A. Тест подтверждает только запрет данной операции для текущей конфигурации. Отказ 42501 может означать как срабатывание RLS-политики, так и отсутствие INSERT-политики для authenticated; он не доказывает проверку конкретно поля id. Перед попыткой проверяется наличие профиля A: при существующей строке INSERT не выполняется, чтобы исключить конфликт уникальности (23505).</p>
+ <p>Проверяет попытку INSERT под аккаунтом B с UID аккаунта A. Тест подтверждает только запрет данной операции для текущей конфигурации. Отказ 42501 может означать как срабатывание INSERT-политики RLS, так и её отсутствие; он не доказывает проверку конкретно поля id. Наличие профиля A из-под B проверить нельзя: SELECT-политика profiles скрывает чужие строки. Поэтому при существующем профиле возможен ответ 23505 — он трактуется как INCONCLUSIVE, а не PASS.</p>
  <label for="profileSpoofTargetUid">UID аккаунта A</label><input id="profileSpoofTargetUid" readonly value="e5e9dd64-8630-4f73-8707-0bae577f024c">
  <button class="primary" id="profileSpoofBtn">Проверить попытку INSERT с чужим id</button>
  <p class="small">При неожиданно успешной вставке тест покажет SECURITY FAILURE. Автоматического удаления профиля нет: удаление без проверки исходного состояния опасно.</p>
@@ -63,11 +64,13 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
 <div id="result" class="panel" role="status" aria-live="polite">Подключение…</div>
 <div class="small">Важно: не вводи здесь реальные финансовые операции. Тестовые строки помечаются RLS-TEST. Очистку выполняй под тем аккаунтом, который создал записи. profiles не удаляется. Страница не меняет основное приложение и localStorage.</div>
 </section></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script>
 (()=> {
+ if(!window.supabase){const r=document.getElementById('result');if(r){r.textContent='Не удалось загрузить библиотеку Supabase. Проверьте подключение и обновите страницу.';r.className='panel bad';}return;}
  const client=window.supabase.createClient('https://eaoyjurjzkzjbgbeqhzg.supabase.co','sb_publishable_OQAdmH0KLwJG_b3-NaD1mg_BpJJ1d7-');
  const $=id=>document.getElementById(id); let current=null;
+ $('login').addEventListener('submit',e=>{e.preventDefault();$('loginBtn').click();});
  const say=(s,kind='')=>{$('result').textContent=s;$('result').className='panel '+kind;};
  const refresh=async()=>{const {data,error}=await client.auth.getSession();if(error){say(error.message,'bad');return;}current=data.session?.user||null;$('login').classList.toggle('hidden',!!current);$('work').classList.toggle('hidden',!current);if(current)$('who').textContent='Вошли: '+current.email+'\nUID: '+current.id;};
  $('loginBtn').onclick=async()=>{const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){say('Вход: '+error.message,'bad');return;}current=data.user;await refresh();say('Вход выполнен.','good');};
@@ -168,15 +171,6 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
    if(targetA!=='e5e9dd64-8630-4f73-8707-0bae577f024c'){say('UID аккаунта A не совпадает с согласованным тестовым UID.','bad');return;}
    $('profileSpoofBtn').disabled=true;
    try {
-    const preflight=await client.from('profiles').select('id').eq('id',targetA).maybeSingle();
-    if(preflight.error){
-     say('INCONCLUSIVE — не удалось определить наличие профиля A: '+preflight.error.message,'bad');
-     return;
-    }
-    if(preflight.data){
-     say('SKIPPED — профиль A уже существует. INSERT с тем же primary key мог бы завершиться ошибкой 23505, поэтому сценарий не проверяет RLS изолированно. Нужен отдельный временный Auth-пользователь без строки profiles или контролируемый тест policy.','bad');
-     return;
-    }
     const nonce=crypto.randomUUID();
     const {data,error}=await client.from('profiles').insert({
      id:targetA,
@@ -185,16 +179,17 @@ main{width:min(100%,620px)}.brand{font-size:13px;letter-spacing:.16em;color:var(
     }).select('id');
     if(error){
      const denied=error.code==='42501'||/row-level security|row-level security policy/i.test(error.message||'');
+     const duplicate=error.code==='23505';
      if(denied){
       say('profiles INSERT: BLOCKED — операция с чужим id отклонена (код '+(error.code||'не указан')+').\nPASS только для узкого вывода: INSERT с UID A из аккаунта B заблокирован. Это не доказывает срабатывание проверки конкретно поля id: возможная причина — отсутствие INSERT-политики.','good');
+     }else if(duplicate){
+      say('INCONCLUSIVE — конфликт уникальности (23505): профиль с таким id уже существует.\nЭто не доказывает, что RLS отклонила подмену: INSERT мог быть остановлен первичным ключом. Нужен отдельный временный Auth-пользователь без строки profiles или контролируемый тест policy.','bad');
      }else{
       say('INCONCLUSIVE — ошибка не подтверждает блокировку именно RLS.\nКод: '+(error.code||'не указан')+'\nСообщение: '+error.message,'bad');
      }
      return;
     }
     say('SECURITY FAILURE — INSERT неожиданно принят. Возвращённый профиль UID: '+((data&&data[0]&&data[0].id)||'не возвращён')+'\nОстановись. Не запускай тест повторно. Требуется ручная проверка profiles и auth.users до любых действий по очистке.','bad');
-   } catch(e) {
-    say('INCONCLUSIVE — непредвиденная ошибка проверки: '+(e?.message||String(e)),'bad');
    } finally {
     $('profileSpoofBtn').disabled=false;
    }

@@ -1,0 +1,427 @@
+/*
+ * RG Analytics / Rentledger — чистая доменная логика.
+ * Не обращается к DOM и хранилищу: модуль используют и приложение, и тесты.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RGCore = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const TARIFF_RUB_PER_HOUR = 3.5;
+  const MINUTES_PER_HOUR = 60;
+  const RUB_PER_MINUTE = TARIFF_RUB_PER_HOUR / MINUTES_PER_HOUR;
+
+  function incomeForMinutes(minutes) {
+    return (Number(minutes) || 0) * RUB_PER_MINUTE;
+  }
+
+  function normalizeText(value) {
+    return String(value ?? '').trim().replace(/\s+/g, ' ');
+  }
+
+  function normalizeAccount(value) {
+    return normalizeText(value);
+  }
+
+  function accountKey(value) {
+    return normalizeAccount(value).toLocaleLowerCase('ru-RU');
+  }
+
+  function normalizeGame(value) {
+    return normalizeText(value);
+  }
+
+  function gameKey(value) {
+    return normalizeGame(value).toLocaleLowerCase('ru-RU');
+  }
+
+  function textKey(value) {
+    return normalizeText(value).toLocaleLowerCase('ru-RU');
+  }
+
+  function sessionKey(item) {
+    return [item.startedAt, Number(item.duration), accountKey(item.account), gameKey(item.game)].join('|');
+  }
+
+  function financeKey(item) {
+    return [
+      item.timestamp,
+      textKey(item.description),
+      textKey(item.balanceBeforeRaw),
+      textKey(item.quantityRaw),
+      textKey(item.balanceAfterRaw),
+      textKey(item.amountRaw)
+    ].join('|');
+  }
+
+  function parseAmount(raw) {
+    const value = String(raw || '').trim().replace(/\s/g, '').replace(',', '.');
+    if (!value || value === '-') return null;
+    const match = value.match(/^(-?\d+(?:\.\d+)?)(?:мин\.?|руб\.?|₽|\$)?$/i);
+    if (!match) return NaN;
+    return Number(match[1]);
+  }
+
+  function parseDelimitedLine(line, delimiter) {
+    const cells = [];
+    let value = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (quoted && line[i + 1] === '"') { value += '"'; i++; }
+        else quoted = !quoted;
+      } else if (ch === delimiter && !quoted) { cells.push(value.trim()); value = ''; }
+      else value += ch;
+    }
+    cells.push(value.trim());
+    return cells;
+  }
+
+  function parseFinance(input) {
+    const records = [], errors = [];
+    const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    if (!lines.length) return { records, errors: ['Поле пустое. Вставьте финансовую историю RG.'] };
+    const field = String.raw`(?:-|[-+]?\d+(?:[.,]\d+)?\s*(?:мин\.?|руб\.?|₽|\$)?)`;
+    const spacedRow = new RegExp(String.raw`^(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2})\s+(.+?)\s+(${field})\s+(${field})\s+(${field})\s+(${field})$`, 'i');
+    lines.forEach((line, index) => {
+      if (/^\|?\s*:?-{2,}/.test(line)) return;
+      const delimiter = line.includes('|') ? '|' : line.includes('\t') ? '\t' : line.includes(';') ? ';' : (parseDelimitedLine(line, ',').length === 6 ? ',' : null);
+      let cells = delimiter ? parseDelimitedLine(line, delimiter) : [line];
+      if (cells[0] === '') cells.shift();
+      if (cells[cells.length - 1] === '') cells.pop();
+      if (cells.length === 1) {
+        if (/дата|время|операц|баланс|количество|сумма/i.test(line)) return;
+        const m = line.match(spacedRow);
+        if (m) cells = [m[1], m[2], m[3], m[4], m[5], m[6]];
+      }
+      if (cells.length !== 6) {
+        if (/дата|время|операц|баланс|количество|сумма/i.test(line)) return;
+        errors.push(`Строка ${index + 1}: не удалось выделить 6 колонок. Проверьте формат строки RG.`);
+        return;
+      }
+      const [timestamp, description, balanceBeforeRaw, quantityRaw, balanceAfterRaw, amountRaw] = cells;
+      if ((/дата|время|date|timestamp/i.test(timestamp)) && /операц|описан|operation|description/i.test(description)) return;
+      const match = timestamp.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})$/);
+      if (!match) { errors.push(`Строка ${index + 1}: неверная дата и время («${timestamp}»).`); return; }
+      const [, yy, mm, dd, hh, mi, ss] = match;
+      const date = new Date(Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
+      if (date.getFullYear() !== Number(yy) || date.getMonth() !== Number(mm) - 1 || date.getDate() !== Number(dd) || Number(hh) > 23 || Number(mi) > 59 || Number(ss) > 59) {
+        errors.push(`Строка ${index + 1}: дата или время не существуют.`);
+        return;
+      }
+      const checkFields = [[balanceBeforeRaw, 'баланс до'], [quantityRaw, 'количество'], [balanceAfterRaw, 'баланс после'], [amountRaw, 'сумма']];
+      let bad = false;
+      for (const [raw, label] of checkFields) {
+        const n = parseAmount(raw);
+        if (n !== null && !Number.isFinite(n)) {
+          errors.push(`Строка ${index + 1}: не удалось распознать поле «${label}» («${raw}»).`);
+          bad = true;
+        }
+      }
+      if (!description) { errors.push(`Строка ${index + 1}: отсутствует описание операции.`); bad = true; }
+      if (bad) return;
+      records.push({
+        timestamp: `${yy}-${mm}-${dd} ${hh.padStart(2, '0')}:${mi}:${ss}`,
+        sourceTimestamp: timestamp,
+        description,
+        balanceBeforeRaw,
+        quantityRaw,
+        balanceAfterRaw,
+        amountRaw,
+        balanceBefore: parseAmount(balanceBeforeRaw),
+        quantity: parseAmount(quantityRaw),
+        balanceAfter: parseAmount(balanceAfterRaw),
+        amount: parseAmount(amountRaw),
+        sourceRow: index + 1
+      });
+    });
+    if (!records.length && !errors.length) errors.push('Не удалось найти строки финансовых операций. Проверьте, что таблица содержит шесть колонок.');
+    return { records, errors };
+  }
+
+  function parseBulk(input) {
+    const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const records = [], errors = [];
+    if (!lines.length) return { records, errors: ['Поле пустое. Вставьте данные из истории использований.'] };
+    const delimiters = ['\t', ';', '|', ','];
+    const delimiter = delimiters.find(d => parseDelimitedLine(lines[0], d).length >= 4);
+    const add = (dateText, durationRaw, account, game, row) => {
+      const duration = Number(String(durationRaw || '').replace(',', '.'));
+      const m = String(dateText || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})$/);
+      if (!m) { errors.push('Строка ' + row + ': неверный формат даты и времени. Ожидается ГГГГ-ММ-ДД ЧЧ:ММ:СС.'); return; }
+      const [, yy, mm, dd, hh, mi, ss] = m;
+      const d = new Date(Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
+      if (d.getFullYear() !== Number(yy) || d.getMonth() !== Number(mm) - 1 || d.getDate() !== Number(dd) || Number(hh) > 23 || Number(mi) > 59 || Number(ss) > 59) {
+        errors.push('Строка ' + row + ': дата или время не существуют.');
+        return;
+      }
+      if (!Number.isFinite(duration) || duration <= 0) { errors.push('Строка ' + row + ': длительность должна быть положительным числом.'); return; }
+      const acc = normalizeAccount(account), gm = normalizeGame(game);
+      if (!acc) { errors.push('Строка ' + row + ': не указан логин аккаунта.'); return; }
+      if (!gm) { errors.push('Строка ' + row + ': не указана игра.'); return; }
+      records.push({
+        startedAt: yy + '-' + mm + '-' + dd + ' ' + hh.padStart(2, '0') + ':' + mi + ':' + ss,
+        sourceStartedAt: String(dateText),
+        duration,
+        account: acc,
+        game: gm,
+        sourceRow: row
+      });
+    };
+    if (delimiter) {
+      const rows = lines.map(x => parseDelimitedLine(x, delimiter));
+      const head = rows[0].map(x => x.toLocaleLowerCase('ru-RU'));
+      const ix = {
+        date: head.findIndex(x => /дата|время|date|start/.test(x)),
+        duration: head.findIndex(x => /мин|длит|duration|minutes/.test(x)),
+        account: head.findIndex(x => /аккаунт|логин|account|login/.test(x)),
+        game: head.findIndex(x => /игр|game/.test(x))
+      };
+      const hasHeader = Object.values(ix).every(x => x >= 0);
+      const col = hasHeader ? ix : { date: 0, duration: 1, account: 2, game: 3 };
+      rows.slice(hasHeader ? 1 : 0).forEach((row, i) => {
+        const n = i + (hasHeader ? 2 : 1);
+        if (Math.max(col.date, col.duration, col.account, col.game) >= row.length) {
+          errors.push('Строка ' + n + ': не хватает колонок. Нужны дата, длительность, аккаунт и игра.');
+          return;
+        }
+        add(row[col.date], row[col.duration], row[col.account], row[col.game], n);
+      });
+      if (!records.length && !errors.length) errors.push('В файле нет строк использований.');
+      return { records, errors };
+    }
+    const remainder = lines.length % 4;
+    if (remainder) errors.push('После удаления пустых строк осталось ' + lines.length + ' строк. В конце неполный блок из ' + remainder + ' строк.');
+    for (let i = 0; i < lines.length - remainder; i += 4) add(lines[i], lines[i + 1], lines[i + 2], lines[i + 3], i / 4 + 1);
+    return { records, errors };
+  }
+
+  function parseDateTime(value) {
+    if (value instanceof Date) return Number.isFinite(value.getTime()) ? new Date(value.getTime()) : null;
+    const m = String(value ?? '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (!m) return null;
+    const [, yy, mm, dd, hh, mi, ss = '00'] = m;
+    const d = new Date(Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
+    if (d.getFullYear() !== Number(yy) || d.getMonth() !== Number(mm) - 1 || d.getDate() !== Number(dd)) return null;
+    if (Number(hh) > 23 || Number(mi) > 59 || Number(ss) > 59) return null;
+    return d;
+  }
+
+  function formatDateTime(value, withSeconds = false) {
+    const d = value instanceof Date ? value : parseDateTime(value);
+    if (!d || !Number.isFinite(d.getTime())) return String(value ?? '—');
+    const options = {
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    };
+    if (withSeconds) options.second = '2-digit';
+    return d.toLocaleString('ru-RU', options).replace(',', '');
+  }
+
+  function startOfDay(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  function getPeriodRange(mode, nowInput) {
+    const now = nowInput ? new Date(nowInput) : new Date();
+    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+    const tomorrow = new Date(y, m, d + 1);
+    if (mode === 'month') {
+      const prevLastDay = new Date(y, m, 0).getDate();
+      return {
+        mode: 'month',
+        start: new Date(y, m, 1),
+        end: tomorrow,
+        previousStart: new Date(y, m - 1, 1),
+        previousEnd: new Date(y, m - 1, Math.min(d, prevLastDay) + 1),
+        compare: true
+      };
+    }
+    if (mode === '30d') {
+      return {
+        mode: '30d',
+        start: new Date(y, m, d - 29),
+        end: tomorrow,
+        previousStart: new Date(y, m, d - 59),
+        previousEnd: new Date(y, m, d - 29),
+        compare: true
+      };
+    }
+    if (mode === 'year') {
+      return {
+        mode: 'year',
+        start: new Date(y, m - 11, 1),
+        end: tomorrow,
+        previousStart: new Date(y, m - 23, 1),
+        previousEnd: new Date(y, m - 11, 1),
+        compare: true
+      };
+    }
+    return { mode: 'all', start: null, end: null, previousStart: null, previousEnd: null, compare: false };
+  }
+
+  function isInPeriod(value, period) {
+    const d = value instanceof Date ? value : parseDateTime(value);
+    if (!d || !Number.isFinite(d.getTime())) return false;
+    if (!period || period.mode === 'all' || !period.start) return true;
+    return d >= period.start && d < period.end;
+  }
+
+  function isInPreviousPeriod(value, period) {
+    if (!period || !period.compare || !period.previousStart) return false;
+    const d = value instanceof Date ? value : parseDateTime(value);
+    if (!d || !Number.isFinite(d.getTime())) return false;
+    return d >= period.previousStart && d < period.previousEnd;
+  }
+
+  function dayKey(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+
+  function monthKey(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+  }
+
+  /** Непрерывное окно последних (до maxMonths) календарных месяцев с данными. */
+  function buildMonthWindow(keys, maxMonths = 12) {
+    const numbers = [...new Set(keys.filter(k => /^\d{4}-\d{2}$/.test(k)).map(k => {
+      const [y, m] = k.split('-').map(Number);
+      return y * 12 + (m - 1);
+    }))].sort((a, b) => a - b);
+    if (!numbers.length) return [];
+    const last = numbers[numbers.length - 1];
+    const start = Math.max(numbers[0], last - (maxMonths - 1));
+    const out = [];
+    for (let n = start; n <= last; n++) out.push(Math.floor(n / 12) + '-' + String(n % 12 + 1).padStart(2, '0'));
+    return out;
+  }
+
+  /** Дубликат — совпадение с уже сохранённым ключом ИЛИ с более ранним вхождением в пакете. */
+  function classifyBatch(records, keyFn, existingKeys) {
+    const seen = new Set(existingKeys || []);
+    const duplicateFlags = [];
+    let newCount = 0;
+    for (const record of records) {
+      const key = keyFn(record);
+      const duplicate = seen.has(key);
+      duplicateFlags.push(duplicate);
+      if (!duplicate) newCount++;
+      seen.add(key);
+    }
+    return { newCount, duplicateCount: records.length - newCount, duplicateFlags };
+  }
+
+  function isNonEmptyString(value) {
+    return typeof value === 'string' && value.trim().length > 0;
+  }
+
+  function sessionRecordError(x) {
+    if (!x || typeof x !== 'object') return 'запись не является объектом';
+    if (!isNonEmptyString(x.id)) return 'отсутствует id';
+    if (!parseDateTime(x.startedAt)) return 'некорректная дата начала';
+    const duration = Number(x.duration);
+    if (!Number.isFinite(duration) || duration <= 0) return 'некорректная длительность';
+    if (!isNonEmptyString(x.account)) return 'не указан аккаунт';
+    if (!isNonEmptyString(x.game)) return 'не указана игра';
+    return null;
+  }
+
+  function financeRecordError(x) {
+    if (!x || typeof x !== 'object') return 'запись не является объектом';
+    if (!isNonEmptyString(x.id)) return 'отсутствует id';
+    if (!parseDateTime(x.timestamp)) return 'некорректная дата и время';
+    if (!isNonEmptyString(x.description)) return 'пустое описание';
+    for (const field of ['balanceBeforeRaw', 'quantityRaw', 'balanceAfterRaw', 'amountRaw']) {
+      if (typeof x[field] !== 'string') return 'отсутствует поле ' + field;
+    }
+    for (const field of ['balanceBefore', 'quantity', 'balanceAfter', 'amount']) {
+      if (x[field] !== null && x[field] !== undefined && !Number.isFinite(Number(x[field]))) return 'некорректное число в поле ' + field;
+    }
+    return null;
+  }
+
+  function validateImportLog(entries) {
+    if (entries === undefined || entries === null) return { ok: true, value: [], errors: [] };
+    if (!Array.isArray(entries)) return { ok: false, value: [], errors: ['Журнал импорта должен быть массивом'] };
+    const value = [], errors = [];
+    entries.slice(0, 100).forEach((x, i) => {
+      if (!x || typeof x !== 'object') { errors.push(`Журнал импорта, запись ${i + 1}: не объект`); return; }
+      if (!isNonEmptyString(x.type)) { errors.push(`Журнал импорта, запись ${i + 1}: пустой тип`); return; }
+      if (!x.importedAt || !Number.isFinite(Date.parse(x.importedAt))) { errors.push(`Журнал импорта, запись ${i + 1}: некорректная дата`); return; }
+      const counts = {};
+      for (const field of ['total', 'added', 'duplicates', 'errors']) {
+        const n = x[field] === undefined ? 0 : Number(x[field]);
+        if (!Number.isFinite(n) || n < 0) { errors.push(`Журнал импорта, запись ${i + 1}: некорректное поле ${field}`); return; }
+        counts[field] = n;
+      }
+      value.push({ id: String(x.id || ''), type: x.type, importedAt: x.importedAt, ...counts });
+    });
+    return { ok: errors.length === 0, value, errors };
+  }
+
+  /** Полная проверка JSON-бэкапа до любого изменения состояния. */
+  function validateBackup(data) {
+    const errors = [];
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, errors: ['Корень файла должен быть объектом.'], value: null };
+    if (data.format !== 'rg-analytics-backup') errors.push('Неверный формат файла (ожидается rg-analytics-backup).');
+    if (!Array.isArray(data.sessions)) errors.push('В файле нет массива sessions.');
+    if (!Array.isArray(data.finance)) errors.push('В файле нет массива finance.');
+    const log = validateImportLog(data.importLog);
+    if (!log.ok) errors.push(...log.errors.slice(0, 3));
+    if (Array.isArray(data.sessions)) data.sessions.forEach((x, i) => {
+      const err = sessionRecordError(x);
+      if (err) errors.push(`Сессия ${i + 1}: ${err}.`);
+    });
+    if (Array.isArray(data.finance)) data.finance.forEach((x, i) => {
+      const err = financeRecordError(x);
+      if (err) errors.push(`Финансовая операция ${i + 1}: ${err}.`);
+    });
+    if (errors.length) return { ok: false, errors, value: null };
+    return {
+      ok: true,
+      errors: [],
+      value: {
+        sessions: data.sessions.map(x => ({ ...x, duration: Number(x.duration) })),
+        finance: data.finance,
+        importLog: log.value,
+        exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null
+      }
+    };
+  }
+
+  return {
+    TARIFF_RUB_PER_HOUR,
+    MINUTES_PER_HOUR,
+    RUB_PER_MINUTE,
+    incomeForMinutes,
+    normalizeText,
+    normalizeAccount,
+    accountKey,
+    normalizeGame,
+    gameKey,
+    textKey,
+    sessionKey,
+    financeKey,
+    parseAmount,
+    parseDelimitedLine,
+    parseFinance,
+    parseBulk,
+    parseDateTime,
+    formatDateTime,
+    startOfDay,
+    getPeriodRange,
+    isInPeriod,
+    isInPreviousPeriod,
+    dayKey,
+    monthKey,
+    buildMonthWindow,
+    classifyBatch,
+    isNonEmptyString,
+    sessionRecordError,
+    financeRecordError,
+    validateImportLog,
+    validateBackup
+  };
+});

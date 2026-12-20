@@ -1,33 +1,67 @@
-const CACHE_NAME = 'rg-analytics-shell-v20-5-account-card-polish';
-const SHELL_FILES = ['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
+const CACHE_NAME = 'rg-analytics-shell-v26-review-1';
+const SHELL_FILES = [
+  './',
+  './index.html',
+  './styles.css',
+  './rg-core.js',
+  './app.js',
+  './manifest.webmanifest',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png'
+];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME)
-    .then(cache => cache.addAll(SHELL_FILES.map(path => new URL(path, self.registration.scope))))
-    .then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(SHELL_FILES.map(path => new URL(path, self.registration.scope))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(key => key.startsWith('rg-analytics-shell-') && key !== CACHE_NAME).map(key => caches.delete(key))))
-    .then(() => self.clients.claim()));
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('rg-analytics-shell-') && key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', event => {
-  const request = event.request, url = new URL(request.url);
+  const request = event.request;
+  const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then(response => {
-      caches.open(CACHE_NAME).then(cache => cache.put(new URL('./index.html', self.registration.scope), response.clone()));
-      return response;
-    }).catch(async () => (await caches.match(new URL('./index.html', self.registration.scope))) || caches.match(new URL('./', self.registration.scope))));
+    event.respondWith((async () => {
+      const indexUrl = new URL('./index.html', self.registration.scope);
+      try {
+        const response = await fetch(request);
+        if (response.ok) {
+          const copy = response.clone();
+          await caches.open(CACHE_NAME).then(cache => cache.put(indexUrl, copy)).catch(() => {});
+        }
+        return response;
+      } catch (error) {
+        return (await caches.match(indexUrl)) || (await caches.match(new URL('./', self.registration.scope))) || Response.error();
+      }
+    })());
     return;
   }
-  event.respondWith(caches.match(request).then(cached => {
+
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
     if (cached) return cached;
-    return fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+    try {
+      const response = await fetch(request);
+      if (response.ok) {
+        const copy = response.clone();
+        await caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
+      }
       return response;
-    });
-  }));
+    } catch (error) {
+      return Response.error();
+    }
+  })());
 });

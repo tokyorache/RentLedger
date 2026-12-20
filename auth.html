@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#13231d">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
 <title>Rentledger — вход и регистрация</title>
 <style>
 :root{color-scheme:dark;--bg:#101512;--panel:#19221d;--line:#2c3931;--text:#eef4ef;--muted:#aab8ae;--accent:#70d6a0;--danger:#ff8c8c}
@@ -24,12 +25,23 @@ main{width:min(100%,440px)}.brand{font-size:13px;letter-spacing:.16em;text-trans
 </div>
 <form id="authForm">
 <label for="email">Email</label>
-<input id="email" name="email" type="email" autocomplete="email" required maxlength="254">
+<input id="email" name="email" type="email" autocomplete="username" required maxlength="254">
 <label for="password">Пароль</label>
-<input id="password" name="password" type="password" autocomplete="current-password" required minlength="6">
+<input id="password" name="password" type="password" autocomplete="current-password" required>
 <button class="submit" id="submitButton" type="submit">Войти</button>
 </form>
 <button class="secondary" id="resetButton" type="button">Забыли пароль?</button>
+</div>
+<div id="recoveryView" class="hidden">
+<div class="message success" id="recoveryInfo">Ссылка для восстановления подтверждена. Введите новый пароль.</div>
+<form id="recoveryForm">
+<label for="newPassword">Новый пароль</label>
+<input id="newPassword" type="password" autocomplete="new-password" required minlength="6">
+<label for="newPasswordConfirm">Повторите новый пароль</label>
+<input id="newPasswordConfirm" type="password" autocomplete="new-password" required minlength="6">
+<button class="submit" id="recoveryButton" type="submit">Сохранить новый пароль</button>
+</form>
+<button class="secondary" id="recoveryCancel" type="button">Отменить восстановление</button>
 </div>
 <div id="signedInView" class="hidden">
 <div class="message success" id="accountInfo">Вы вошли в аккаунт.</div>
@@ -39,9 +51,14 @@ main{width:min(100%,440px)}.brand{font-size:13px;letter-spacing:.16em;text-trans
 <div class="small">Тестовый этап подключения. Существующие локальные данные приложения не изменяются и пока не синхронизируются с облаком.</div>
 </section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script>
 (() => {
+  if (!window.supabase) {
+    const msg=document.getElementById('message');
+    if(msg){msg.textContent='Не удалось загрузить библиотеку Supabase. Проверьте подключение и обновите страницу.';msg.className='message error';}
+    return;
+  }
   const SUPABASE_URL = 'https://eaoyjurjzkzjbgbeqhzg.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_OQAdmH0KLwJG_b3-NaD1mg_BpJJ1d7-';
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -49,6 +66,7 @@ main{width:min(100%,440px)}.brand{font-size:13px;letter-spacing:.16em;text-trans
   });
   const $ = id => document.getElementById(id);
   let mode = 'login';
+  let awaitingRecovery = false;
   function message(text, type='') {
     const node=$('message'); node.textContent=text; node.className='message'+(type?' '+type:'');
   }
@@ -58,14 +76,17 @@ main{width:min(100%,440px)}.brand{font-size:13px;letter-spacing:.16em;text-trans
     $('signupTab').setAttribute('aria-pressed',String(mode==='signup'));
     $('submitButton').textContent=mode==='login'?'Войти':'Создать аккаунт';
     $('password').autocomplete=mode==='login'?'current-password':'new-password';
+    $('password').minLength = mode==='signup' ? 6 : 0;
     $('resetButton').classList.toggle('hidden',mode!=='login');
     message(mode==='login'?'Введите данные аккаунта.':'Укажите email и придумайте пароль от 6 символов.');
   }
   function showSession(session) {
-    const signedIn=!!session;
-    $('authView').classList.toggle('hidden',signedIn);
-    $('signedInView').classList.toggle('hidden',!signedIn);
-    if(session) $('accountInfo').textContent='Вы вошли как '+(session.user.email||'пользователь')+'.';
+    const user = session && session.user ? session.user : (session || null);
+    const signedIn=!!user;
+    $('authView').classList.toggle('hidden',signedIn || awaitingRecovery);
+    $('recoveryView').classList.toggle('hidden',!awaitingRecovery);
+    $('signedInView').classList.toggle('hidden',!signedIn || awaitingRecovery);
+    if(signedIn && !awaitingRecovery) $('accountInfo').textContent='Вы вошли как '+(user.email||'пользователь')+'.';
   }
   $('loginTab').addEventListener('click',()=>setMode('login'));
   $('signupTab').addEventListener('click',()=>setMode('signup'));
@@ -99,12 +120,37 @@ main{width:min(100%,440px)}.brand{font-size:13px;letter-spacing:.16em;text-trans
   $('signOutButton').addEventListener('click',async()=>{
     const {error}=await client.auth.signOut();
     if(error){message(error.message,'error');return;}
-    showSession(null);setMode('login');message('Вы вышли из аккаунта.','success');
+    awaitingRecovery=false;showSession(null);setMode('login');message('Вы вышли из аккаунта.','success');
   });
-  client.auth.onAuthStateChange((_event,session)=>showSession(session));
+  $('recoveryForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const p1=$('newPassword').value, p2=$('newPasswordConfirm').value;
+    if(p1.length<6){message('Пароль должен содержать минимум 6 символов.','error');return;}
+    if(p1!==p2){message('Пароли не совпадают.','error');return;}
+    const button=$('recoveryButton'); button.disabled=true;
+    try {
+      const {data,error}=await client.auth.updateUser({password:p1});
+      if(error) throw error;
+      awaitingRecovery=false;
+      $('newPassword').value=''; $('newPasswordConfirm').value='';
+      showSession(data.user || data.session || null);
+      message('Пароль изменён. Вы вошли в аккаунт.','success');
+    } catch(error) { message(error.message||'Не удалось изменить пароль.','error'); }
+    finally { button.disabled=false; }
+  });
+  $('recoveryCancel').addEventListener('click',async()=>{
+    try { await client.auth.signOut(); } catch (error) {}
+    awaitingRecovery=false; showSession(null); setMode('login'); message('Восстановление пароля отменено.','');
+  });
+  client.auth.onAuthStateChange((event,session)=>{
+    if(event==='PASSWORD_RECOVERY'){awaitingRecovery=true;showSession(session);message('Ссылка подтверждена. Введите новый пароль.','success');}
+    else if(event==='SIGNED_OUT'){awaitingRecovery=false;showSession(null);}
+    else showSession(session);
+  });
+  setMode('login');
   client.auth.getSession().then(({data,error})=>{
     if(error) message(error.message,'error');
-    else {showSession(data.session);message(data.session?'Сессия восстановлена.':'Сервис авторизации подключён.','success');}
+    else if(!awaitingRecovery){showSession(data.session);message(data.session?'Сессия восстановлена.':'Сервис авторизации подключён.','success');}
   }).catch(error=>message(error.message||'Не удалось проверить сессию.','error'));
 })();
 </script>
