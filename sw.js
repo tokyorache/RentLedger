@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v20-4-premium-account-cards';
+const CACHE_NAME = 'rg-analytics-shell-v20-5-account-card-polish';
 const SHELL_FILES = ['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
