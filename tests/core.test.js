@@ -21,6 +21,11 @@ test('нормализация аккаунта не зависит от рег�
   assert.equal(core.normalizeAccount('  Ivan   Petrov  '), 'Ivan Petrov');
 });
 
+test('gameKey нормализует регистр и пробелы', () => {
+  assert.equal(core.gameKey(' Dota  2 '), core.gameKey('dota 2'));
+  assert.equal(core.normalizeGame('  Dota  2  '), 'Dota 2');
+});
+
 test('sessionKey нормализует регистр аккаунта и игры', () => {
   const a = { startedAt: '2026-12-01 10:00:00', duration: 15, account: 'Ivan', game: 'Dota 2' };
   const b = { ...a, duration: '15', account: ' ivan ', game: ' dota  2 ' };
