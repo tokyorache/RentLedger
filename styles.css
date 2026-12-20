@@ -473,3 +473,104 @@ textarea:focus,input:focus,select:focus{border-color:#82dcc4;box-shadow:0 0 0 3p
 .service-button .icon{width:19px;height:19px}
 .premium-account-toggle .icon{width:22px;height:22px;stroke-width:2}
 .with-icon{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+
+/* v37 — experimental liquid glass layer */
+:root{
+ --glass-bg:linear-gradient(140deg,rgba(35,57,73,.62),rgba(12,27,39,.54));
+ --glass-line:rgba(255,255,255,.13);
+ --glass-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.03), 0 22px 55px rgba(0,0,0,.24);
+}
+html{background:#070e14}
+body{
+ background:
+  radial-gradient(90vw 70vw at 10% -20%,#11262c 0%,transparent 65%),
+  #070e14;
+ background-attachment:fixed;
+}
+body::before,body::after{content:"";position:fixed;z-index:0;pointer-events:none}
+body::before{
+ inset:-25vmax;
+ background:
+  radial-gradient(closest-side,rgba(130,220,196,.25),transparent 72%) 16% 25%/64vmax 64vmax no-repeat,
+  radial-gradient(closest-side,rgba(106,145,255,.17),transparent 72%) 86% 8%/52vmax 52vmax no-repeat,
+  radial-gradient(closest-side,rgba(229,194,139,.10),transparent 72%) 72% 92%/58vmax 58vmax no-repeat;
+ filter:blur(14px);
+ animation:glassDriftA 28s ease-in-out infinite alternate;
+}
+body::after{
+ inset:-8vmax;
+ background:linear-gradient(125deg,transparent 28%,rgba(255,255,255,.035) 43%,transparent 55%);
+ animation:glassDriftB 24s ease-in-out infinite alternate;
+}
+@keyframes glassDriftA{from{transform:translate3d(-2%,-1%,0) rotate(-2deg) scale(1)}to{transform:translate3d(2%,1.5%,0) rotate(4deg) scale(1.06)}}
+@keyframes glassDriftB{from{transform:translate3d(-2%,0,0)}to{transform:translate3d(2%,1%,0)}}
+.app-shell{position:relative;z-index:1}
+
+.topbar{
+ background:linear-gradient(180deg,rgba(7,17,25,.68),rgba(7,17,25,.46));
+ -webkit-backdrop-filter:blur(28px) saturate(160%);
+ backdrop-filter:blur(28px) saturate(160%);
+ border-bottom-color:rgba(255,255,255,.09);
+}
+.card,.account-card,.account-row,.premium-account-card{
+ background:var(--glass-bg);
+ border-color:var(--glass-line);
+ box-shadow:var(--glass-shadow);
+ -webkit-backdrop-filter:blur(22px) saturate(140%);
+ backdrop-filter:blur(22px) saturate(140%);
+}
+#dashboard .chart-card{
+ background:var(--glass-bg)!important;
+ border-color:var(--glass-line)!important;
+ box-shadow:var(--glass-shadow)!important;
+ -webkit-backdrop-filter:blur(22px) saturate(140%);
+ backdrop-filter:blur(22px) saturate(140%);
+}
+#bulkImportCard,#financeImportCard{background:var(--glass-bg)}
+.card:hover,.account-row:hover,.premium-account-card:hover{border-color:rgba(166,240,223,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 26px 70px rgba(0,0,0,.28)}
+
+.top-nav button{border:1px solid transparent}
+.top-nav button.active{
+ background:linear-gradient(135deg,rgba(130,220,196,.22),rgba(130,220,196,.06));
+ border-color:rgba(130,220,196,.3);
+ color:#d5fff5;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 5px 18px rgba(0,0,0,.14);
+}
+.service-button{
+ background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.025));
+ border-color:var(--glass-line);
+ -webkit-backdrop-filter:blur(18px) saturate(140%);
+ backdrop-filter:blur(18px) saturate(140%);
+}
+.service-button.active{background:linear-gradient(135deg,rgba(130,220,196,.24),rgba(130,220,196,.07));border-color:rgba(130,220,196,.32);color:#d5fff5}
+.mobile-tabbar{
+ background:rgba(7,15,22,.6);
+ -webkit-backdrop-filter:blur(28px) saturate(160%);
+ backdrop-filter:blur(28px) saturate(160%);
+ border-top-color:rgba(255,255,255,.1);
+}
+.mobile-tabbar button.active{background:linear-gradient(135deg,rgba(130,220,196,.22),rgba(130,220,196,.06));color:#d5fff5;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+
+.account-stat,.finance-period-metric,.account-detail-metrics>div,.account-chart-summary>div,.account-chart-shell,.balance-panel,.tablewrap,.empty{
+ background:rgba(255,255,255,.035);
+ border-color:rgba(255,255,255,.09);
+}
+.account-chart-summary>div{background:rgba(5,15,22,.22)}
+.empty{background:rgba(5,15,22,.28)}
+.tablewrap{background:rgba(4,12,18,.24)}
+#bulkInput,#financeInput{background:rgba(4,12,18,.44);border-color:rgba(255,255,255,.11)}
+.toast{
+ background:rgba(9,22,32,.76);
+ border-color:rgba(255,255,255,.14);
+ -webkit-backdrop-filter:blur(24px) saturate(150%);
+ backdrop-filter:blur(24px) saturate(150%);
+}
+
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+@media(prefers-reduced-transparency:reduce){
+ body::before,body::after{display:none}
+ .card,.account-card,.account-row,.premium-account-card,#dashboard .chart-card,#bulkImportCard,#financeImportCard,.topbar,.mobile-tabbar,.toast,.service-button{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .card,.account-card,.account-row,.premium-account-card,#dashboard .chart-card,#bulkImportCard,#financeImportCard{background:#111b24}
+}
