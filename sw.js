@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v27-modules';
+const CACHE_NAME = 'rg-analytics-shell-v28-audit-hardening';
 const SHELL_FILES = [
   './',
   './index.html',

@@ -28,9 +28,14 @@ export function renderSessions(){
  holder.innerHTML='<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Доход</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(x.duration)*RUB_PER_MINUTE)+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>').join('')+'</tbody></table></div><div class="mobile-session-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Доход</small><strong>'+money(Number(x.duration)*RUB_PER_MINUTE)+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></div></article>').join('')+'</div>';
  holder.querySelectorAll('[data-delete]').forEach(btn=>btn.addEventListener('click',()=>{const removed=state.sessions.find(x=>String(x.id)===btn.dataset.delete);if(!removed)return;state.sessions=state.sessions.filter(x=>String(x.id)!==btn.dataset.delete);if(!saveSessions()){emitDataChanged();return;}emitDataChanged();showToast('Сессия удалена','Отменить',()=>{state.sessions.push(removed);if(saveSessions()){emitDataChanged();showToast('Сессия восстановлена');}else emitDataChanged();});}));
 }
+export function csvCell(value) {
+  let text = String(value ?? '');
+  if (/^\s*[=+\-@]/.test(text) || /^[\t\r]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
 export function exportSessionsCsv(){
  const visible=getVisibleSessions();if(!visible.length){showToast('Нет сессий для экспорта');return;}
- const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const q=csvCell;
  const rows=[['Дата и время','Аккаунт','Игра','Минуты','Расчётный доход, ₽'],...visible.map(x=>[x.startedAt,x.account,x.game,x.duration,(Number(x.duration)*RUB_PER_MINUTE).toFixed(2).replace('.',',')])];
  const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='rg-rentals.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('CSV-файл подготовлен');

@@ -1,5 +1,5 @@
 import core from '../core.js';
-import { state } from '../store.js';
+import { state, getQuarantineEntries } from '../store.js';
 import { escapeHtml } from '../ui.js';
 import { groupBy, countFinanceDuplicates } from '../selectors.js';
 
@@ -15,6 +15,12 @@ export function renderImportLog() {
 export function renderDiagnostics(){
   const dup=groupBy(state.sessions,sessionKey),dups=[...dup.values()].reduce((n,r)=>n+(r.length>1?r.length-1:0),0);
   const financeFieldsOk=state.finance.every(x=>!financeRecordError(x));
-  document.getElementById('diagnosticsContent').innerHTML='<div class="card"><div class="row"><span>Импортированные сессии</span><strong>'+state.sessions.length+'</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="'+(dups?'warning':'status-good')+'">'+dups+'</strong></div><div class="row"><span>Финансовые операции</span><strong>'+state.finance.length+'</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>'+countFinanceDuplicates(state.finance)+'</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="'+(financeFieldsOk?'status-good':'warning')+'">'+(financeFieldsOk?'Пройдена':'Есть проблемы')+'</strong></div></div>';
+  let html='<div class="card"><div class="row"><span>Импортированные сессии</span><strong>'+state.sessions.length+'</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="'+(dups?'warning':'status-good')+'">'+dups+'</strong></div><div class="row"><span>Финансовые операции</span><strong>'+state.finance.length+'</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>'+countFinanceDuplicates(state.finance)+'</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="'+(financeFieldsOk?'status-good':'warning')+'">'+(financeFieldsOk?'Пройдена':'Есть проблемы')+'</strong></div></div>';
+  const quarantine=getQuarantineEntries(), kinds=Object.keys(quarantine);
+  if(kinds.length){
+    const labels={sessions:'Сессии',finance:'Финансовые операции','import-log':'Журнал импорта'};
+    html+='<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">'+kinds.map(kind=>'<button class="button" type="button" data-quarantine-download="'+escapeHtml(kind)+'">'+escapeHtml(labels[kind]||kind)+' · '+quarantine[kind].length+' сохран.</button>').join('')+'</div></div>';
+  }
+  document.getElementById('diagnosticsContent').innerHTML=html;
   renderImportLog();
 }

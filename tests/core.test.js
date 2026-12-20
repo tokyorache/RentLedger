@@ -252,3 +252,35 @@ test('formatDateTime не показывает сырой ISO в интерфе�
   assert.match(formatted, /^19\.12\.2026[, ]/);
   assert.equal(core.formatDateTime('не дата'), 'не дата');
 });
+
+test('BIZ-01: ключи не зависят от допустимого форматирования даты и суммы', () => {
+  const s1={startedAt:'2026-12-01 07:00:00',duration:30,account:'A',game:'G'};
+  const s2={...s1,startedAt:'2026-12-01 7:00:00'};
+  assert.equal(core.sessionKey(s1), core.sessionKey(s2));
+  const f1={timestamp:'2026-12-01 10:00:00',description:'Заявка обработана.',balanceBeforeRaw:'-',quantityRaw:'-',balanceAfterRaw:'-',amountRaw:'100 руб.'};
+  const f2={...f1,amountRaw:'100,00 руб.'};
+  assert.equal(core.financeKey(f1), core.financeKey(f2));
+});
+
+test('BIZ-02: неправдоподобно большая длительность отклоняется', () => {
+  const s={startedAt:'2026-12-01 07:00:00',duration:core.MAX_SESSION_MINUTES+1,account:'A',game:'G',id:'x'};
+  assert.equal(core.sessionRecordError(s).includes('30 суток'), true);
+  assert.equal(core.sessionRecordError({...s,duration:core.MAX_SESSION_MINUTES}), null);
+  const parsed=core.parseBulk(['2026-12-01 07:00:00',String(core.MAX_SESSION_MINUTES+1),'A','G'].join('\n'));
+  assert.ok(parsed.errors.some(e=>/30 суток/.test(e)));
+});
+
+test('BK-01: неизвестная или отсутствующая версия backup отклоняется', () => {
+  const b=validBackup();
+  assert.equal(core.validateBackup({...b,version:999}).ok,false);
+  const noVersion={...b}; delete noVersion.version;
+  assert.equal(core.validateBackup(noVersion).ok,false);
+});
+
+test('D-02: повторяющиеся id в backup отклоняются', () => {
+  const b=validBackup();
+  b.sessions=[b.sessions[0],{...b.sessions[0]}];
+  const result=core.validateBackup(b);
+  assert.equal(result.ok,false);
+  assert.ok(result.errors.some(e=>/повторяется id/.test(e)));
+});
