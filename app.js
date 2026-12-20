@@ -24,36 +24,28 @@ setStorageConflictHandler(() => {
 });
 const storageWarnings = loadState();
 
-// Навигация между разделами
-const navButtons=document.querySelectorAll('#nav button[data-page]');
+// Навигация между разделами: вкладки в верхней панели (десктоп), нижняя панель (мобильные) и шестерёнка «Сервис».
+const navButtons=document.querySelectorAll('[data-page]');
 const sections=document.querySelectorAll('main .section');
-const sidebar=document.getElementById('sidebar'), sidebarBackdrop=document.getElementById('sidebarBackdrop');
 const pageTitles={dashboard:'Обзор',accounts:'Аккаунты',sessions:'Сессии',finance:'Финансы',diagnostics:'Сервис'};
-function setMobileMenu(open){sidebar.classList.toggle('open',open);sidebarBackdrop.classList.toggle('show',open);document.body.style.overflow=open?'hidden':'';document.getElementById('mobileMore')?.setAttribute('aria-expanded',String(open));}
-const mobilePageButtons=document.querySelectorAll('#mobileTabbar [data-mobile-page]');
 function navigateTo(page,focusImport){
  const target=document.getElementById(page);if(!target)return;
- navButtons.forEach(x=>{const active=x.dataset.page===page;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
- mobilePageButtons.forEach(x=>{const active=x.dataset.mobilePage===page;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
- const moreButton=document.getElementById('mobileMore'),moreActive=!['dashboard','accounts','sessions'].includes(page);
- if(moreButton){moreButton.classList.toggle('active',moreActive);if(moreActive)moreButton.setAttribute('aria-current','page');else moreButton.removeAttribute('aria-current');}
- sections.forEach(x=>x.classList.toggle('active',x.id===page));
- document.getElementById('sectionContext').textContent=pageTitles[page]||'Обзор';
+ navButtons.forEach(button=>{const active=button.dataset.page===page;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
+ sections.forEach(section=>section.classList.toggle('active',section.id===page));
+ document.title=(pageTitles[page]||'Обзор')+' — RentLedger';
  try{localStorage.setItem('rg-analytics-active-page',page);}catch(e){}
- setMobileMenu(false);window.scrollTo({top:0,behavior:'smooth'});
+ window.scrollTo({top:0,behavior:'smooth'});
  if(focusImport&&page==='sessions'){setImportCollapsed('bulkImportCard',false);setTimeout(()=>{document.getElementById('bulkImportCard')?.scrollIntoView({behavior:'smooth'});document.getElementById('bulkInput')?.focus({preventScroll:true});},220);}
 }
-navButtons.forEach(x=>x.addEventListener('click',()=>navigateTo(x.dataset.page)));
-mobilePageButtons.forEach(x=>x.addEventListener('click',()=>navigateTo(x.dataset.mobilePage)));
-document.getElementById('mobileMore')?.addEventListener('click',()=>setMobileMenu(!sidebar.classList.contains('open')));
-document.querySelectorAll('[data-open-page]').forEach(x=>x.addEventListener('click',e=>{e.preventDefault();navigateTo(x.dataset.openPage,x.dataset.focusImport==='true');}));
-document.getElementById('menuToggle').addEventListener('click',()=>setMobileMenu(true));sidebarBackdrop.addEventListener('click',()=>setMobileMenu(false));
-const backupNodes=[document.querySelector('.topbar-actions .topbar-state'),document.getElementById('importBackupButton'),document.getElementById('importBackupFile'),document.getElementById('exportBackup')].filter(Boolean);
-const backupTools=document.getElementById('sidebarBackupTools'),topbarActions=document.querySelector('.topbar-actions');
-function placeBackupTools(){const mobile=window.matchMedia('(max-width: 900px)').matches;backupNodes.forEach(node=>{if(mobile)backupTools.appendChild(node);else topbarActions.appendChild(node);});backupTools.hidden=!mobile;}
-placeBackupTools();window.addEventListener('resize',()=>{placeBackupTools();if(!window.matchMedia('(max-width: 900px)').matches)setMobileMenu(false);});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')setMobileMenu(false);});
-try{const saved=localStorage.getItem('rg-analytics-active-page');if(saved&&pageTitles[saved])navigateTo(saved,false);const p=localStorage.getItem('rg-analytics-period');if(['month','30d','year','all'].includes(p))document.getElementById('globalPeriod').value=p;}catch(e){}
+navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page)));
+document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard'));
+document.querySelectorAll('[data-open-page]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();navigateTo(link.dataset.openPage,link.dataset.focusImport==='true');}));
+let initialPage='dashboard';
+try{
+ const saved=localStorage.getItem('rg-analytics-active-page');if(saved&&pageTitles[saved])initialPage=saved;
+ const p=localStorage.getItem('rg-analytics-period');if(['month','30d','year','all'].includes(p))document.getElementById('globalPeriod').value=p;
+}catch(e){}
+navigateTo(initialPage,false);
 
 function updateBackupStatus(){
  const el=document.getElementById('backupStatus');if(!el)return;

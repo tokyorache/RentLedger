@@ -15,25 +15,30 @@
 </head>
 <body>
 <div class="app-shell">
-<aside class="sidebar" id="sidebar">
- <div class="brand"><span class="logo">RL</span><span>RentLedger<small>Локальный учёт</small></span></div>
- <div class="nav-label">Рабочее пространство</div>
- <nav id="nav" aria-label="Основная навигация">
-  <button class="active" data-page="dashboard"><span class="nav-symbol">⌂</span>Обзор</button><button data-page="accounts"><span class="nav-symbol">◎</span>Аккаунты</button><button data-page="sessions"><span class="nav-symbol">◷</span>Сессии</button><button data-page="finance"><span class="nav-symbol">₽</span>Финансы</button>
-  <div class="nav-label nav-secondary-label">Служебное</div>
-  <button data-page="diagnostics"><span class="nav-symbol">✓</span>Сервис</button>
- </nav><div class="sidebar-spacer"></div><div class="sidebar-card"><div class="sidebar-card-title">Ваши данные под контролем</div><div class="sidebar-card-copy">Данные хранятся в этом браузере.<br><span id="backupStatus">Резервная копия не создана</span></div></div>
- <div class="sidebar-backup-tools" id="sidebarBackupTools" aria-label="Резервное копирование"></div>
- <div class="sidebar-footer"><span class="storage-status"><i class="status-dot" id="storageDot"></i><span id="storageStatus">Ожидает импорта</span></span></div>
-</aside><button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Закрыть меню"></button>
 <nav class="mobile-tabbar" id="mobileTabbar" aria-label="Основная навигация">
- <button type="button" data-mobile-page="dashboard" class="active" aria-current="page"><span class="tab-icon">⌂</span><span>Обзор</span></button>
- <button type="button" data-mobile-page="accounts"><span class="tab-icon">◎</span><span>Аккаунты</span></button>
- <button type="button" data-mobile-page="sessions"><span class="tab-icon">◷</span><span>Сессии</span></button>
- <button type="button" id="mobileMore" aria-label="Открыть боковое меню" aria-expanded="false"><span class="tab-icon">•••</span><span>Ещё</span></button>
+ <button type="button" data-page="dashboard" class="active" aria-current="page"><span class="tab-icon">⌂</span><span>Обзор</span></button>
+ <button type="button" data-page="accounts"><span class="tab-icon">◎</span><span>Аккаунты</span></button>
+ <button type="button" data-page="sessions"><span class="tab-icon">◷</span><span>Сессии</span></button>
+ <button type="button" data-page="finance"><span class="tab-icon">₽</span><span>Финансы</span></button>
 </nav>
-<div class="workspace"><header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" type="button" aria-label="Открыть меню">☰</button><div class="topbar-context">RentLedger <span>/</span> <strong id="sectionContext">Обзор</strong></div></div>
-<div class="topbar-actions"><select class="period global-period topbar-period-select" id="globalPeriod" aria-label="Период статистики"><option value="month">Текущий месяц</option><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select><span class="topbar-state"><i class="status-dot"></i><span id="topbarStatus">Локальные данные</span></span><button class="button button-quiet" id="importBackupButton" type="button">Восстановить</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="exportBackup" type="button">Экспорт данных</button></div></header><main>
+<div class="workspace"><header class="topbar">
+ <div class="topbar-left">
+  <button class="brand topbar-brand" id="brandHome" type="button" aria-label="RentLedger — на обзор">
+   <span class="logo">RL</span><span class="brand-name">RentLedger<small>Локальный учёт</small></span>
+  </button>
+  <nav class="top-nav" id="nav" aria-label="Основная навигация">
+   <button type="button" class="active" data-page="dashboard"><span class="nav-symbol">⌂</span>Обзор</button>
+   <button type="button" data-page="accounts"><span class="nav-symbol">◎</span>Аккаунты</button>
+   <button type="button" data-page="sessions"><span class="nav-symbol">◷</span>Сессии</button>
+   <button type="button" data-page="finance"><span class="nav-symbol">₽</span>Финансы</button>
+  </nav>
+ </div>
+ <div class="topbar-actions">
+  <select class="period global-period topbar-period-select" id="globalPeriod" aria-label="Период статистики"><option value="month">Текущий месяц</option><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select>
+  <button class="service-button" id="serviceButton" type="button" data-page="diagnostics" aria-label="Сервис" title="Сервис">⚙</button>
+ </div>
+</header>
+<main>
 <section id="dashboard" class="section active">
 <div class="heading"><div><h1>Обзор</h1><div class="sub">Сводка по начислениям и выплатам за выбранный период.</div></div></div>
 <div class="grid dashboard-kpis">
@@ -104,7 +109,12 @@
   <div class="card" style="margin-top:16px"><h2>Журнал операций RG</h2><div id="financeJournal" class="empty">Финансовая история ещё не импортирована.</div></div>
   <p class="sub" style="margin-top:12px">Важно: остаток минут берётся из поля «баланс после», а не вычисляется сложением. Заявки на вывод не считаются полученными деньгами — учитываются только обработанные операции. Данные пока хранятся локально в этом браузере.</p>
 </section>
-<section id="diagnostics" class="section"><div class="heading"><div><h1>Сервис</h1><div class="sub">Состояние локальных данных, журнал импорта и карантин.</div></div></div><div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал импорта</h2><div class="sub">История подтверждённых импортов в этом браузере.</div><div id="importLogContent" class="empty">Импортов пока нет.</div></div></section>
+<section id="diagnostics" class="section"><div class="heading"><div><h1>Сервис</h1><div class="sub">Состояние локальных данных, журнал импорта и карантин.</div></div></div><div class="card service-backup-card">
+  <div class="service-backup-top"><div><h2>Резервная копия</h2><div class="sub" id="backupStatus">Резервная копия не создана</div></div><div class="service-backup-actions"><button class="button button-quiet" id="importBackupButton" type="button">Восстановить из копии</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="exportBackup" type="button">Экспорт данных</button></div></div>
+  <div class="service-storage-line"><span class="storage-status"><i class="status-dot" id="storageDot"></i><span id="storageStatus">Ожидает импорта</span></span><span class="sub" id="topbarStatus">Локальное хранилище</span></div>
+  <p class="sub service-backup-note">Данные хранятся только в этом браузере. Резервная копия — способ перенести их на другое устройство.</p>
+ </div>
+ <div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал импорта</h2><div class="sub">История подтверждённых импортов в этом браузере.</div><div id="importLogContent" class="empty">Импортов пока нет.</div></div></section>
 </main></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./app.js"></script>
 <script>
