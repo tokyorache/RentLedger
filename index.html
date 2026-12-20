@@ -64,7 +64,7 @@
     <textarea id="bulkInput" rows="12" placeholder="2026-12-01 15:00:46&#10;3&#10;yaroslavdem&#10;Battlefield 2042&#10;2026-12-01 18:38:33&#10;24&#10;yaroslavdem&#10;Grand Theft Auto V" style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
     <div class="import-controls">
       <input id="sessionImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="sessionFileButton" type="button">Загрузить CSV/TSV</button>
-      <button class="period" id="checkBulk" type="button" style="background:var(--accent);color:white;border:0">Проверить данные</button>
+      <button class="period button-primary" id="checkBulk" type="button">Проверить данные</button>
       <button class="period" id="clearBulk" type="button">Очистить поле</button>
       <span class="sub" id="bulkStatus">Данные пока не проверены</span>
     </div>
@@ -103,7 +103,7 @@
   <div class="card import-card" style="margin-top:16px" id="financeImportCard"><div class="import-card-head"><h2>Импорт финансовой истории RG</h2><button class="button button-quiet import-toggle" id="financeImportToggle" type="button" aria-expanded="true" aria-controls="financeImportCard">Свернуть</button></div>
     <div class="sub">Вставьте таблицу из RG с шестью колонками: дата и время · описание операции · баланс до · количество · баланс после · сумма. Поддерживаются таблицы с разделителями |, табуляцией, Markdown и строки RG, где колонки разделены пробелами.</div>
     <textarea id="financeInput" rows="10" placeholder="2026-05-14 11:37:19 | Заявка обработана. | - | 41295 мин. | - | 2676 руб." style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
-    <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period" id="checkFinance" type="button" style="background:var(--accent);color:white;border:0">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period destructive-action" id="clearFinanceData" type="button">Удалить финансовые данные</button><span class="sub" id="financeStatus">Данные пока не проверены</span></div>
+    <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period button-primary" id="checkFinance" type="button">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period destructive-action" id="clearFinanceData" type="button">Удалить финансовые данные</button><span class="sub" id="financeStatus">Данные пока не проверены</span></div>
     <div id="financePreview" style="display:none;margin-top:16px"></div>
   </div>
   <div class="card finance-period-card payout-insights-card" style="margin-top:16px"><h2>Аналитика обработанных выплат</h2><div class="finance-period-grid"><div class="finance-period-metric"><span>Количество выплат</span><strong id="payoutInsightCount">—</strong><small>Только подтверждённые операции</small></div><div class="finance-period-metric"><span>Средняя выплата</span><strong id="payoutInsightAverage">—</strong><small>Среднее по суммам выплат</small></div><div class="finance-period-metric"><span>Максимальная выплата</span><strong id="payoutInsightMaximum">—</strong><small id="payoutInsightMaximumDate">—</small></div></div><div class="sub" id="payoutInsightLatest" style="margin-top:12px">Последняя обработанная выплата: —</div></div>
@@ -141,7 +141,7 @@
 <script src="./rg-core.js"></script>
 <script src="./app.js"></script>
 <script>
-if('serviceWorker' in navigator && location.protocol==='https:') {
+if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script>
