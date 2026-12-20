@@ -102,21 +102,20 @@ export function renderFinance(){
   return [...map.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([key,value])=>({label:key.slice(5,7)+'.'+key.slice(2,4),value}));
  };
  const balanceChart=document.getElementById('financeBalanceChart'),payoutChart=document.getElementById('financePayoutChart');
- if(balanceChart)balanceChart.innerHTML=renderTrendSvg(byMonth(balanceRows,x=>Number(x.balanceAfter),true),'Баланс кошелька по месяцам','financeBalanceFill','balance');
+ if(balanceChart)balanceChart.innerHTML=renderTrendSvg(byMonth(balanceRows,x=>Number(x.balanceAfter),true),'Остаток минут по месяцам','financeBalanceFill','balance');
  if(payoutChart)payoutChart.innerHTML=renderTrendSvg(byMonth(payoutRows,x=>Number(x.amount),false),'Обработанные выплаты по месяцам','financePayoutFill','payout');
  const trendNode=document.getElementById('financeActivityTrend'),granularity=document.getElementById('financeTrendGranularity')?.value||'month';
  if(trendNode){
   const buckets=new Map();
-  payoutRows.forEach(row=>{const d=parseDateTime(row.timestamp);if(!d)return;let key,label;
+  currentPayouts.forEach(row=>{const d=parseDateTime(row.timestamp);if(!d)return;let key,label;
    if(granularity==='day'){key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');label=d.toLocaleDateString('ru-RU',{day:'2-digit',month:'short'});}
    else if(granularity==='week'){const day=(d.getDay()+6)%7,weekStart=new Date(d.getFullYear(),d.getMonth(),d.getDate()-day);key=weekStart.getFullYear()+'-'+String(weekStart.getMonth()+1).padStart(2,'0')+'-'+String(weekStart.getDate()).padStart(2,'0');label='Нед. '+weekStart.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});}
    else{key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');label=d.toLocaleDateString('ru-RU',{month:'short',year:'2-digit'});}
    const cur=buckets.get(key)||{label,value:0};cur.value+=Number(row.amount)||0;buckets.set(key,cur);
   });
   const series=[...buckets.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).slice(-24);
-  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart'):'<div class="empty">Нет обработанных выплат за выбранный период.</div>';
+  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart',{legendLabel:'Выплачено за месяц',ariaLabel:'Помесячная динамика выплат'}):'<div class="empty">Нет обработанных выплат за выбранный период.</div>';
  }
- document.getElementById('financeSessionIncome').textContent=money(state.sessions.reduce((s,x)=>s+Number(x.duration||0),0)*RUB_PER_MINUTE);
 }
 
 export function resetFinanceImportState(message = 'Данные пока не проверены') {

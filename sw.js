@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v29-audit-hardening';
+const CACHE_NAME = 'rg-analytics-shell-v40-mvp';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -12,12 +12,12 @@ const SHELL_FILES = [
   './store.js',
   './views/dashboard.js',
   './views/accounts.js',
-  './views/analytics.js',
-  './views/history.js',
   './views/finance.js',
   './views/sessions.js',
   './views/diagnostics.js',
   './app.js',
+  './fonts/InterVariable.woff2',
+  './fonts/Inter-LICENSE.txt',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
