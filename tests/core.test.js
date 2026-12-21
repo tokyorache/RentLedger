@@ -297,3 +297,14 @@ test('журнал изменений: старые записи получаю�
  const bad = core.validateImportLog([{ ...base, id: 'i3', type: 'Сессия', action: 'drop' }]);
  assert.equal(bad.ok, false);
 });
+
+test('parseFinance: дата RG в формате ДД.ММ.ГГГГ ЧЧ:ММ и сумма в долларах в описании', () => {
+ const line = '21.03.2026 18:56\tЗаявка на вывод денег. Пополнение аккаунта: test (5 $)\t17355.7 мин.\t6982 мин.\t10373.7 мин.\t-';
+ const { records, errors } = core.parseFinance(line);
+ assert.equal(errors.length, 0);
+ assert.equal(records.length, 1);
+ assert.equal(records[0].timestamp, '2026-03-21 18:56:00');
+ assert.equal(records[0].sourceTimestamp, '21.03.2026 18:56');
+ assert.equal(records[0].amount, null);
+ assert.match(records[0].description, /Пополнение аккаунта/);
+});

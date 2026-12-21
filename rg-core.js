@@ -97,7 +97,8 @@
     const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     if (!lines.length) return { records, errors: ['Поле пустое. Вставьте финансовую историю RG.'] };
     const field = String.raw`(?:-|[-+]?\d+(?:[.,]\d+)?\s*(?:мин\.?|руб\.?|₽|\$)?)`;
-    const spacedRow = new RegExp(String.raw`^(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2})\s+(.+?)\s+(${field})\s+(${field})\s+(${field})\s+(${field})$`, 'i');
+    const financeDate = String.raw`(?:\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})\s+\d{1,2}:\d{2}(?::\d{2})?`;
+    const spacedRow = new RegExp(String.raw`^(${financeDate})\s+(.+?)\s+(${field})\s+(${field})\s+(${field})\s+(${field})$`, 'i');
     lines.forEach((line, index) => {
       if (/^\|?\s*:?-{2,}/.test(line)) return;
       const delimiter = line.includes('|') ? '|' : line.includes('\t') ? '\t' : line.includes(';') ? ';' : (parseDelimitedLine(line, ',').length === 6 ? ',' : null);
@@ -116,9 +117,15 @@
       }
       const [timestamp, description, balanceBeforeRaw, quantityRaw, balanceAfterRaw, amountRaw] = cells;
       if ((/дата|время|date|timestamp/i.test(timestamp)) && /операц|описан|operation|description/i.test(description)) return;
-      const match = timestamp.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})$/);
-      if (!match) { errors.push(`Строка ${index + 1}: неверная дата и время («${timestamp}»).`); return; }
-      const [, yy, mm, dd, hh, mi, ss] = match;
+      let match = timestamp.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      let yy, mm, dd, hh, mi, ss;
+      if (match) [, yy, mm, dd, hh, mi, ss] = match;
+      else {
+        match = timestamp.match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+        if (!match) { errors.push(`Строка ${index + 1}: неверная дата и время («${timestamp}»).`); return; }
+        [, dd, mm, yy, hh, mi, ss] = match;
+      }
+      if (ss === undefined) ss = '00';
       const date = new Date(Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
       if (date.getFullYear() !== Number(yy) || date.getMonth() !== Number(mm) - 1 || date.getDate() !== Number(dd) || Number(hh) > 23 || Number(mi) > 59 || Number(ss) > 59) {
         errors.push(`Строка ${index + 1}: дата или время не существуют.`);
