@@ -688,9 +688,9 @@ body{
 .desktop-account-history .session-table th,
 .desktop-account-history .session-table td{padding-left:6px;padding-right:6px}
 .desktop-account-history .session-table th:first-child,
-.desktop-account-history .session-table td:first-child{padding-left:0}
+.desktop-account-history .session-table td:first-child{padding-left:8px}
 .desktop-account-history .session-table th:last-child,
-.desktop-account-history .session-table td:last-child{padding-right:0}
+.desktop-account-history .session-table td:last-child{padding-right:8px}
 .desktop-account-history .session-table td:first-child,
 .desktop-account-history .session-table td:nth-child(3),
 .desktop-account-history .session-table td:last-child{white-space:nowrap}
