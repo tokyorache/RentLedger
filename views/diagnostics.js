@@ -1,6 +1,7 @@
 import core from '../core.js';
 import { state, getQuarantineEntries } from '../store.js';
 import { escapeHtml } from '../ui.js';
+import { APP_VERSION } from '../version.js';
 import { groupBy, countFinanceDuplicates } from '../selectors.js';
 
 const { sessionKey, financeRecordError } = core;
@@ -15,7 +16,7 @@ export function renderImportLog() {
 export function renderDiagnostics(){
   const dup=groupBy(state.sessions,sessionKey),dups=[...dup.values()].reduce((n,r)=>n+(r.length>1?r.length-1:0),0);
   const financeFieldsOk=state.finance.every(x=>!financeRecordError(x));
-  let html='<div class="card"><div class="row"><span>Импортированные сессии</span><strong>'+state.sessions.length+'</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="'+(dups?'warning':'status-good')+'">'+dups+'</strong></div><div class="row"><span>Финансовые операции</span><strong>'+state.finance.length+'</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>'+countFinanceDuplicates(state.finance)+'</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="'+(financeFieldsOk?'status-good':'warning')+'">'+(financeFieldsOk?'Пройдена':'Есть проблемы')+'</strong></div></div>';
+  let html='<div class="card"><div class="row"><span>Версия приложения</span><strong>'+escapeHtml(APP_VERSION)+'</strong></div><div class="row"><span>Импортированные сессии</span><strong>'+state.sessions.length+'</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="'+(dups?'warning':'status-good')+'">'+dups+'</strong></div><div class="row"><span>Финансовые операции</span><strong>'+state.finance.length+'</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>'+countFinanceDuplicates(state.finance)+'</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="'+(financeFieldsOk?'status-good':'warning')+'">'+(financeFieldsOk?'Пройдена':'Есть проблемы')+'</strong></div></div>';
   if(state.storageWarnings.length) html+='<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>'+state.storageWarnings.map(w=>'<li class="warning">'+escapeHtml(w)+'</li>').join('')+'</ul></div>';
   const quarantine=getQuarantineEntries(), kinds=Object.keys(quarantine);
   if(kinds.length){
