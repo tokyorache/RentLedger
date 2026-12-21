@@ -756,3 +756,9 @@ body{
 .skip-link{position:fixed;left:12px;top:12px;z-index:100;transform:translateY(-160%);padding:10px 14px;border:1px solid var(--green);border-radius:10px;background:var(--green);color:#071a17;font-weight:700;text-decoration:none}
 .skip-link:focus{transform:none}
 #mainContent:focus{outline:none}
+@media(max-width:680px){
+ .dashboard-trend-svg text{font-size:22px}
+ .account-monthly-svg text{font-size:24px}
+ .account-monthly-svg .account-chart-y{font-size:20px}
+ .account-chart-x-extra{display:none}
+}
