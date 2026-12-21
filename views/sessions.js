@@ -1,6 +1,6 @@
 import core from '../core.js';
 import { state, saveSessions, recordImport, recordChange } from '../store.js';
-import { money, escapeHtml, pluralRu, showToast, setImportCollapsed } from '../ui.js';
+import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 
 const { RUB_PER_MINUTE, parseDateTime, formatDateTime, parseBulk, sessionKey, classifyBatch, monthKey } = core;
@@ -180,10 +180,10 @@ export function checkBulk() {
   const newCount=cls.newCount, duplicateCount=cls.duplicateCount, duplicateFlags=cls.duplicateFlags;
   const preview = document.getElementById('bulkPreview');
   const status = document.getElementById('bulkStatus');
-  status.textContent = `Распознано: ${parsedBatch.length} · Новых: ${newCount} · Возможных дубликатов: ${duplicateCount} · Ошибок: ${result.errors.length}`;
+  status.textContent = importStatsText({recognized:parsedBatch.length,fresh:newCount,duplicates:duplicateCount,errors:result.errors.length});
   let output = '';
-  if (result.errors.length) output += '<div class="error"><strong>Ошибки проверки</strong><ul>' + result.errors.map(error => `<li>${escapeHtml(error)}</li>`).join('') + '</ul></div>';
-  if (duplicateCount) output += '<p class="warning"><strong>Найдены возможные дубликаты.</strong> Они не будут импортированы автоматически. Проверьте записи и отдельно выберите, добавлять ли их повторно.</p>';
+  if (result.errors.length) output += importNotice('error','Ошибки проверки','<ul>' + result.errors.map(error => `<li>${escapeHtml(error)}</li>`).join('') + '</ul>');
+  if (duplicateCount) output += importNotice('warning','Возможные дубликаты','<p>Они не будут импортированы, если не включить параметр ниже.</p>');
   if (parsedBatch.length) {
     output += '<div class="sub">Предпросмотр распознанных записей</div><div class="tablewrap" tabindex="0"><table class="preview-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Мин.</th><th>Статус</th></tr></thead><tbody>';
     output += parsedBatch.slice(0, 100).map((item,i) => {
@@ -194,18 +194,19 @@ export function checkBulk() {
     if (parsedBatch.length > 100) output += `<p class="sub">Показаны первые 100 из ${parsedBatch.length} записей.</p>`;
   }
   if(parsedBatch.length){
-    if(result.errors.length)output+='<p class="warning">Строки с ошибками будут пропущены. Импортируются только корректные записи.</p>';
+    if(result.errors.length)output+=importNotice('warning','Строки с ошибками','<p>Они будут пропущены. Импортируются только корректные записи.</p>');
     output+='<div class="import-controls"><label style="display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px"><input id="includeDuplicates" type="checkbox"> Импортировать также возможные дубликаты</label><button class="button button-primary" id="confirmBulk" type="button"></button></div>';
   }else if(result.errors.length)output+='<p class="sub">Исправьте строки с ошибками и проверьте данные повторно.</p>';
   preview.innerHTML = output;
   preview.style.display = 'block';
+  preview.scrollIntoView?.({block:'nearest'});
   const confirmButton = document.getElementById('confirmBulk');
   if (confirmButton){
     const checkbox=document.getElementById('includeDuplicates');
     const updateLabel=()=>{const n=checkbox.checked?parsedBatch.length:newCount;confirmButton.disabled=n===0;confirmButton.textContent=n===0?'Новых записей нет':'Импортировать '+n+' '+pluralRu(n,['запись','записи','записей']);};
     checkbox.addEventListener('change',updateLabel);updateLabel();
     confirmButton.addEventListener('click', () => {
-      if(document.getElementById('bulkInput').value!==checkedBulkText){ alert('Исходный текст изменился после проверки. Проверьте данные повторно.'); return; }
+      if(document.getElementById('bulkInput').value!==checkedBulkText){ showToast('Текст изменился после проверки — проверьте данные повторно.'); return; }
       const includeDuplicates = checkbox.checked;
       const known = new Set(state.sessions.map(sessionKey));
       const batchKeys = new Set();
@@ -215,15 +216,15 @@ export function checkBulk() {
         batchKeys.add(key);
         return includeDuplicates || !duplicate;
       });
-      if(!toAdd.length){ status.textContent='Новых сессий нет — импортировать нечего.'; return; }
+      if(!toAdd.length){ status.textContent='Новых записей нет — импортировать нечего.'; return; }
       toAdd.forEach(item => state.sessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ...item }));
       if(!saveSessions()){ status.textContent='Не удалось сохранить сессии.'; emitDataChanged(); return; }
       if(!recordImport('Сессия',parsedBatch.length+result.errors.length,toAdd.length,duplicateCount,result.errors.length)){ resetSessionsImportState('Сессии сохранены, но журнал изменений записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
       status.textContent = 'Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.';
-      preview.innerHTML = `<p class="status-good"><strong>Импорт завершён.</strong> Добавлено записей: ${toAdd.length}.</p>`;
+      preview.innerHTML = importNotice('success','Импорт завершён','<p>Добавлено записей: '+toAdd.length+'. Строк с ошибками пропущено: '+result.errors.length+'.</p>');
       document.getElementById('bulkInput').value = '';
       parsedBatch = []; checkedBulkText=null;
-      showToast('Импорт сессий: добавлено '+toAdd.length+' '+pluralRu(toAdd.length,['сессия','сессии','сессий'])+(result.errors.length?', пропущено строк: '+result.errors.length:'')+'.');
+      showToast('Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.');
       setImportCollapsed('bulkImportCard',true);
       emitDataChanged();
     });

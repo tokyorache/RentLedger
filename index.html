@@ -34,12 +34,6 @@
  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></symbol>
 </svg>
 <div class="app-shell">
-<nav class="mobile-tabbar" id="mobileTabbar" aria-label="Основная навигация">
- <button type="button" data-page="dashboard" class="active" aria-current="page"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-overview"></use></svg></span><span>Обзор</span></button>
- <button type="button" data-page="accounts"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span><span>Аккаунты</span></button>
- <button type="button" data-page="sessions"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span><span>Сессии</span></button>
- <button type="button" data-page="finance"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span><span>Финансы</span></button>
-</nav>
 <div class="workspace"><header class="topbar">
  <div class="topbar-left">
   <button class="brand topbar-brand" id="brandHome" type="button" aria-label="RentLedger — на обзор">
@@ -58,6 +52,13 @@
   <button class="service-button" id="serviceButton" type="button" data-page="diagnostics" aria-label="Сервис" title="Сервис"><svg class="icon" aria-hidden="true"><use href="#i-service"></use></svg></button>
  </div>
 </header>
+<nav class="mobile-tabbar" id="mobileTabbar" aria-label="Основная навигация">
+ <button type="button" data-page="dashboard" class="active" aria-current="page"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-overview"></use></svg></span><span>Обзор</span></button>
+ <button type="button" data-page="accounts"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span><span>Аккаунты</span></button>
+ <button type="button" data-page="sessions"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span><span>Сессии</span></button>
+ <button type="button" data-page="finance"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span><span>Финансы</span></button>
+</nav>
+
 <main id="mainContent" tabindex="-1">
 <section id="dashboard" class="section active">
 <div class="heading"><div><h1>Обзор</h1><div class="sub">Сводка по начислениям и выплатам за выбранный период.</div></div></div>
@@ -96,12 +97,13 @@
   <div class="card import-card" id="bulkImportCard" style="margin-top:16px">
     <div class="import-card-head"><h2>Импорт сессий</h2><button class="button button-quiet import-toggle" id="bulkImportToggle" type="button" aria-expanded="true" aria-controls="bulkImportCard">Свернуть</button></div>
     <div class="sub">Вставьте список целиком. Для каждой сессии укажите дату и время, длительность в минутах, логин аккаунта и игру. Можно также загрузить CSV или TSV.</div>
+    <ol class="import-steps" aria-label="Порядок импорта"><li><span aria-hidden="true">1</span>Вставьте данные</li><li><span aria-hidden="true">2</span>Проверьте ошибки и дубликаты</li><li><span aria-hidden="true">3</span>Импортируйте корректные записи</li></ol>
     <textarea id="bulkInput" rows="12" placeholder="2026-12-01 15:00:46&#10;3&#10;yaroslavdem&#10;Battlefield 2042&#10;2026-12-01 18:38:33&#10;24&#10;yaroslavdem&#10;Grand Theft Auto V" style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
     <div class="import-controls">
       <input id="sessionImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="sessionFileButton" type="button">Загрузить CSV/TSV</button>
       <button class="period button-primary" id="checkBulk" type="button">Проверить данные</button>
       <button class="period" id="clearBulk" type="button">Очистить поле</button>
-      <span class="sub" id="bulkStatus">Данные пока не проверены</span>
+      <span class="sub" id="bulkStatus" aria-live="polite">Данные пока не проверены</span>
     </div>
     <div id="bulkPreview" style="display:none;margin-top:16px"></div>
   </div>
@@ -136,8 +138,9 @@
   </div>
   <div class="card import-card" style="margin-top:16px" id="financeImportCard"><div class="import-card-head"><h2>Импорт финансовой истории RG</h2><button class="button button-quiet import-toggle" id="financeImportToggle" type="button" aria-expanded="true" aria-controls="financeImportCard">Свернуть</button></div>
     <div class="sub">Вставьте таблицу из RG с шестью колонками: дата и время · описание операции · баланс до · количество · баланс после · сумма. Поддерживаются таблицы с разделителями |, табуляцией, Markdown и строки RG, где колонки разделены пробелами.</div>
+    <ol class="import-steps" aria-label="Порядок импорта"><li><span aria-hidden="true">1</span>Вставьте данные</li><li><span aria-hidden="true">2</span>Проверьте ошибки и дубликаты</li><li><span aria-hidden="true">3</span>Импортируйте корректные записи</li></ol>
     <textarea id="financeInput" rows="10" placeholder="2026-05-14 11:37:19 | Заявка обработана. | - | 41295 мин. | - | 2676 руб." style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical"></textarea>
-    <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period button-primary" id="checkFinance" type="button">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period destructive-action" id="clearFinanceData" type="button" aria-controls="clearFinanceConfirm" aria-expanded="false" disabled>Удалить финансовые данные</button><span class="sub" id="financeStatus">Данные пока не проверены</span></div>
+    <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period button-primary" id="checkFinance" type="button">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period destructive-action" id="clearFinanceData" type="button" aria-controls="clearFinanceConfirm" aria-expanded="false" disabled>Удалить финансовые данные</button><span class="sub" id="financeStatus" aria-live="polite">Данные пока не проверены</span></div>
     <div class="session-danger-confirm finance-danger-confirm" id="clearFinanceConfirm" role="group" aria-label="Подтверждение удаления всех финансовых операций" hidden>
       <span class="session-danger-question">Удалить все финансовые операции (<strong id="clearFinanceCount">0</strong>)?</span>
       <button class="button destructive-confirm" id="clearFinanceYes" type="button">Да, удалить все</button>
@@ -166,7 +169,8 @@
   <p class="sub service-backup-note">Данные хранятся только в этом браузере. Резервная копия — способ перенести их на другое устройство.</p>
  </div>
  <div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал изменений</h2><div class="sub">Импорт, удаление и восстановление записей в этом браузере.</div><div id="importLogContent" class="empty">Изменений пока нет.</div></div></section>
-</main></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
+</main>
+</div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./app.js"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {

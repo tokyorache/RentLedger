@@ -7,6 +7,14 @@ export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
 
+export function importStatsText({ recognized = 0, fresh = 0, duplicates = 0, errors = 0 } = {}) {
+  return `Распознано: ${recognized} · Новых: ${fresh} · Возможных дубликатов: ${duplicates} · Ошибок: ${errors}`;
+}
+export function importNotice(kind, title, body) {
+  const role=kind==='error'?' role="alert"':kind==='success'?' role="status"':'';
+  return '<div class="import-notice import-notice-'+kind+'"'+role+'><strong>'+escapeHtml(title)+'</strong>'+body+'</div>';
+}
+
 export function pluralRu(n, forms) {
   const n10 = n % 10, n100 = n % 100;
   if (n10 === 1 && n100 !== 11) return forms[0];
