@@ -251,7 +251,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--green);b
 #dashboard .chart-card{background:#0c161e!important;border:1px solid #283a47!important;color:#ecf3f9!important;box-shadow:0 12px 32px #0002}
 #dashboard .chart-card h2,#dashboard .chart-card .chart-summary strong{color:#ecf3f9!important}
 #dashboard .chart-card .sub,#dashboard .chart-card .chart-summary{color:#8194a5!important}
-#dashboard .chart-card .period{background:#12202a!important;border-color:#293e4c!important;color:#e3ecf3!important}
+#dashboard .chart-card .period{background-color:#12202a!important;border-color:#293e4c!important;color:#e3ecf3!important}
 #dashboard .chart-card .legend-item{color:#9cafbe!important}
 #dashboard .chart-card .legend-swatch{background:#82dcc4!important}
 #dashboard .chart-card .legend-swatch.prior{background:#6f8495!important}
@@ -721,7 +721,7 @@ body{
  .dashboard-onboarding h2{font-size:20px}
  .dashboard-onboarding-actions{display:grid;grid-template-columns:1fr;width:100%}
  .dashboard-onboarding-actions .button{width:100%}
- .finance-trend-controls{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
+ .finance-trend-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%;gap:8px}
  .chart-control{min-width:0}
  .chart-control select{width:100%;min-width:0}
 }
@@ -756,9 +756,28 @@ body{
 .skip-link{position:fixed;left:12px;top:12px;z-index:100;transform:translateY(-160%);padding:10px 14px;border:1px solid var(--green);border-radius:10px;background:var(--green);color:#071a17;font-weight:700;text-decoration:none}
 .skip-link:focus{transform:none}
 #mainContent:focus{outline:none}
+.section h1:focus{outline:none}
 @media(max-width:680px){
  .dashboard-trend-svg text{font-size:22px}
  .account-monthly-svg text{font-size:24px}
  .account-monthly-svg .account-chart-y{font-size:20px}
  .account-chart-x-extra{display:none}
 }
+
+
+/* Unified custom select chevron: native OS arrows cannot be styled or positioned. */
+select{
+ -webkit-appearance:none;
+ appearance:none;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%238da1b3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;
+ background-repeat:no-repeat!important;
+ background-position:right 8px center!important;
+ background-size:14px 14px!important;
+ padding-right:24px!important;
+}
+select::-ms-expand{display:none}
+@media(max-width:900px){.global-period{min-width:150px}}
+@media(max-width:680px){.topbar-actions .global-period{min-width:132px;width:132px}}
+.global-period{min-width:150px}
+@media(max-width:680px){#financeTrendGranularity{max-width:none}}
+@media(max-width:380px){.finance-trend-controls{grid-template-columns:1fr}}
