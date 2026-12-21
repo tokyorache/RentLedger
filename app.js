@@ -132,15 +132,42 @@ document.getElementById('diagnosticsContent').addEventListener('click', event =>
 document.getElementById('checkFinance').addEventListener('click',checkFinance);
 document.getElementById('financeInput').addEventListener('input',()=>resetFinanceImportState('Текст изменён — проверьте данные повторно'));
 document.getElementById('clearFinanceInput').addEventListener('click',()=>{document.getElementById('financeInput').value='';resetFinanceImportState();});
-document.getElementById('clearFinanceData').addEventListener('click',()=>{
-  if(!confirm('Удалить все импортированные финансовые операции из локальной базы?'))return;
-  const count=state.finance.length;
+const clearFinanceButton=document.getElementById('clearFinanceData');
+const clearFinanceConfirm=document.getElementById('clearFinanceConfirm');
+const clearFinanceYes=document.getElementById('clearFinanceYes');
+const clearFinanceCancel=document.getElementById('clearFinanceCancel');
+const clearFinanceCount=document.getElementById('clearFinanceCount');
+function hideClearFinanceConfirm(){
+  clearFinanceConfirm.hidden=true;
+  clearFinanceButton.hidden=false;
+  clearFinanceButton.setAttribute('aria-expanded','false');
+}
+clearFinanceButton.addEventListener('click',()=>{
+  if(!state.finance.length){showToast('Финансовых операций нет — удалять нечего');return;}
+  clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
+  clearFinanceButton.hidden=true;
+  clearFinanceButton.setAttribute('aria-expanded','true');
+  clearFinanceConfirm.hidden=false;
+  clearFinanceCancel.focus();
+});
+clearFinanceCancel.addEventListener('click',()=>{hideClearFinanceConfirm();clearFinanceButton.focus();});
+clearFinanceYes.addEventListener('click',()=>{
+  const previous=state.finance.slice();
   state.finance=[];
-  if(!saveFinance()){emitDataChanged();return;}
-  if(count) recordChange('delete','Финансы',count);
+  if(!saveFinance()){emitDataChanged();hideClearFinanceConfirm();return;}
+  recordChange('delete','Финансы',previous.length);
+  hideClearFinanceConfirm();
   emitDataChanged();
-  document.getElementById('financeStatus').textContent='Финансовые данные удалены.';
-  showToast('Финансовые данные удалены');
+  resetFinanceImportState('Финансовые данные удалены.');
+  showToast('Финансовые данные удалены','Отменить',()=>{
+    state.finance=previous;
+    if(saveFinance()){
+      recordChange('restore','Финансы',previous.length);
+      emitDataChanged();
+      document.getElementById('financeStatus').textContent='Финансовые данные восстановлены.';
+      showToast('Финансовые данные восстановлены');
+    }else emitDataChanged();
+  });
 });
 document.getElementById('bulkInput').addEventListener('input',()=>resetSessionsImportState('Текст изменён — проверьте данные повторно'));
 document.getElementById('checkBulk').addEventListener('click', checkBulk);
@@ -166,7 +193,9 @@ clearSessionsButton.addEventListener('click',()=>{
 });
 clearSessionsCancel.addEventListener('click',()=>{hideClearSessionsConfirm();clearSessionsButton.focus();});
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!clearSessionsConfirm.hidden){hideClearSessionsConfirm();clearSessionsButton.focus();}
+  if(event.key!=='Escape')return;
+  if(!clearSessionsConfirm.hidden){hideClearSessionsConfirm();clearSessionsButton.focus();}
+  else if(!clearFinanceConfirm.hidden){hideClearFinanceConfirm();clearFinanceButton.focus();}
 });
 clearSessionsYes.addEventListener('click',()=>{
   const previous=state.sessions.slice();

@@ -725,3 +725,17 @@ body{
  .chart-control{min-width:0}
  .chart-control select{width:100%;min-width:0}
 }
+
+/* Stage 3: change log uses the same cards as the finance journal on narrow screens. */
+.change-log-cards{display:none}
+@media(max-width:900px){.change-log-desktop{display:none!important}.change-log-cards{display:block}}
+@media(min-width:901px){.change-log-cards{display:none!important}}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.import-card>.session-danger-confirm{margin-top:10px}
+
+/* Stage 3: touch targets are at least 44px high at mobile/tablet widths. */
+@media(max-width:900px){
+ select{height:44px}
+ .button,.account-toggle,.delete-session,.period,.import-toggle,.topbar-brand{min-height:44px}
+ .service-button{width:44px;height:44px}
+}

@@ -14,7 +14,27 @@ export function pluralRu(n, forms) {
   return forms[2];
 }
 
-let toastTimer;
+const TOAST_MS = 10000;
+let toastTimer = null, toastDeadline = 0, toastRemaining = 0, toastActive = false;
+const getToast = () => document.getElementById('toast');
+function hideToast(){
+  const toast=getToast(); if(!toast)return;
+  clearTimeout(toastTimer); toastTimer=null; toastActive=false; toastRemaining=0;
+  toast.classList.remove('show');
+}
+function toastPaused(toast){ return toast.matches(':hover') || toast.contains(document.activeElement); }
+function pauseToast(){
+  if(!toastActive||!toastTimer)return;
+  clearTimeout(toastTimer); toastTimer=null;
+  toastRemaining=Math.max(0,toastDeadline-Date.now());
+}
+function resumeToast(){
+  const toast=getToast(); if(!toast||!toastActive||toastTimer||toastRemaining<=0||toastPaused(toast))return;
+  toastDeadline=Date.now()+toastRemaining; toastTimer=setTimeout(hideToast,toastRemaining);
+}
+function startToastTimer(ms){
+  clearTimeout(toastTimer); toastRemaining=ms; toastDeadline=Date.now()+ms; toastTimer=setTimeout(hideToast,ms);
+}
 export function showToast(message, actionLabel, action) {
   const toast = document.getElementById('toast');
   toast.replaceChildren(document.createTextNode(message));
@@ -22,12 +42,19 @@ export function showToast(message, actionLabel, action) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = actionLabel;
-    btn.addEventListener('click', () => { toast.classList.remove('show'); action(); }, { once: true });
+    btn.addEventListener('click', () => { hideToast(); action(); }, { once: true });
     toast.appendChild(btn);
   }
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 4200);
+  toast.classList.add('show'); toastActive=true;
+  startToastTimer(actionLabel && action ? TOAST_MS : 6000);
+  if(toastPaused(toast))pauseToast();
+}
+const toastElement=typeof document === 'undefined' ? null : getToast();
+if(toastElement){
+  toastElement.addEventListener('mouseenter',pauseToast);
+  toastElement.addEventListener('mouseleave',resumeToast);
+  toastElement.addEventListener('focusin',pauseToast);
+  toastElement.addEventListener('focusout',event=>{ if(!toastElement.contains(event.relatedTarget))resumeToast(); });
 }
 
 export function setImportCollapsed(cardId, collapsed) {

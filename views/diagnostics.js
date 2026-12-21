@@ -31,8 +31,13 @@ function changeLogResult(x){
 export function renderImportLog() {
   const holder = document.getElementById('importLogContent'); if (!holder) return;
   if (!state.importLog.length) { holder.className='empty'; holder.textContent='Изменений пока нет.'; return; }
-  holder.className='tablewrap';
-  holder.innerHTML='<table class="session-table"><thead><tr><th>Дата и время</th><th>Событие</th><th>Результат</th><th>Ошибки</th></tr></thead><tbody>'+state.importLog.map(x=>'<tr><td>'+escapeHtml(x.importedAt?new Date(x.importedAt).toLocaleString('ru-RU'):'—')+'</td><td>'+escapeHtml(changeLogEvent(x))+'</td><td>'+escapeHtml(changeLogResult(x))+'</td><td>'+escapeHtml(String(x.errors||0))+'</td></tr>').join('')+'</tbody></table>';
+  const changes=state.importLog.map(x=>({
+    when:x.importedAt?new Date(x.importedAt).toLocaleString('ru-RU'):'—',
+    event:changeLogEvent(x), result:changeLogResult(x), errors:String(x.errors||0)
+  }));
+  holder.className='';
+  holder.innerHTML='<div class="tablewrap change-log-desktop" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Событие</th><th>Результат</th><th>Ошибки</th></tr></thead><tbody>'+changes.map(x=>'<tr><td>'+escapeHtml(x.when)+'</td><td>'+escapeHtml(x.event)+'</td><td>'+escapeHtml(x.result)+'</td><td>'+escapeHtml(x.errors)+'</td></tr>').join('')+'</tbody></table></div>'
+    +'<div class="change-log-cards">'+changes.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(x.when)+'</div><div class="mobile-record-field"><span>Событие</span><strong>'+escapeHtml(x.event)+'</strong></div><div class="mobile-record-field"><span>Результат</span><strong>'+escapeHtml(x.result)+'</strong></div><div class="mobile-record-field"><span>Ошибки</span><strong>'+escapeHtml(x.errors)+'</strong></div></article>').join('')+'</div>';
 }
 
 export function renderDiagnostics(){

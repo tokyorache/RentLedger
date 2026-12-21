@@ -37,18 +37,20 @@ const openMonths = new Set();
 const monthLimits = new Map();
 let monthGroups = new Map();
 
+const sessionDeleteLabel=x=>'Удалить сессию '+formatDateTime(x.startedAt)+(x.game?', '+x.game:'');
+
 function sessionRowsHtml(rows){
  const tableRows = rows.map(x=>{
   const minutes = Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1});
   const amount = money(Number(x.duration)*RUB_PER_MINUTE);
-  return '<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+minutes+'</td><td>'+amount+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>';
+  return '<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+minutes+'</td><td>'+amount+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></td></tr>';
  }).join('');
  const cards = rows.map(x=>{
   const minutes = Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1});
   const amount = money(Number(x.duration)*RUB_PER_MINUTE);
-  return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+minutes+'</strong></span><span><small>Начислено</small><strong>'+amount+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></div></article>';
+  return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+minutes+'</strong></span><span><small>Начислено</small><strong>'+amount+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></div></article>';
  }).join('');
- return '<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Начислено</th><th></th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="mobile-session-cards">'+cards+'</div>';
+ return '<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Начислено</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="mobile-session-cards">'+cards+'</div>';
 }
 
 function monthBodyHtml(group){
