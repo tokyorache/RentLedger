@@ -31,6 +31,8 @@ const pageTitles={dashboard:'Обзор',accounts:'Аккаунты',sessions:'�
 const reduceMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
 function navigateTo(page,focusImport,focusHeading=false){
  const target=document.getElementById(page);if(!target)return;
+ const previousPage=document.querySelector('main .section.active')?.id;
+ if(previousPage&&previousPage!==page){clearExpandedAccounts();if(previousPage==='accounts'||page==='accounts')renderAccounts();}
  navButtons.forEach(button=>{const active=button.dataset.page===page;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  sections.forEach(section=>section.classList.toggle('active',section.id===page));
  document.title=(pageTitles[page]||'Обзор')+' — RentLedger';
