@@ -65,6 +65,10 @@ npm test
 - После merge ветка удаляется. При необходимости — `git push origin --delete <branch>`.
 - Если PR долго живёт, перед мерджем обновите ветку от `main` и перезапустите проверки.
 
+## Релизы
+
+Версия приложения — SemVer в `package.json` и `version.js` (совпадение проверяет `tests/version.test.js`). После merge релизного PR: тег `vX.Y.Z` и GitHub Release. Версия бэкапа (`version: 1`) и `CACHE_NAME` Service Worker от неё не зависят.
+
 ## Настройки GitHub для защиты `main`
 
 Эти настройки включаются вручную в Settings → Rules / Branches (у PAT могут не быть прав администратора):
