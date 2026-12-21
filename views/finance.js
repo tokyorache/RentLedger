@@ -1,6 +1,6 @@
 import core from '../core.js';
 import { state, saveFinance, recordImport, recordChange } from '../store.js';
-import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed } from '../ui.js';
+import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice } from '../ui.js';
 import { renderAccountMonthlyChart } from '../charts.js';
 import { emitDataChanged } from '../events.js';
 
@@ -29,40 +29,40 @@ export function checkFinance() {
   const cls=classifyBatch(parsedFinanceBatch,financeKey,known);
   const newCount=cls.newCount, duplicateCount=cls.duplicateCount, duplicateFlags=cls.duplicateFlags;
   const box=document.getElementById('financePreview'), status=document.getElementById('financeStatus');
-  status.textContent=`Распознано: ${parsedFinanceBatch.length} · Новых: ${newCount} · Возможных дубликатов: ${duplicateCount} · Ошибок: ${result.errors.length}`;
+  status.textContent=importStatsText({recognized:parsedFinanceBatch.length,fresh:newCount,duplicates:duplicateCount,errors:result.errors.length});
   let html='';
-  if(result.errors.length) html+='<div class="error"><strong>Ошибки проверки</strong><ul>'+result.errors.map(escapeHtml).map(x=>`<li>${x}</li>`).join('')+'</ul></div>';
-  if(duplicateCount) html+='<p class="warning">Найдены возможные дубликаты. По умолчанию они не будут добавлены.</p>';
+  if(result.errors.length) html+=importNotice('error','Ошибки проверки','<ul>'+result.errors.map(escapeHtml).map(x=>`<li>${x}</li>`).join('')+'</ul>');
+  if(duplicateCount) html+=importNotice('warning','Возможные дубликаты','<p>Они не будут импортированы, если не включить параметр ниже.</p>');
   const balanceWarnings=parsedFinanceBatch.filter(x=>x.balanceBefore!==null&&x.quantity!==null&&x.balanceAfter!==null&&Math.abs((x.balanceBefore+x.quantity)-x.balanceAfter)>0.01);
-  if(balanceWarnings.length) html+='<p class="warning"><strong>Проверьте остатки:</strong> в '+balanceWarnings.length+' строках баланс до + количество не совпадает с балансом после. Это предупреждение, а не автоматическое исправление.</p>';
+  if(balanceWarnings.length) html+=importNotice('warning','Проверьте остатки','<p>В '+balanceWarnings.length+' строках баланс до + количество не совпадает с балансом после. Импорт не блокируется, значения не исправляются автоматически.</p>');
   if(parsedFinanceBatch.length) {
     html+='<div class="sub">Предпросмотр финансовых операций</div><div class="tablewrap" tabindex="0"><table class="preview-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th><th>Статус</th></tr></thead><tbody>';
     html+=parsedFinanceBatch.slice(0,100).map((x,i)=>{const d=duplicateFlags[i];return `<tr><td>${escapeHtml(x.timestamp)}</td><td>${escapeHtml(x.description)}</td><td>${escapeHtml(x.balanceBeforeRaw)}</td><td>${escapeHtml(x.quantityRaw)}</td><td>${escapeHtml(x.balanceAfterRaw)}</td><td>${escapeHtml(x.amountRaw)}</td><td class="${d?'warning':'status-good'}">${d?'Возможный дубликат':'Новая запись'}</td></tr>`;}).join('')+'</tbody></table></div>';
     if(parsedFinanceBatch.length>100) html+=`<p class="sub">Показаны первые 100 из ${parsedFinanceBatch.length} строк.</p>`;
   }
   if(parsedFinanceBatch.length){
-    if(result.errors.length)html+='<p class="warning">Строки с ошибками будут пропущены. Импортируются только корректные финансовые записи.</p>';
+    if(result.errors.length)html+=importNotice('warning','Строки с ошибками','<p>Они будут пропущены. Импортируются только корректные записи.</p>');
     html+='<div class="import-controls"><label style="display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px"><input type="checkbox" id="includeFinanceDuplicates"> Импортировать также возможные дубликаты</label><button class="button button-primary" id="confirmFinance" type="button"></button></div>';
   }else if(result.errors.length)html+='<p class="sub">Исправьте строки с ошибками и проверьте данные повторно.</p>';
-  box.innerHTML=html;box.style.display='block';
+  box.innerHTML=html;box.style.display='block';box.scrollIntoView?.({block:'nearest'});
   const btn=document.getElementById('confirmFinance');
   if(btn){
     const checkbox=document.getElementById('includeFinanceDuplicates');
-    const updateLabel=()=>{const n=checkbox.checked?parsedFinanceBatch.length:newCount;btn.textContent='Импортировать '+n+' '+pluralRu(n,['запись','записи','записей']);};
+    const updateLabel=()=>{const n=checkbox.checked?parsedFinanceBatch.length:newCount;btn.disabled=n===0;btn.textContent=n===0?'Новых записей нет':'Импортировать '+n+' '+pluralRu(n,['запись','записи','записей']);};
     checkbox.addEventListener('change',updateLabel);updateLabel();
     btn.addEventListener('click',()=>{
-      if(document.getElementById('financeInput').value!==checkedFinanceText){ alert('Исходный текст изменился после проверки. Проверьте данные повторно.'); return; }
+      if(document.getElementById('financeInput').value!==checkedFinanceText){ showToast('Текст изменился после проверки — проверьте данные повторно.'); return; }
       const include=checkbox.checked, existing=new Set(state.finance.map(financeKey)), batch=new Set();
       const add=parsedFinanceBatch.filter(x=>{const k=financeKey(x), d=existing.has(k)||batch.has(k);batch.add(k);return include||!d;});
-      if(!add.length){ status.textContent='Новых финансовых операций нет — импортировать нечего.'; return; }
+      if(!add.length){ status.textContent='Новых записей нет — импортировать нечего.'; return; }
       add.forEach(x=>state.finance.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),...x}));
       if(!saveFinance()){ status.textContent='Не удалось сохранить финансовые операции.'; emitDataChanged(); return; }
       if(!recordImport('Финансы',parsedFinanceBatch.length+result.errors.length,add.length,duplicateCount,result.errors.length)){ resetFinanceImportState('Финансовые операции сохранены, но журнал изменений записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
-      status.textContent=`Импорт завершён: добавлено ${add.length} операций.`;
-      box.innerHTML=`<p class="status-good"><strong>Импорт завершён.</strong> Добавлено операций: ${add.length}.</p>`;
+      status.textContent='Импорт завершён: добавлено '+add.length+'; строк с ошибками пропущено: '+result.errors.length+'.';
+      box.innerHTML=importNotice('success','Импорт завершён','<p>Добавлено записей: '+add.length+'. Строк с ошибками пропущено: '+result.errors.length+'.</p>');
       document.getElementById('financeInput').value='';
       parsedFinanceBatch=[];checkedFinanceText=null;
-      showToast('Импорт финансов: добавлено '+add.length+' '+pluralRu(add.length,['операция','операции','операций'])+(result.errors.length?', пропущено строк: '+result.errors.length:'')+'.');
+      showToast('Импорт завершён: добавлено '+add.length+'; строк с ошибками пропущено: '+result.errors.length+'.');
       setImportCollapsed('financeImportCard',true);
       emitDataChanged();
     });
