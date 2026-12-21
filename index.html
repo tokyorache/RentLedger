@@ -91,9 +91,20 @@
     <div id="bulkPreview" style="display:none;margin-top:16px"></div>
   </div>
   <div class="card" style="margin-top:16px">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2>Список сессий</h2><div class="sub">Отфильтруйте записи, выгрузите таблицу или удалите отдельную сессию.</div></div><button class="button button-quiet destructive-action" id="clearSessions" type="button">Удалить все сессии</button></div>
+    <div><h2>Список сессий</h2><div class="sub">Сессии сгруппированы по месяцам. Поиск и сортировка работают по всей базе.</div></div>
     <div class="session-toolbar"><input id="sessionSearch" type="search" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по сессиям"><select id="sessionSort" aria-label="Сортировка сессий"><option value="new">Сначала новые</option><option value="duration">По длительности / начислению</option><option value="account">По аккаунту</option><option value="game">По игре</option></select><select id="sessionRange" aria-label="Фильтр по периоду"><option value="all">За всё время</option><option value="30d">Последние 30 дней</option><option value="90d">Последние 90 дней</option></select><button class="button" id="exportSessionsCsv" type="button">Экспорт CSV</button></div><div id="sessionResultsSummary" class="sub"></div>
     <div id="sessionsTable" class="empty">Пока нет сессий. Импортируйте список сессий из RentalGames.</div>
+    <div class="session-danger-zone">
+      <div class="session-danger-copy"><strong>Очистка базы сессий</strong><span class="sub">Удалит все сессии из локальной базы. Сразу после удаления действие можно отменить в уведомлении.</span></div>
+      <div class="session-danger-actions">
+        <button class="button button-quiet destructive-action" id="clearSessions" type="button" aria-controls="clearSessionsConfirm" aria-expanded="false" disabled>Удалить все сессии</button>
+        <div class="session-danger-confirm" id="clearSessionsConfirm" role="group" aria-label="Подтверждение удаления всех сессий" hidden>
+          <span class="session-danger-question">Удалить все сессии (<strong id="clearSessionsCount">0</strong>)?</span>
+          <button class="button destructive-confirm" id="clearSessionsYes" type="button">Да, удалить все</button>
+          <button class="button" id="clearSessionsCancel" type="button">Отмена</button>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 

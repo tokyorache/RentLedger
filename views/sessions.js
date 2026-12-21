@@ -3,7 +3,108 @@ import { state, saveSessions, recordImport } from '../store.js';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 
-const { RUB_PER_MINUTE, parseDateTime, formatDateTime, parseBulk, sessionKey, classifyBatch } = core;
+const { RUB_PER_MINUTE, parseDateTime, formatDateTime, parseBulk, sessionKey, classifyBatch, monthKey } = core;
+
+const MONTH_NAMES = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+
+export function sessionMonthLabel(key){
+ if(key==='no-date') return 'Без даты';
+ const [year,month] = String(key).split('-').map(Number);
+ if(!year||!month||month<1||month>12) return 'Без даты';
+ const name = MONTH_NAMES[month-1];
+ return name.charAt(0).toUpperCase()+name.slice(1)+' '+year;
+}
+
+export function groupSessionsByMonth(rows){
+ const byMonth = new Map();
+ for(const row of rows){
+  const date = parseDateTime(row.startedAt);
+  const key = date ? monthKey(date) : 'no-date';
+  let group = byMonth.get(key);
+  if(!group){ group = {key,label:sessionMonthLabel(key),sessions:[],minutes:0}; byMonth.set(key,group); }
+  group.sessions.push(row);
+  group.minutes += Number(row.duration||0);
+ }
+ return [...byMonth.values()].sort((a,b)=>{
+  if(a.key==='no-date') return b.key==='no-date'?0:1;
+  if(b.key==='no-date') return -1;
+  return b.key.localeCompare(a.key);
+ });
+}
+
+const MONTH_PAGE_SIZE = 100;
+const openMonths = new Set();
+const monthLimits = new Map();
+let monthGroups = new Map();
+
+function sessionRowsHtml(rows){
+ const tableRows = rows.map(x=>{
+  const minutes = Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1});
+  const amount = money(Number(x.duration)*RUB_PER_MINUTE);
+  return '<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+minutes+'</td><td>'+amount+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>';
+ }).join('');
+ const cards = rows.map(x=>{
+  const minutes = Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1});
+  const amount = money(Number(x.duration)*RUB_PER_MINUTE);
+  return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+minutes+'</strong></span><span><small>Начислено</small><strong>'+amount+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></div></article>';
+ }).join('');
+ return '<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Начислено</th><th></th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="mobile-session-cards">'+cards+'</div>';
+}
+
+function monthBodyHtml(group){
+ const limit = Math.min(group.sessions.length, monthLimits.get(group.key)||MONTH_PAGE_SIZE);
+ const hidden = group.sessions.length-limit;
+ const more = hidden>0 ? '<div class="session-month-more"><span class="sub">Показано '+limit.toLocaleString('ru-RU')+' из '+group.sessions.length.toLocaleString('ru-RU')+'</span><button class="button" data-month-more="'+group.key+'" type="button">Показать ещё '+Math.min(MONTH_PAGE_SIZE,hidden).toLocaleString('ru-RU')+'</button></div>' : '';
+ return sessionRowsHtml(group.sessions.slice(0,limit))+more;
+}
+
+function renderMonthBody(details,group){
+ const body = details?.querySelector('.session-month-body');
+ if(body&&group) body.innerHTML=monthBodyHtml(group);
+}
+
+function onSessionListClick(event){
+ const target = event.target;
+ if(!(target instanceof Element)) return;
+ const more = target.closest('[data-month-more]');
+ if(more){
+  const key=more.dataset.monthMore;
+  monthLimits.set(key,(monthLimits.get(key)||MONTH_PAGE_SIZE)+MONTH_PAGE_SIZE);
+  const details=more.closest('details.session-month');
+  const group=monthGroups.get(key);
+  if(details&&group) renderMonthBody(details,group);
+  return;
+ }
+ const btn=target.closest('[data-delete]');
+ if(!btn) return;
+ const removed=state.sessions.find(x=>String(x.id)===btn.dataset.delete);
+ if(!removed)return;
+ state.sessions=state.sessions.filter(x=>String(x.id)!==btn.dataset.delete);
+ if(!saveSessions()){emitDataChanged();return;}
+ emitDataChanged();
+ showToast('Сессия удалена','Отменить',()=>{state.sessions.push(removed);if(saveSessions()){emitDataChanged();showToast('Сессия восстановлена');}else emitDataChanged();});
+}
+
+function onSessionListToggle(event){
+ const details=event.target;
+ if(!(details instanceof HTMLDetailsElement)||!details.classList.contains('session-month')) return;
+ const key=details.dataset.month;
+ if(details.open){
+  openMonths.add(key);
+  const group=monthGroups.get(key);
+  if(group) renderMonthBody(details,group);
+ } else {
+  openMonths.delete(key);
+ }
+}
+
+function bindSessionListEvents(holder){
+ if(holder.dataset.sessionListBound) return;
+ holder.dataset.sessionListBound='1';
+ holder.addEventListener('click',onSessionListClick);
+ holder.addEventListener('toggle',onSessionListToggle,true);
+}
+
 
 export function getVisibleSessions(){
  const query=(document.getElementById('sessionSearch')?.value||'').trim().toLocaleLowerCase('ru-RU'),range=document.getElementById('sessionRange')?.value||'all',sort=document.getElementById('sessionSort')?.value||'new',now=new Date();
@@ -20,13 +121,35 @@ export function renderSessions(){
  document.getElementById('sessionCount').textContent=state.sessions.length.toLocaleString('ru-RU');
  document.getElementById('sessionMinutes').textContent=minutes.toLocaleString('ru-RU',{maximumFractionDigits:1});
  document.getElementById('sessionIncome').textContent=money(minutes*RUB_PER_MINUTE);
+ const clearButton=document.getElementById('clearSessions'),clearCount=document.getElementById('clearSessionsCount');
+ if(clearButton)clearButton.disabled=state.sessions.length===0;
+ if(clearCount)clearCount.textContent=state.sessions.length.toLocaleString('ru-RU');
  const rows=getVisibleSessions(),holder=document.getElementById('sessionsTable'),summary=document.getElementById('sessionResultsSummary');
  const query=(document.getElementById('sessionSearch')?.value||'').trim(),range=document.getElementById('sessionRange')?.value||'all';
- if(summary)summary.textContent=query||range!=='all'?'Показано '+rows.length+' из '+state.sessions.length+' сессий':state.sessions.length.toLocaleString('ru-RU')+' сессий';
- if(!rows.length){holder.className='empty';holder.textContent=state.sessions.length?'По выбранным условиям сессии не найдены.':'Пока нет сессий. Вставьте список выше и нажмите «Проверить данные».';return;}
+ const groups=groupSessionsByMonth(rows);
+ monthGroups=new Map(groups.map(group=>[group.key,group]));
+ if(summary){
+  const base=query||range!=='all'?'Показано '+rows.length.toLocaleString('ru-RU')+' из '+state.sessions.length.toLocaleString('ru-RU')+' сессий':state.sessions.length.toLocaleString('ru-RU')+' сессий';
+  summary.textContent=base+(groups.length?' · '+groups.length+' '+pluralRu(groups.length,['месяц','месяца','месяцев']):'');
+ }
+ if(!rows.length){
+  holder.className='empty';
+  holder.textContent=state.sessions.length?'По выбранным условиям сессии не найдены.':'Пока нет сессий. Вставьте список выше и нажмите «Проверить данные».';
+  openMonths.clear();
+  return;
+ }
+ for(const key of [...openMonths]) if(!monthGroups.has(key)) openMonths.delete(key);
+ if(openMonths.size===0){
+  if(rows.length<=100) for(const group of groups) openMonths.add(group.key);
+  else openMonths.add(groups[0].key);
+ }
  holder.className='session-results';
- holder.innerHTML='<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Начислено</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</td><td>'+money(Number(x.duration)*RUB_PER_MINUTE)+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>').join('')+'</tbody></table></div><div class="mobile-session-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1})+'</strong></span><span><small>Начислено</small><strong>'+money(Number(x.duration)*RUB_PER_MINUTE)+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></div></article>').join('')+'</div>';
- holder.querySelectorAll('[data-delete]').forEach(btn=>btn.addEventListener('click',()=>{const removed=state.sessions.find(x=>String(x.id)===btn.dataset.delete);if(!removed)return;state.sessions=state.sessions.filter(x=>String(x.id)!==btn.dataset.delete);if(!saveSessions()){emitDataChanged();return;}emitDataChanged();showToast('Сессия удалена','Отменить',()=>{state.sessions.push(removed);if(saveSessions()){emitDataChanged();showToast('Сессия восстановлена');}else emitDataChanged();});}));
+ holder.innerHTML=groups.map(group=>{
+  const isOpen=openMonths.has(group.key);
+  const meta=group.sessions.length.toLocaleString('ru-RU')+' '+pluralRu(group.sessions.length,['сессия','сессии','сессий'])+' · '+group.minutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин · '+money(group.minutes*RUB_PER_MINUTE);
+  return '<details class="session-month" data-month="'+group.key+'"'+(isOpen?' open':'')+'><summary><span class="session-month-heading"><span class="session-month-name">'+escapeHtml(group.label)+'</span><span class="session-month-meta">'+meta+'</span></span><span class="session-month-chevron" aria-hidden="true"></span></summary><div class="session-month-body">'+(isOpen?monthBodyHtml(group):'')+'</div></details>';
+ }).join('');
+ bindSessionListEvents(holder);
 }
 export function csvCell(value) {
   let text = String(value ?? '');

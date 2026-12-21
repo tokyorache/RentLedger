@@ -638,3 +638,47 @@ body{
  #sessions > .grid > .card:last-child,
  #finance > .grid > .card:last-child{grid-column:1/-1}
 }
+
+/* v41: sessions grouped by month, closed groups render no rows */
+#sessionsTable > .session-month{margin-top:10px}
+.session-month{border:1px solid var(--line);border-radius:13px;background:var(--surface2);overflow:hidden}
+.session-month>summary{display:flex;align-items:center;gap:12px;padding:13px 16px;list-style:none;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.session-month>summary::-webkit-details-marker{display:none}
+.session-month>summary:hover .session-month-name{color:var(--green)}
+.session-month[open]>summary{border-bottom:1px solid var(--line)}
+.session-month-heading{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.session-month-name{font-size:15px;line-height:1.2;font-weight:740;letter-spacing:-.02em}
+.session-month-meta{color:var(--muted);font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
+.session-month-chevron{flex:0 0 auto;width:8px;height:8px;margin:0 4px 4px 2px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .16s ease}
+.session-month[open]>summary .session-month-chevron{transform:rotate(-135deg);margin-bottom:0}
+.session-month-body{padding:12px}
+.session-month-more{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;margin-top:11px;padding:0 2px}
+.session-month-more .sub{margin:0}
+@media(max-width:680px){
+ .session-month>summary{padding:12px 13px}
+ .session-month-name{font-size:14px}
+ .session-month-meta{font-size:10px}
+ .session-month-body{padding:10px}
+}
+
+/* v42: clear-all danger zone lives below the session list */
+.session-danger-zone{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-top:18px;padding:16px 2px 2px;border-top:1px solid var(--line)}
+.session-danger-copy{display:flex;flex-direction:column;gap:2px;flex:1 1 320px;min-width:0}
+.session-danger-copy strong{font-size:12px;font-weight:700;color:var(--muted)}
+.session-danger-copy .sub{font-size:11px;line-height:1.45;max-width:72ch}
+.session-danger-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-left:auto}
+.session-danger-confirm{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.session-danger-zone [hidden]{display:none!important}
+.session-danger-question{font-size:12px;font-weight:650;line-height:1.35}
+.session-danger-question strong{color:var(--text);font-variant-numeric:tabular-nums}
+.destructive-confirm{border-color:color-mix(in srgb,var(--red) 50%,var(--line));background:color-mix(in srgb,var(--red) 14%,var(--surface2));color:var(--text)}
+.destructive-confirm:hover{border-color:var(--red)}
+#clearSessions:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:680px){
+ .session-danger-zone{align-items:flex-start;gap:10px}
+ .session-danger-actions{justify-content:flex-start;width:100%;margin-left:0}
+ .session-danger-confirm{justify-content:flex-start}
+}
+
+/* v42: toast with undo actions must accept pointer input while visible */
+.toast.show{pointer-events:auto}
