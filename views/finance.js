@@ -9,6 +9,7 @@ const {
   getPeriodRange, isInPeriod, classifyBatch, accountTopupUsd
 } = core;
 
+const financeDeleteLabel=x=>'Удалить финансовую операцию '+formatDateTime(x.timestamp||'')+(x.description?', '+x.description:'');
 const topupUsd = x => accountTopupUsd(x.description) || 0;
 const sumTopupUsd = rows => rows.reduce((sum,x)=>sum+topupUsd(x),0);
 function payoutValue(rub,usd,empty='Нет данных'){
@@ -91,7 +92,7 @@ function bindFinanceJournalEvents(){
 
 export function renderFinance(){
  const sorted=state.finance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
-  const mode=document.getElementById('globalPeriod')?.value||'30d',now=new Date();
+  const mode=document.getElementById('financePeriod')?.value||'30d',now=new Date();
   const period=getPeriodRange(mode,now);
   const currentRows=mode==='all'?sorted:sorted.filter(x=>isInPeriod(x.timestamp,period));
   const currentPayouts=currentRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0);
@@ -108,10 +109,12 @@ export function renderFinance(){
  const walletMetric=document.getElementById('financeWallet');if(walletMetric)walletMetric.textContent=latestBalance===null?'Нет данных':latestBalance.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин.';
  const payoutMetric=document.getElementById('financePayouts');if(payoutMetric)payoutMetric.textContent=(payoutRows.length||topupTotal)?payoutValue(payouts,topupTotal):'Нет данных';
  const countMetric=document.getElementById('financeCount');if(countMetric)countMetric.textContent=state.finance.length.toLocaleString('ru-RU');
+ const clearFinanceButton=document.getElementById('clearFinanceData');if(clearFinanceButton)clearFinanceButton.disabled=state.finance.length===0;
+ const clearFinanceCount=document.getElementById('clearFinanceCount');if(clearFinanceCount)clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
  const table=rows=>{
   if(!rows.length)return '<div class="empty">Финансовая история ещё не импортирована.</div>';
-  const desktop='<div class="tablewrap finance-journal-desktop" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.timestamp||''))+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw==='-'&&topupUsd(x)?usdMoney(topupUsd(x)):(x.amountRaw||'—'))+'</td><td><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>').join('')+'</tbody></table></div>';
-  const mobile='<div class="finance-journal-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.timestamp||''))+'</div><div class="mobile-record-field"><span>Операция</span><strong>'+escapeHtml(x.description||'')+'</strong></div><div class="mobile-record-stats"><span><small>Баланс до</small><strong>'+escapeHtml(x.balanceBeforeRaw||'—')+'</strong></span><span><small>Количество</small><strong>'+escapeHtml(x.quantityRaw||'—')+'</strong></span></div><div class="mobile-record-stats"><span><small>Баланс после</small><strong>'+escapeHtml(x.balanceAfterRaw||'—')+'</strong></span><span><small>Сумма</small><strong>'+escapeHtml(x.amountRaw==='-'&&topupUsd(x)?usdMoney(topupUsd(x)):(x.amountRaw||'—'))+'</strong></span><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></div></article>').join('')+'</div>';
+  const desktop='<div class="tablewrap finance-journal-desktop" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.timestamp||''))+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw==='-'&&topupUsd(x)?usdMoney(topupUsd(x)):(x.amountRaw||'—'))+'</td><td><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(financeDeleteLabel(x))+'">Удалить</button></td></tr>').join('')+'</tbody></table></div>';
+  const mobile='<div class="finance-journal-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.timestamp||''))+'</div><div class="mobile-record-field"><span>Операция</span><strong>'+escapeHtml(x.description||'')+'</strong></div><div class="mobile-record-stats"><span><small>Баланс до</small><strong>'+escapeHtml(x.balanceBeforeRaw||'—')+'</strong></span><span><small>Количество</small><strong>'+escapeHtml(x.quantityRaw||'—')+'</strong></span></div><div class="mobile-record-stats"><span><small>Баланс после</small><strong>'+escapeHtml(x.balanceAfterRaw||'—')+'</strong></span><span><small>Сумма</small><strong>'+escapeHtml(x.amountRaw==='-'&&topupUsd(x)?usdMoney(topupUsd(x)):(x.amountRaw||'—'))+'</strong></span><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(financeDeleteLabel(x))+'">Удалить</button></div></article>').join('')+'</div>';
   return desktop+mobile;
  };
  const journal=document.getElementById('financeJournal');if(journal){journal.className='';journal.innerHTML=table(sorted.slice().reverse());bindFinanceJournalEvents();}
@@ -125,7 +128,8 @@ export function renderFinance(){
    const cur=buckets.get(key)||{label,value:0};cur.value+=Number(row.amount)||0;buckets.set(key,cur);
   });
   const series=[...buckets.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).slice(-24);
-  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart',{legendLabel:'Выплачено за месяц',ariaLabel:'Помесячная динамика выплат'}):'<div class="empty">Нет обработанных выплат за выбранный период.</div>';
+  trendNode.classList.toggle('is-empty',!series.length);
+  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart',{legendLabel:'Выплачено за месяц',ariaLabel:'Помесячная динамика выплат'}):'<div class="empty finance-trend-empty">Нет обработанных выплат за выбранный период.</div>';
  }
 }
 

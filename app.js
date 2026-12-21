@@ -28,22 +28,31 @@ const storageWarnings = loadState();
 const navButtons=document.querySelectorAll('[data-page]');
 const sections=document.querySelectorAll('main .section');
 const pageTitles={dashboard:'Обзор',accounts:'Аккаунты',sessions:'Сессии',finance:'Финансы',diagnostics:'Сервис'};
-function navigateTo(page,focusImport){
+const reduceMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+function navigateTo(page,focusImport,focusHeading=false){
  const target=document.getElementById(page);if(!target)return;
+ const previousPage=document.querySelector('main .section.active')?.id;
+ if(previousPage&&previousPage!==page){clearExpandedAccounts();if(previousPage==='accounts'||page==='accounts')renderAccounts();}
  navButtons.forEach(button=>{const active=button.dataset.page===page;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  sections.forEach(section=>section.classList.toggle('active',section.id===page));
  document.title=(pageTitles[page]||'Обзор')+' — RentLedger';
  try{localStorage.setItem('rg-analytics-active-page',page);}catch(e){}
- window.scrollTo({top:0,behavior:'smooth'});
- if(focusImport&&page==='sessions'){setImportCollapsed('bulkImportCard',false);setTimeout(()=>{document.getElementById('bulkImportCard')?.scrollIntoView({behavior:'smooth'});document.getElementById('bulkInput')?.focus({preventScroll:true});},220);}
+ const periodControl=document.getElementById('globalPeriod');
+ if(periodControl)periodControl.hidden=!(page==='dashboard'||page==='accounts');
+ window.scrollTo({top:0,behavior:reduceMotion()?'auto':'smooth'});
+ const importTarget=page==='sessions'?{card:'bulkImportCard',input:'bulkInput'}:page==='finance'?{card:'financeImportCard',input:'financeInput'}:null;
+ if(focusImport&&importTarget){setImportCollapsed(importTarget.card,false);setTimeout(()=>{document.getElementById(importTarget.card)?.scrollIntoView({behavior:reduceMotion()?'auto':'smooth'});document.getElementById(importTarget.input)?.focus({preventScroll:true});},220);return;}
+ if(focusHeading){const heading=target.querySelector('h1');if(heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}}
 }
-navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page)));
-document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard'));
+navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page,false,true)));
+document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard',false,true));
 document.querySelectorAll('[data-open-page]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();navigateTo(link.dataset.openPage,link.dataset.focusImport==='true');}));
 let initialPage='dashboard';
 try{
  const saved=localStorage.getItem('rg-analytics-active-page');if(saved&&pageTitles[saved])initialPage=saved;
  const p=localStorage.getItem('rg-analytics-period');if(['month','30d','year','all'].includes(p))document.getElementById('globalPeriod').value=p;
+ const fp=localStorage.getItem('rg-analytics-finance-period');
+ document.getElementById('financePeriod').value=['month','30d','year','all'].includes(fp)?fp:document.getElementById('globalPeriod').value;
 }catch(e){}
 navigateTo(initialPage,false);
 
@@ -127,15 +136,42 @@ document.getElementById('diagnosticsContent').addEventListener('click', event =>
 document.getElementById('checkFinance').addEventListener('click',checkFinance);
 document.getElementById('financeInput').addEventListener('input',()=>resetFinanceImportState('Текст изменён — проверьте данные повторно'));
 document.getElementById('clearFinanceInput').addEventListener('click',()=>{document.getElementById('financeInput').value='';resetFinanceImportState();});
-document.getElementById('clearFinanceData').addEventListener('click',()=>{
-  if(!confirm('Удалить все импортированные финансовые операции из локальной базы?'))return;
-  const count=state.finance.length;
+const clearFinanceButton=document.getElementById('clearFinanceData');
+const clearFinanceConfirm=document.getElementById('clearFinanceConfirm');
+const clearFinanceYes=document.getElementById('clearFinanceYes');
+const clearFinanceCancel=document.getElementById('clearFinanceCancel');
+const clearFinanceCount=document.getElementById('clearFinanceCount');
+function hideClearFinanceConfirm(){
+  clearFinanceConfirm.hidden=true;
+  clearFinanceButton.hidden=false;
+  clearFinanceButton.setAttribute('aria-expanded','false');
+}
+clearFinanceButton.addEventListener('click',()=>{
+  if(!state.finance.length){showToast('Финансовых операций нет — удалять нечего');return;}
+  clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
+  clearFinanceButton.hidden=true;
+  clearFinanceButton.setAttribute('aria-expanded','true');
+  clearFinanceConfirm.hidden=false;
+  clearFinanceCancel.focus();
+});
+clearFinanceCancel.addEventListener('click',()=>{hideClearFinanceConfirm();clearFinanceButton.focus();});
+clearFinanceYes.addEventListener('click',()=>{
+  const previous=state.finance.slice();
   state.finance=[];
-  if(!saveFinance()){emitDataChanged();return;}
-  if(count) recordChange('delete','Финансы',count);
+  if(!saveFinance()){emitDataChanged();hideClearFinanceConfirm();return;}
+  recordChange('delete','Финансы',previous.length);
+  hideClearFinanceConfirm();
   emitDataChanged();
-  document.getElementById('financeStatus').textContent='Финансовые данные удалены.';
-  showToast('Финансовые данные удалены');
+  resetFinanceImportState('Финансовые данные удалены.');
+  showToast('Финансовые данные удалены','Отменить',()=>{
+    state.finance=previous;
+    if(saveFinance()){
+      recordChange('restore','Финансы',previous.length);
+      emitDataChanged();
+      document.getElementById('financeStatus').textContent='Финансовые данные восстановлены.';
+      showToast('Финансовые данные восстановлены');
+    }else emitDataChanged();
+  });
 });
 document.getElementById('bulkInput').addEventListener('input',()=>resetSessionsImportState('Текст изменён — проверьте данные повторно'));
 document.getElementById('checkBulk').addEventListener('click', checkBulk);
@@ -161,7 +197,9 @@ clearSessionsButton.addEventListener('click',()=>{
 });
 clearSessionsCancel.addEventListener('click',()=>{hideClearSessionsConfirm();clearSessionsButton.focus();});
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!clearSessionsConfirm.hidden){hideClearSessionsConfirm();clearSessionsButton.focus();}
+  if(event.key!=='Escape')return;
+  if(!clearSessionsConfirm.hidden){hideClearSessionsConfirm();clearSessionsButton.focus();}
+  else if(!clearFinanceConfirm.hidden){hideClearFinanceConfirm();clearFinanceButton.focus();}
 });
 clearSessionsYes.addEventListener('click',()=>{
   const previous=state.sessions.slice();
@@ -175,6 +213,8 @@ clearSessionsYes.addEventListener('click',()=>{
 document.getElementById('financeTrendGranularity')?.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');
 if(globalPeriodControl)globalPeriodControl.addEventListener('change',()=>{try{localStorage.setItem('rg-analytics-period',globalPeriodControl.value);}catch(e){}renderAll();});
+const financePeriodControl=document.getElementById('financePeriod');
+if(financePeriodControl)financePeriodControl.addEventListener('change',()=>{try{localStorage.setItem('rg-analytics-finance-period',financePeriodControl.value);}catch(e){}renderFinance();});
 const dashboardMetricControl=document.getElementById('dashboardMetric');
 if(dashboardMetricControl)dashboardMetricControl.addEventListener('change',renderDashboard);
 ['sessionSearch','sessionRange','sessionSort'].forEach(id=>document.getElementById(id)?.addEventListener(id==='sessionSearch'?'input':'change',renderSessions));

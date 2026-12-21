@@ -32,29 +32,32 @@ export function groupSessionsByMonth(rows){
  });
 }
 
-const MONTH_PAGE_SIZE = 100;
+function monthPageSize(){return typeof window!=='undefined'&&window.matchMedia('(max-width:680px)').matches?30:60;}
 const openMonths = new Set();
 const monthLimits = new Map();
 let monthGroups = new Map();
+
+const sessionDeleteLabel=x=>'Удалить сессию '+formatDateTime(x.startedAt)+(x.game?', '+x.game:'');
 
 function sessionRowsHtml(rows){
  const tableRows = rows.map(x=>{
   const minutes = Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1});
   const amount = money(Number(x.duration)*RUB_PER_MINUTE);
-  return '<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+minutes+'</td><td>'+amount+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>';
+  return '<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+minutes+'</td><td>'+amount+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></td></tr>';
  }).join('');
  const cards = rows.map(x=>{
   const minutes = Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1});
   const amount = money(Number(x.duration)*RUB_PER_MINUTE);
-  return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+minutes+'</strong></span><span><small>Начислено</small><strong>'+amount+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></div></article>';
+  return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+minutes+'</strong></span><span><small>Начислено</small><strong>'+amount+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></div></article>';
  }).join('');
- return '<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Начислено</th><th></th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="mobile-session-cards">'+cards+'</div>';
+ return '<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Начислено</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="mobile-session-cards">'+cards+'</div>';
 }
 
 function monthBodyHtml(group){
- const limit = Math.min(group.sessions.length, monthLimits.get(group.key)||MONTH_PAGE_SIZE);
+ const pageSize=monthPageSize();
+ const limit = Math.min(group.sessions.length, monthLimits.get(group.key)||pageSize);
  const hidden = group.sessions.length-limit;
- const more = hidden>0 ? '<div class="session-month-more"><span class="sub">Показано '+limit.toLocaleString('ru-RU')+' из '+group.sessions.length.toLocaleString('ru-RU')+'</span><button class="button" data-month-more="'+group.key+'" type="button">Показать ещё '+Math.min(MONTH_PAGE_SIZE,hidden).toLocaleString('ru-RU')+'</button></div>' : '';
+ const more = hidden>0 ? '<div class="session-month-more"><span class="sub">Показано '+limit.toLocaleString('ru-RU')+' из '+group.sessions.length.toLocaleString('ru-RU')+'</span><button class="button" data-month-more="'+group.key+'" type="button">Показать ещё '+Math.min(pageSize,hidden).toLocaleString('ru-RU')+'</button></div>' : '';
  return sessionRowsHtml(group.sessions.slice(0,limit))+more;
 }
 
@@ -69,7 +72,8 @@ function onSessionListClick(event){
  const more = target.closest('[data-month-more]');
  if(more){
   const key=more.dataset.monthMore;
-  monthLimits.set(key,(monthLimits.get(key)||MONTH_PAGE_SIZE)+MONTH_PAGE_SIZE);
+  const pageSize=monthPageSize();
+  monthLimits.set(key,(monthLimits.get(key)||pageSize)+pageSize);
   const details=more.closest('details.session-month');
   const group=monthGroups.get(key);
   if(details&&group) renderMonthBody(details,group);
@@ -118,14 +122,15 @@ export function getVisibleSessions(){
  });
 }
 export function renderSessions(){
- const minutes=state.sessions.reduce((s,x)=>s+Number(x.duration||0),0);
- document.getElementById('sessionCount').textContent=state.sessions.length.toLocaleString('ru-RU');
+ const rows=getVisibleSessions();
+ const minutes=rows.reduce((s,x)=>s+Number(x.duration||0),0);
+ document.getElementById('sessionCount').textContent=rows.length.toLocaleString('ru-RU');
  document.getElementById('sessionMinutes').textContent=minutes.toLocaleString('ru-RU',{maximumFractionDigits:1});
  document.getElementById('sessionIncome').textContent=money(minutes*RUB_PER_MINUTE);
  const clearButton=document.getElementById('clearSessions'),clearCount=document.getElementById('clearSessionsCount');
  if(clearButton)clearButton.disabled=state.sessions.length===0;
  if(clearCount)clearCount.textContent=state.sessions.length.toLocaleString('ru-RU');
- const rows=getVisibleSessions(),holder=document.getElementById('sessionsTable'),summary=document.getElementById('sessionResultsSummary');
+ const holder=document.getElementById('sessionsTable'),summary=document.getElementById('sessionResultsSummary');
  const query=(document.getElementById('sessionSearch')?.value||'').trim(),range=document.getElementById('sessionRange')?.value||'all';
  const groups=groupSessionsByMonth(rows);
  monthGroups=new Map(groups.map(group=>[group.key,group]));
@@ -141,7 +146,7 @@ export function renderSessions(){
  }
  for(const key of [...openMonths]) if(!monthGroups.has(key)) openMonths.delete(key);
  if(openMonths.size===0){
-  if(rows.length<=100) for(const group of groups) openMonths.add(group.key);
+  if(rows.length<=monthPageSize()) for(const group of groups) openMonths.add(group.key);
   else openMonths.add(groups[0].key);
  }
  holder.className='session-results';
