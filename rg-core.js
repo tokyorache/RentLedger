@@ -359,19 +359,21 @@
 
   function validateImportLog(entries) {
     if (entries === undefined || entries === null) return { ok: true, value: [], errors: [] };
-    if (!Array.isArray(entries)) return { ok: false, value: [], errors: ['Журнал импорта должен быть массивом'] };
+    if (!Array.isArray(entries)) return { ok: false, value: [], errors: ['Журнал изменений должен быть массивом'] };
     const value = [], errors = [];
     entries.slice(0, 100).forEach((x, i) => {
-      if (!x || typeof x !== 'object') { errors.push(`Журнал импорта, запись ${i + 1}: не объект`); return; }
-      if (!isNonEmptyString(x.type)) { errors.push(`Журнал импорта, запись ${i + 1}: пустой тип`); return; }
-      if (!x.importedAt || !Number.isFinite(Date.parse(x.importedAt))) { errors.push(`Журнал импорта, запись ${i + 1}: некорректная дата`); return; }
+      if (!x || typeof x !== 'object') { errors.push(`Журнал изменений, запись ${i + 1}: не объект`); return; }
+      if (!isNonEmptyString(x.type)) { errors.push(`Журнал изменений, запись ${i + 1}: пустой тип`); return; }
+      if (!x.importedAt || !Number.isFinite(Date.parse(x.importedAt))) { errors.push(`Журнал изменений, запись ${i + 1}: некорректная дата`); return; }
+      const action = x.action === undefined ? 'import' : String(x.action);
+      if (!['import', 'delete', 'restore'].includes(action)) { errors.push(`Журнал изменений, запись ${i + 1}: неизвестное действие`); return; }
       const counts = {};
       for (const field of ['total', 'added', 'duplicates', 'errors']) {
         const n = x[field] === undefined ? 0 : Number(x[field]);
-        if (!Number.isFinite(n) || n < 0) { errors.push(`Журнал импорта, запись ${i + 1}: некорректное поле ${field}`); return; }
+        if (!Number.isFinite(n) || n < 0) { errors.push(`Журнал изменений, запись ${i + 1}: некорректное поле ${field}`); return; }
         counts[field] = n;
       }
-      value.push({ id: String(x.id || ''), type: x.type, importedAt: x.importedAt, ...counts });
+      value.push({ id: String(x.id || ''), type: x.type, importedAt: x.importedAt, action, ...counts });
     });
     return { ok: errors.length === 0, value, errors };
   }

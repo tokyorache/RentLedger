@@ -12,7 +12,7 @@ const REVISION_KEY = 'rg-analytics-revision';
 const RESTORE_JOURNAL_KEY = 'rg-analytics-restore-journal';
 const QUARANTINE_PREFIX = 'rg-analytics-quarantine-';
 const QUARANTINE_KINDS = ['sessions', 'finance', 'import-log'];
-const QUARANTINE_LABELS = { sessions: 'Сессии', finance: 'Финансовые операции', 'import-log': 'Журнал импорта' };
+const QUARANTINE_LABELS = { sessions: 'Сессии', finance: 'Финансовые операции', 'import-log': 'Журнал изменений' };
 
 export const ACCOUNT_STORAGE_KEYS = [STORAGE_KEY, FINANCE_STORAGE_KEY, IMPORT_LOG_KEY, REVISION_KEY];
 
@@ -99,9 +99,9 @@ function loadStoredImportLog(warnings) {
   try {
     const parsed = JSON.parse(raw);
     const check = validateImportLog(parsed);
-    if (!check.ok) { warnings.push('Журнал импорта: повреждённые записи исключены'); quarantineRaw('import-log', raw, warnings); return check.value || []; }
+    if (!check.ok) { warnings.push('Журнал изменений: повреждённые записи исключены'); quarantineRaw('import-log', raw, warnings); return check.value || []; }
     return check.value;
-  } catch (error) { warnings.push('Журнал импорта: повреждённый JSON'); quarantineRaw('import-log', raw, warnings); return []; }
+  } catch (error) { warnings.push('Журнал изменений: повреждённый JSON'); quarantineRaw('import-log', raw, warnings); return []; }
 }
 
 function loadStoredArray(key, label, validator, warnings, kind) {
@@ -223,17 +223,31 @@ export function saveFinance() {
   }
 }
 
-export function recordImport(type, total, added, duplicates, errors = 0) {
+function appendLogEntry(entry) {
   if (!flushPendingQuarantine('import-log')) return false;
   if (!checkRevision()) return false;
   const previousLog = state.importLog;
-  state.importLog = [{
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-    type, importedAt: new Date().toISOString(), total, added, duplicates, errors
-  }, ...state.importLog].slice(0, 100);
+  state.importLog = [entry, ...state.importLog].slice(0, 100);
   if (!writeRaw(IMPORT_LOG_KEY, JSON.stringify(state.importLog))) { state.importLog = previousLog; return false; }
   bumpRevision();
   return true;
+}
+
+export function recordImport(type, total, added, duplicates, errors = 0) {
+  return appendLogEntry({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    type, importedAt: new Date().toISOString(), action: 'import', total, added, duplicates, errors
+  });
+}
+
+export function recordChange(action, type, count = 1) {
+  if (action !== 'delete' && action !== 'restore') return false;
+  const total = Number(count);
+  if (!type || !Number.isFinite(total) || total < 1) return false;
+  return appendLogEntry({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    type, importedAt: new Date().toISOString(), action, total, added: 0, duplicates: 0, errors: 0
+  });
 }
 
 /**

@@ -1,5 +1,5 @@
 import core from '../core.js';
-import { state, saveSessions, recordImport } from '../store.js';
+import { state, saveSessions, recordImport, recordChange } from '../store.js';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 
@@ -81,8 +81,9 @@ function onSessionListClick(event){
  if(!removed)return;
  state.sessions=state.sessions.filter(x=>String(x.id)!==btn.dataset.delete);
  if(!saveSessions()){emitDataChanged();return;}
+ recordChange('delete','Сессия',1);
  emitDataChanged();
- showToast('Сессия удалена','Отменить',()=>{state.sessions.push(removed);if(saveSessions()){emitDataChanged();showToast('Сессия восстановлена');}else emitDataChanged();});
+ showToast('Сессия удалена','Отменить',()=>{state.sessions.push(removed);if(saveSessions()){recordChange('restore','Сессия',1);emitDataChanged();showToast('Сессия восстановлена');}else emitDataChanged();});
 }
 
 function onSessionListToggle(event){
@@ -212,7 +213,7 @@ export function checkBulk() {
       if(!toAdd.length){ status.textContent='Новых сессий нет — импортировать нечего.'; return; }
       toAdd.forEach(item => state.sessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ...item }));
       if(!saveSessions()){ status.textContent='Не удалось сохранить сессии.'; emitDataChanged(); return; }
-      if(!recordImport('Сессия',parsedBatch.length+result.errors.length,toAdd.length,duplicateCount,result.errors.length)){ resetSessionsImportState('Сессии сохранены, но журнал импорта записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
+      if(!recordImport('Сессия',parsedBatch.length+result.errors.length,toAdd.length,duplicateCount,result.errors.length)){ resetSessionsImportState('Сессии сохранены, но журнал изменений записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
       status.textContent = 'Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.';
       preview.innerHTML = `<p class="status-good"><strong>Импорт завершён.</strong> Добавлено записей: ${toAdd.length}.</p>`;
       document.getElementById('bulkInput').value = '';

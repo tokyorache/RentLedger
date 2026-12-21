@@ -229,7 +229,7 @@ test('validateBackup отклоняет HTML в числовом поле жур
   data.importLog[0].total = '<img src=x onerror=alert(1)>';
   const result = core.validateBackup(data);
   assert.equal(result.ok, false);
-  assert.ok(result.errors.some(e => /Журнал импорта/.test(e)));
+  assert.ok(result.errors.some(e => /Журнал изменений/.test(e)));
 });
 
 test('validateBackup отклоняет неверную длительность и отсутствие id', () => {
@@ -283,4 +283,17 @@ test('D-02: повторяющиеся id в backup отклоняются', () 
   const result=core.validateBackup(b);
   assert.equal(result.ok,false);
   assert.ok(result.errors.some(e=>/повторяется id/.test(e)));
+});
+
+
+test('журнал изменений: старые записи получают action=import, удаление сохраняет действие', () => {
+ const base = { importedAt: new Date().toISOString(), total: 1, added: 1, duplicates: 0, errors: 0 };
+ const old = core.validateImportLog([{ ...base, id: 'i1', type: 'Сессия' }]);
+ assert.equal(old.ok, true);
+ assert.equal(old.value[0].action, 'import');
+ const del = core.validateImportLog([{ ...base, id: 'i2', type: 'Сессия', action: 'delete', total: 2, added: 0 }]);
+ assert.equal(del.ok, true);
+ assert.equal(del.value[0].action, 'delete');
+ const bad = core.validateImportLog([{ ...base, id: 'i3', type: 'Сессия', action: 'drop' }]);
+ assert.equal(bad.ok, false);
 });

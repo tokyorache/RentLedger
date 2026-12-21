@@ -6,11 +6,33 @@ import { groupBy, countFinanceDuplicates } from '../selectors.js';
 
 const { sessionKey, financeRecordError } = core;
 
+function changeLogEvent(x){
+  const action=x.action||'import', count=Number(x.total)||0;
+  if(action==='import'){
+    if(x.type==='Сессия') return 'Импорт сессий';
+    if(x.type==='Финансы') return 'Импорт финансовых операций';
+    return 'Импорт: '+x.type;
+  }
+  const finance=x.type==='Финансы';
+  const verb=action==='restore'?'Восстановление':'Удаление';
+  const noun=finance?(count===1?'финансовой операции':'финансовых операций'):(count===1?'сессии':'сессий');
+  return verb+' '+noun;
+}
+
+function changeLogResult(x){
+  const action=x.action||'import', count=Number(x.total)||0;
+  if(action==='import'){
+    const added=Number(x.added)||0, duplicates=Number(x.duplicates)||0;
+    return 'добавлено '+added.toLocaleString('ru-RU')+' из '+count.toLocaleString('ru-RU')+(duplicates?' · дубликаты '+duplicates.toLocaleString('ru-RU'):'');
+  }
+  return (action==='restore'?'возвращено ':'удалено ')+count.toLocaleString('ru-RU');
+}
+
 export function renderImportLog() {
   const holder = document.getElementById('importLogContent'); if (!holder) return;
-  if (!state.importLog.length) { holder.className='empty'; holder.textContent='Импортов пока нет.'; return; }
+  if (!state.importLog.length) { holder.className='empty'; holder.textContent='Изменений пока нет.'; return; }
   holder.className='tablewrap';
-  holder.innerHTML='<table class="session-table"><thead><tr><th>Дата и время</th><th>Тип</th><th>Распознано</th><th>Добавлено</th><th>Дубликаты</th><th>Ошибки</th></tr></thead><tbody>'+state.importLog.map(x=>'<tr><td>'+escapeHtml(x.importedAt?new Date(x.importedAt).toLocaleString('ru-RU'):'—')+'</td><td>'+escapeHtml(x.type)+'</td><td>'+escapeHtml(String(x.total))+'</td><td>'+escapeHtml(String(x.added))+'</td><td>'+escapeHtml(String(x.duplicates))+'</td><td>'+escapeHtml(String(x.errors||0))+'</td></tr>').join('')+'</tbody></table>';
+  holder.innerHTML='<table class="session-table"><thead><tr><th>Дата и время</th><th>Событие</th><th>Результат</th><th>Ошибки</th></tr></thead><tbody>'+state.importLog.map(x=>'<tr><td>'+escapeHtml(x.importedAt?new Date(x.importedAt).toLocaleString('ru-RU'):'—')+'</td><td>'+escapeHtml(changeLogEvent(x))+'</td><td>'+escapeHtml(changeLogResult(x))+'</td><td>'+escapeHtml(String(x.errors||0))+'</td></tr>').join('')+'</tbody></table>';
 }
 
 export function renderDiagnostics(){
@@ -20,7 +42,7 @@ export function renderDiagnostics(){
   if(state.storageWarnings.length) html+='<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>'+state.storageWarnings.map(w=>'<li class="warning">'+escapeHtml(w)+'</li>').join('')+'</ul></div>';
   const quarantine=getQuarantineEntries(), kinds=Object.keys(quarantine);
   if(kinds.length){
-    const labels={sessions:'Сессии',finance:'Финансовые операции','import-log':'Журнал импорта'};
+    const labels={sessions:'Сессии',finance:'Финансовые операции','import-log':'Журнал изменений'};
     html+='<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">'+kinds.map(kind=>'<button class="button" type="button" data-quarantine-download="'+escapeHtml(kind)+'">'+escapeHtml(labels[kind]||kind)+' · '+quarantine[kind].length+' сохран.</button>').join('')+'</div></div>';
   }
   document.getElementById('diagnosticsContent').innerHTML=html;

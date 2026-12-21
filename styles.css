@@ -682,3 +682,15 @@ body{
 
 /* v42: toast with undo actions must accept pointer input while visible */
 .toast.show{pointer-events:auto}
+
+/* Account history sits inside a half-width account card: fit it without horizontal scroll */
+.desktop-account-history .session-table{min-width:0;width:100%;table-layout:auto}
+.desktop-account-history .session-table th,
+.desktop-account-history .session-table td{padding-left:6px;padding-right:6px}
+.desktop-account-history .session-table th:first-child,
+.desktop-account-history .session-table td:first-child{padding-left:0}
+.desktop-account-history .session-table th:last-child,
+.desktop-account-history .session-table td:last-child{padding-right:0}
+.desktop-account-history .session-table td:first-child,
+.desktop-account-history .session-table td:nth-child(3),
+.desktop-account-history .session-table td:last-child{white-space:nowrap}

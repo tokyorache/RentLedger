@@ -4,7 +4,7 @@ import core from './core.js';
 import {
   state, loadState, saveSessions, saveFinance,
   replaceFromBackup, setStorageProblemHandler, setStorageConflictHandler,
-  markBackupExported, getLastBackupStamp, ACCOUNT_STORAGE_KEYS, getQuarantineEntries
+  markBackupExported, getLastBackupStamp, ACCOUNT_STORAGE_KEYS, getQuarantineEntries, recordChange
 } from './store.js';
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
@@ -127,8 +127,16 @@ document.getElementById('diagnosticsContent').addEventListener('click', event =>
 document.getElementById('checkFinance').addEventListener('click',checkFinance);
 document.getElementById('financeInput').addEventListener('input',()=>resetFinanceImportState('Текст изменён — проверьте данные повторно'));
 document.getElementById('clearFinanceInput').addEventListener('click',()=>{document.getElementById('financeInput').value='';resetFinanceImportState();});
-document.getElementById('clearFinanceData').addEventListener('click',()=>{if(confirm('Удалить все импортированные финансовые операции из локальной базы?')){state.finance=[];if(!saveFinance()){emitDataChanged();return;}emitDataChanged();document.getElementById('financeStatus').textContent='Финансовые данные удалены.';showToast('Финансовые данные удалены');}});
-document.getElementById('showSessionForm').addEventListener('click', () => { setImportCollapsed('bulkImportCard',false); document.getElementById('bulkImportCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+document.getElementById('clearFinanceData').addEventListener('click',()=>{
+  if(!confirm('Удалить все импортированные финансовые операции из локальной базы?'))return;
+  const count=state.finance.length;
+  state.finance=[];
+  if(!saveFinance()){emitDataChanged();return;}
+  if(count) recordChange('delete','Финансы',count);
+  emitDataChanged();
+  document.getElementById('financeStatus').textContent='Финансовые данные удалены.';
+  showToast('Финансовые данные удалены');
+});
 document.getElementById('bulkInput').addEventListener('input',()=>resetSessionsImportState('Текст изменён — проверьте данные повторно'));
 document.getElementById('checkBulk').addEventListener('click', checkBulk);
 document.getElementById('clearBulk').addEventListener('click', () => {
@@ -159,9 +167,10 @@ clearSessionsYes.addEventListener('click',()=>{
   const previous=state.sessions.slice();
   state.sessions=[];
   if(!saveSessions()){emitDataChanged();hideClearSessionsConfirm();return;}
+  recordChange('delete','Сессия',previous.length);
   hideClearSessionsConfirm();
   emitDataChanged();
-  showToast('Все сессии удалены','Отменить',()=>{state.sessions=previous;if(saveSessions()){emitDataChanged();showToast('Сессии восстановлены');}else emitDataChanged();});
+  showToast('Все сессии удалены','Отменить',()=>{state.sessions=previous;if(saveSessions()){recordChange('restore','Сессия',previous.length);emitDataChanged();showToast('Сессии восстановлены');}else emitDataChanged();});
 });
 document.getElementById('financeTrendGranularity')?.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');

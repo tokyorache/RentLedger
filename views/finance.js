@@ -1,5 +1,5 @@
 import core from '../core.js';
-import { state, saveFinance, recordImport } from '../store.js';
+import { state, saveFinance, recordImport, recordChange } from '../store.js';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed } from '../ui.js';
 import { renderTrendSvg, renderAccountMonthlyChart } from '../charts.js';
 import { emitDataChanged } from '../events.js';
@@ -47,7 +47,7 @@ export function checkFinance() {
       if(!add.length){ status.textContent='Новых финансовых операций нет — импортировать нечего.'; return; }
       add.forEach(x=>state.finance.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),...x}));
       if(!saveFinance()){ status.textContent='Не удалось сохранить финансовые операции.'; emitDataChanged(); return; }
-      if(!recordImport('Финансы',parsedFinanceBatch.length+result.errors.length,add.length,duplicateCount,result.errors.length)){ resetFinanceImportState('Финансовые операции сохранены, но журнал импорта записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
+      if(!recordImport('Финансы',parsedFinanceBatch.length+result.errors.length,add.length,duplicateCount,result.errors.length)){ resetFinanceImportState('Финансовые операции сохранены, но журнал изменений записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
       status.textContent=`Импорт завершён: добавлено ${add.length} операций.`;
       box.innerHTML=`<p class="status-good"><strong>Импорт завершён.</strong> Добавлено операций: ${add.length}.</p>`;
       document.getElementById('financeInput').value='';
@@ -58,6 +58,28 @@ export function checkFinance() {
     });
   }
 }
+let financeJournalBound=false;
+function onFinanceJournalClick(event){
+ const target=event.target;
+ if(!(target instanceof Element)) return;
+ const btn=target.closest('[data-finance-delete]');
+ if(!btn) return;
+ const id=btn.dataset.financeDelete;
+ const removed=state.finance.find(x=>String(x.id)===id);
+ if(!removed)return;
+ state.finance=state.finance.filter(x=>String(x.id)!==id);
+ if(!saveFinance()){emitDataChanged();return;}
+ recordChange('delete','Финансы',1);
+ emitDataChanged();
+ showToast('Операция удалена','Отменить',()=>{state.finance.push(removed);if(saveFinance()){recordChange('restore','Финансы',1);emitDataChanged();showToast('Операция восстановлена');}else emitDataChanged();});
+}
+function bindFinanceJournalEvents(){
+ const holder=document.getElementById('financeJournal');
+ if(!holder||financeJournalBound)return;
+ financeJournalBound=true;
+ holder.addEventListener('click',onFinanceJournalClick);
+}
+
 export function renderFinance(){
  const sorted=state.finance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
   const mode=document.getElementById('globalPeriod')?.value||'30d',now=new Date();
@@ -92,11 +114,11 @@ export function renderFinance(){
  const countMetric=document.getElementById('financeCount');if(countMetric)countMetric.textContent=state.finance.length.toLocaleString('ru-RU');
  const table=rows=>{
   if(!rows.length)return '<div class="empty">Финансовая история ещё не импортирована.</div>';
-  const desktop='<div class="tablewrap finance-journal-desktop" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.timestamp||''))+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw||'—')+'</td></tr>').join('')+'</tbody></table></div>';
-  const mobile='<div class="finance-journal-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.timestamp||''))+'</div><div class="mobile-record-field"><span>Операция</span><strong>'+escapeHtml(x.description||'')+'</strong></div><div class="mobile-record-stats"><span><small>Баланс до</small><strong>'+escapeHtml(x.balanceBeforeRaw||'—')+'</strong></span><span><small>Количество</small><strong>'+escapeHtml(x.quantityRaw||'—')+'</strong></span></div><div class="mobile-record-stats"><span><small>Баланс после</small><strong>'+escapeHtml(x.balanceAfterRaw||'—')+'</strong></span><span><small>Сумма</small><strong>'+escapeHtml(x.amountRaw||'—')+'</strong></span></div></article>').join('')+'</div>';
+  const desktop='<div class="tablewrap finance-journal-desktop" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.timestamp||''))+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw||'—')+'</td><td><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></td></tr>').join('')+'</tbody></table></div>';
+  const mobile='<div class="finance-journal-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.timestamp||''))+'</div><div class="mobile-record-field"><span>Операция</span><strong>'+escapeHtml(x.description||'')+'</strong></div><div class="mobile-record-stats"><span><small>Баланс до</small><strong>'+escapeHtml(x.balanceBeforeRaw||'—')+'</strong></span><span><small>Количество</small><strong>'+escapeHtml(x.quantityRaw||'—')+'</strong></span></div><div class="mobile-record-stats"><span><small>Баланс после</small><strong>'+escapeHtml(x.balanceAfterRaw||'—')+'</strong></span><span><small>Сумма</small><strong>'+escapeHtml(x.amountRaw||'—')+'</strong></span><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button">Удалить</button></div></article>').join('')+'</div>';
   return desktop+mobile;
  };
- const journal=document.getElementById('financeJournal');if(journal){journal.className='';journal.innerHTML=table(sorted.slice().reverse());}
+ const journal=document.getElementById('financeJournal');if(journal){journal.className='';journal.innerHTML=table(sorted.slice().reverse());bindFinanceJournalEvents();}
  const byMonth=(rows,valueFn,keepLast)=>{
   const map=new Map();rows.forEach(x=>{const d=parseDateTime(x.timestamp);if(!d)return;const key=monthKey(d),v=valueFn(x);if(v===null||!Number.isFinite(Number(v)))return;if(keepLast||!map.has(key))map.set(key,Number(v));else map.set(key,map.get(key)+Number(v));});
   return [...map.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([key,value])=>({label:key.slice(5,7)+'.'+key.slice(2,4),value}));
