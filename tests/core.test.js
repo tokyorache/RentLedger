@@ -308,3 +308,10 @@ test('parseFinance: дата RG в формате ДД.ММ.ГГГГ ЧЧ:ММ �
  assert.equal(records[0].amount, null);
  assert.match(records[0].description, /Пополнение аккаунта/);
 });
+
+test('accountTopupUsd: сумма пополнения аккаунта извлекается из описания в долларах', () => {
+ assert.equal(core.accountTopupUsd('Заявка на вывод денег. Пополнение аккаунта: test (5 $)'), 5);
+ assert.equal(core.accountTopupUsd('Пополнение аккаунта: a ($2,5), b (3 $)'), 5.5);
+ assert.equal(core.accountTopupUsd('Заявка обработана.'), null);
+ assert.equal(core.accountTopupUsd('Пополнение аккаунта: test'), null);
+});

@@ -76,6 +76,15 @@
     return Number(match[1]);
   }
 
+  function accountTopupUsd(description) {
+    const text = String(description || '');
+    if (!/пополнение аккаунта/i.test(text)) return null;
+    const amounts = [...text.matchAll(/(?:\$\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*\$)/g)]
+      .map(m => Number(String(m[1] || m[2]).replace(',', '.'))).filter(Number.isFinite);
+    if (!amounts.length) return null;
+    return amounts.reduce((sum, n) => sum + n, 0);
+  }
+
   function parseDelimitedLine(line, delimiter) {
     const cells = [];
     let value = '';
@@ -441,6 +450,7 @@
     sessionKey,
     financeKey,
     parseAmount,
+    accountTopupUsd,
     parseDelimitedLine,
     parseFinance,
     parseBulk,

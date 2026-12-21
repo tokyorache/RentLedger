@@ -58,7 +58,7 @@
 <div class="heading"><div><h1>Обзор</h1><div class="sub">Сводка по начислениям и выплатам за выбранный период.</div></div></div>
 <div class="grid dashboard-kpis">
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Начислено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span></div><div class="metric">— ₽</div><div class="hint">Минуты × 3,50 ₽/час</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Выплачено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-payout"></use></svg></span></div><div class="metric">Нет данных</div><div class="hint">Операции «Заявка обработана» за период</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Выплачено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-payout"></use></svg></span></div><div class="metric">Нет данных</div><div class="hint">Заявка обработана + пополнения аккаунтов ($) за период</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Минуты</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="minutesDelta">—</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Сессии</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-list"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="sessionsDelta">—</div></div>
 </div>
@@ -115,7 +115,7 @@
   <div class="heading"><div><h1>Финансы</h1><div class="sub">Операции RG: выплаты, остаток минут и журнал.</div></div></div>
   <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <div class="card"><div class="metric-label">Остаток минут RG</div><div class="metric" id="financeWallet">Нет данных</div><div class="hint">Последний баланс из выгрузки</div></div>
-    <div class="card"><div class="metric-label">Выплачено всего</div><div class="metric" id="financePayouts">Нет данных</div><div class="hint">Операции «Заявка обработана» за всё время</div></div>
+    <div class="card"><div class="metric-label">Выплачено всего</div><div class="metric" id="financePayouts">Нет данных</div><div class="hint">Заявка обработана + пополнения аккаунтов ($) за всё время</div></div>
     <div class="card"><div class="metric-label">Операций всего</div><div class="metric" id="financeCount">0</div><div class="hint">Строки из выгрузки RG</div></div>
   </div>
   <div class="card import-card" style="margin-top:16px" id="financeImportCard"><div class="import-card-head"><h2>Импорт финансовой истории RG</h2><button class="button button-quiet import-toggle" id="financeImportToggle" type="button" aria-expanded="true" aria-controls="financeImportCard">Свернуть</button></div>
@@ -126,7 +126,7 @@
   </div>
 
   <div class="card finance-period-card" style="margin-top:16px"><h2>Сравнение финансовых периодов</h2><div class="sub" id="financePeriodCaption">Сравнение обработанных выплат и финансовых операций</div><div class="finance-period-grid"><div class="finance-period-metric"><span>Выплаты за период</span><strong id="financePeriodPayouts">—</strong><small id="financePeriodPayoutsDelta">—</small></div><div class="finance-period-metric"><span>Количество операций</span><strong id="financePeriodCount">—</strong><small id="financePeriodCountDelta">—</small></div><div class="finance-period-metric"><span>Изменение баланса</span><strong id="financePeriodBalanceChange">—</strong><small>По первым и последним остаткам периода</small></div></div></div>
-  <div class="card finance-period-card" style="margin-top:16px"><div class="heading" style="margin-bottom:8px"><div><h2>Динамика выплат</h2><div class="sub">Выплаты за выбранный период · детализация</div></div><select id="financeTrendGranularity" class="period" aria-label="Детализация графика"><option value="day">По дням</option><option value="week">По неделям</option><option value="month" selected>По месяцам</option></select></div><div id="financeActivityTrend"></div></div>
+  <div class="card finance-period-card" style="margin-top:16px"><div class="heading" style="margin-bottom:8px"><div><h2>Динамика выплат</h2><div class="sub">Выплаты в рублях за выбранный период · детализация</div></div><select id="financeTrendGranularity" class="period" aria-label="Детализация графика"><option value="day">По дням</option><option value="week">По неделям</option><option value="month" selected>По месяцам</option></select></div><div id="financeActivityTrend"></div></div>
   <div class="finance-charts" style="grid-template-columns:1fr">
     <div class="card"><h2>Остаток минут по месяцам</h2><div class="sub">Последний остаток в каждом месяце</div><div id="financeBalanceChart"></div></div>
 
