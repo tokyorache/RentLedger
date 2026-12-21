@@ -29,6 +29,21 @@ const navButtons=document.querySelectorAll('[data-page]');
 const sections=document.querySelectorAll('main .section');
 const pageTitles={dashboard:'Обзор',accounts:'Аккаунты',sessions:'Сессии',finance:'Финансы',diagnostics:'Сервис'};
 const reduceMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+const THEME_KEY='rg-analytics-theme';
+function applyTheme(theme,persist=false){
+ const light=theme==='light';
+ document.documentElement.dataset.theme=light?'light':'dark';
+ const toggle=document.getElementById('themeToggle');
+ if(toggle){
+  const label=light?'Включить тёмную тему':'Включить светлую тему';
+  toggle.setAttribute('aria-label',label);toggle.setAttribute('title',label);
+  const use=toggle.querySelector('use');if(use)use.setAttribute('href',light?'#i-moon':'#i-sun');
+ }
+ document.querySelectorAll('[data-theme-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeChoice===(light?'light':'dark'))));
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',light?'#f1f7f3':'#0a1118');
+ if(persist){try{localStorage.setItem(THEME_KEY,light?'light':'dark');}catch(e){}}
+}
+applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
 function navigateTo(page,focusImport,focusHeading=false){
  const target=document.getElementById(page);if(!target)return;
  const previousPage=document.querySelector('main .section.active')?.id;
@@ -47,6 +62,8 @@ function navigateTo(page,focusImport,focusHeading=false){
 navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page,false,true)));
 document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard',false,true));
 document.querySelectorAll('[data-open-page]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();navigateTo(link.dataset.openPage,link.dataset.focusImport==='true');}));
+document.getElementById('themeToggle')?.addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light',true));
+document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>applyTheme(button.dataset.themeChoice,true)));
 let initialPage='dashboard';
 try{
  const saved=localStorage.getItem('rg-analytics-active-page');if(saved&&pageTitles[saved])initialPage=saved;

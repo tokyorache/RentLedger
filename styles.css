@@ -781,3 +781,167 @@ select::-ms-expand{display:none}
 .global-period{min-width:150px}
 @media(max-width:680px){#financeTrendGranularity{max-width:none}}
 @media(max-width:380px){.finance-trend-controls{grid-template-columns:1fr}}
+
+/* Light theme — same layout and tokens, light surfaces. */
+:root[data-theme=light]{
+ --canvas:#f1f6f3;--surface:#fff;--surface2:#f7fbf8;--soft:#e7eff2;
+ --text:#15241e;--muted:#586e79;--line:#d2dfd7;
+ --accent:#8fe3ce;--green:#0c7566;--accentSoft:#e0f4ec;
+ --amber:#8c6b30;--red:#b53f4c;
+ --shadow:0 12px 32px rgba(23,56,42,.10);
+ --glass-bg:linear-gradient(140deg,rgba(255,255,255,.97),rgba(247,252,249,.93));
+ --glass-line:rgba(26,62,47,.14);
+ --glass-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),0 22px 55px rgba(26,64,48,.12);
+ color-scheme:light;
+}
+html[data-theme=light],html[data-theme=light] body{color-scheme:light}
+html[data-theme=light]{background:#eaf3ee}
+html[data-theme=light] body{
+ background:radial-gradient(90vw 70vw at 8% -20%,#d5efe3 0%,transparent 65%),#f1f6f3;
+}
+html[data-theme=light] body::before{opacity:.55}
+html[data-theme=light] body::after{opacity:.35}
+html[data-theme=light] ::selection{background:#0c756633;color:var(--text)}
+html[data-theme=light] .topbar{
+ background:linear-gradient(180deg,rgba(250,254,252,.94),rgba(250,254,252,.78));
+ border-bottom-color:rgba(23,57,44,.12);
+}
+html[data-theme=light] .button,
+html[data-theme=light] .account-toggle,
+html[data-theme=light] .delete-session,
+html[data-theme=light] .period,
+html[data-theme=light] .history-filters select,
+html[data-theme=light] .history-filters input,
+html[data-theme=light] .formgrid input,
+html[data-theme=light] .formgrid select,
+html[data-theme=light] .session-toolbar input,
+html[data-theme=light] .session-toolbar select,
+html[data-theme=light] .account-toolbar input,
+html[data-theme=light] .account-toolbar select,
+html[data-theme=light] #bulkInput,
+html[data-theme=light] #financeInput{
+ background:#fff;color:var(--text);border-color:var(--line);
+}
+html[data-theme=light] #bulkInput,html[data-theme=light] #financeInput{background:#f8fbf9}
+html[data-theme=light] .button:hover,
+html[data-theme=light] .account-toggle:hover,
+html[data-theme=light] .delete-session:hover{border-color:var(--green);background:#edf8f3}
+html[data-theme=light] .button-primary{background:#82dcc4;color:#071a17;border-color:#82dcc4}
+html[data-theme=light] .button-primary:hover{background:#9be7d6;border-color:#9be7d6}
+html[data-theme=light] .destructive-action{border-color:color-mix(in srgb,var(--red) 55%,var(--line))!important}
+html[data-theme=light] .card:hover,
+html[data-theme=light] .account-row:hover,
+html[data-theme=light] .premium-account-card:hover{
+ border-color:rgba(12,117,102,.24);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 26px 70px rgba(21,60,44,.12);
+}
+html[data-theme=light] .top-nav button.active{
+ background:linear-gradient(135deg,rgba(12,117,102,.15),rgba(12,117,102,.06));
+ border-color:rgba(12,117,102,.26);color:#095c50;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 5px 18px rgba(26,78,61,.08);
+}
+html[data-theme=light] .service-button{
+ background:linear-gradient(145deg,#fff,#f1f8f4);border-color:var(--line);color:var(--muted);
+}
+html[data-theme=light] .service-button:hover{border-color:rgba(12,117,102,.4);color:var(--text)}
+html[data-theme=light] .service-button.active{
+ background:linear-gradient(135deg,rgba(12,117,102,.15),rgba(12,117,102,.05));
+ border-color:rgba(12,117,102,.3);color:var(--green);
+}
+html[data-theme=light] .mobile-tabbar{
+ background:rgba(248,253,250,.88);border-top-color:rgba(23,57,44,.14);
+ box-shadow:0 -8px 28px rgba(26,64,48,.1);
+}
+html[data-theme=light] .mobile-tabbar button.active{
+ background:linear-gradient(135deg,rgba(12,117,102,.15),rgba(12,117,102,.05));
+ color:#0a5e52;box-shadow:inset 0 1px 0 rgba(255,255,255,.8);
+}
+html[data-theme=light] .kpi-icon,html[data-theme=light] .activity-icon{background:var(--accentSoft);color:var(--green)}
+html[data-theme=light] .kpi-card:nth-child(2) .kpi-icon{background:#fbf1dd;color:#87631e}
+html[data-theme=light] .kpi-card:nth-child(3) .kpi-icon{background:#e8f0fc;color:#38699e}
+html[data-theme=light] .kpi-card:nth-child(4) .kpi-icon{background:#f2eafa;color:#76509b}
+html[data-theme=light] .account-stat,html[data-theme=light] .finance-period-metric,
+html[data-theme=light] .account-detail-metrics>div,
+html[data-theme=light] .account-chart-summary>div,
+html[data-theme=light] .account-chart-shell,
+html[data-theme=light] .balance-panel,
+html[data-theme=light] .tablewrap,
+html[data-theme=light] .empty{background:#f8fbf9;border-color:rgba(26,62,47,.13)}
+html[data-theme=light] .tablewrap{background:#fff}
+html[data-theme=light] .account-chart-shell{background:linear-gradient(155deg,#f3f9f6,#fff)}
+html[data-theme=light] .account-game,html[data-theme=light] .history-type{background:#e8f1f4;color:#536a78}
+html[data-theme=light] .rank-track,html[data-theme=light] .analytics-barline,
+html[data-theme=light] .premium-share-track{background:#e1ebe6}
+html[data-theme=light] .analytics-table th,html[data-theme=light] .preview-table th,
+html[data-theme=light] .session-table th{color:var(--muted)}
+html[data-theme=light] .analytics-table td,html[data-theme=light] .preview-table td,
+html[data-theme=light] .session-table td{border-color:var(--line)}
+html[data-theme=light] .panel-link{color:var(--green)}
+html[data-theme=light] .error{color:var(--red)}
+html[data-theme=light] .focus-visible,
+html[data-theme=light] :focus-visible{outline-color:var(--green)}
+html[data-theme=light] textarea:focus,html[data-theme=light] input:focus,html[data-theme=light] select:focus{
+ border-color:var(--green);box-shadow:0 0 0 3px rgba(12,117,102,.14);
+}
+html[data-theme=light] .toast{
+ background:rgba(253,255,254,.96);color:var(--text);border-color:var(--line);
+ box-shadow:0 16px 42px rgba(21,55,41,.18);
+}
+html[data-theme=light] .toast button{color:var(--green);background:rgba(12,117,102,.1)}
+html[data-theme=light] #dashboard .chart-card .period{
+ background-color:#fff!important;border-color:var(--line)!important;color:var(--text)!important;
+}
+html[data-theme=light] .chart-legend .legend-swatch{background:var(--green)}
+html[data-theme=light] .chart-legend .legend-swatch.prior{background:#7b8e98;border-color:#7b8e98}
+html[data-theme=light] .trend-svg .trend-line,html[data-theme=light] .trend-svg .trend-point{stroke:var(--green)}
+html[data-theme=light] .trend-svg .trend-point{fill:var(--surface)}
+html[data-theme=light] .trend-svg .gridline{stroke:#cfddd5}
+html[data-theme=light] .dashboard-trend-svg text{fill:#536975}
+html[data-theme=light] .dashboard-trend-svg .dashboard-gridline{stroke:#d1dfd8}
+html[data-theme=light] .dashboard-trend-line{stroke:var(--green)}
+html[data-theme=light] .dashboard-trend-prior{stroke:#6f8690;opacity:.75}
+html[data-theme=light] .dashboard-trend-last-glow{fill:var(--green);opacity:.18}
+html[data-theme=light] .dashboard-trend-last{fill:#fff;stroke:var(--green)}
+html[data-theme=light] .premium-account-head .account-identity .sub,
+html[data-theme=light] .premium-account-stat small,
+html[data-theme=light] .premium-account-secondary small{color:var(--muted)}
+html[data-theme=light] .premium-account-stat strong,
+html[data-theme=light] .premium-account-secondary strong{color:var(--text)}
+html[data-theme=light] .premium-account-stat.premium-income strong,
+html[data-theme=light] .premium-share-label strong{color:var(--green)}
+html[data-theme=light] .premium-share-label{color:var(--muted)}
+html[data-theme=light] .account-row .premium-account-toggle{
+ border-color:#a9cfc5;background:transparent;color:#173c35;
+}
+html[data-theme=light] .account-row .premium-account-toggle:hover{
+ border-color:var(--green);background:#eaf7f1;
+}
+html[data-theme=light] .account-row.expanded{border-color:var(--green)}
+html[data-theme=light] .skip-link{background:var(--green);color:#fff}
+html[data-theme=light] select{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23586e79' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;
+}
+/* Theme controls. */
+.theme-choice{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.theme-choice .button[aria-pressed=true]{background:var(--accentSoft);border-color:color-mix(in srgb,var(--green) 35%,var(--line));color:var(--green);font-weight:750}
+.service-theme-card{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.service-theme-card h2{margin-bottom:4px}
+@media(max-width:380px){
+ .theme-toggle{display:none}
+}
+@media(max-width:680px){
+ .service-theme-card{gap:12px}
+ .service-theme-card .theme-choice{width:100%}
+ .service-theme-card .theme-choice .button{flex:1}
+}
+
+/* The chart card had dark-only !important text colors; reset them for light theme. */
+html[data-theme=light] #dashboard .chart-card{color:var(--text)!important;border-color:var(--line)!important}
+html[data-theme=light] #dashboard .chart-card h2,
+html[data-theme=light] #dashboard .chart-card .chart-summary strong{color:var(--text)!important}
+html[data-theme=light] #dashboard .chart-card .sub,
+html[data-theme=light] #dashboard .chart-card .chart-summary{color:var(--muted)!important}
+html[data-theme=light] #dashboard .chart-card .legend-item{color:var(--muted)!important}
+html[data-theme=light] #dashboard .chart-card .legend-swatch{background:var(--green)!important}
+html[data-theme=light] #dashboard .chart-card .legend-swatch.prior{background:#7b8e98!important}
+html[data-theme=light] .empty{color:var(--muted)}
