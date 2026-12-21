@@ -195,7 +195,7 @@ export function checkBulk() {
   }
   if(parsedBatch.length){
     if(result.errors.length)output+=importNotice('warning','Строки с ошибками','<p>Они будут пропущены. Импортируются только корректные записи.</p>');
-    output+='<div class="import-controls"><label style="display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px"><input id="includeDuplicates" type="checkbox"> Импортировать также возможные дубликаты</label><button class="button button-primary" id="confirmBulk" type="button"></button></div>';
+    output+='<div class="import-controls"><label style="display:flex;gap:8px;align-items:center;color:var(--color-text);font-size:var(--font-md)"><input id="includeDuplicates" type="checkbox"> Импортировать также возможные дубликаты</label><button class="button button-primary" id="confirmBulk" type="button"></button></div>';
   }else if(result.errors.length)output+='<p class="sub">Исправьте строки с ошибками и проверьте данные повторно.</p>';
   preview.innerHTML = output;
   preview.style.display = 'block';

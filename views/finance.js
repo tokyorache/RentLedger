@@ -42,7 +42,7 @@ export function checkFinance() {
   }
   if(parsedFinanceBatch.length){
     if(result.errors.length)html+=importNotice('warning','Строки с ошибками','<p>Они будут пропущены. Импортируются только корректные записи.</p>');
-    html+='<div class="import-controls"><label style="display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px"><input type="checkbox" id="includeFinanceDuplicates"> Импортировать также возможные дубликаты</label><button class="button button-primary" id="confirmFinance" type="button"></button></div>';
+    html+='<div class="import-controls"><label style="display:flex;gap:8px;align-items:center;color:var(--color-text);font-size:var(--font-md)"><input type="checkbox" id="includeFinanceDuplicates"> Импортировать также возможные дубликаты</label><button class="button button-primary" id="confirmFinance" type="button"></button></div>';
   }else if(result.errors.length)html+='<p class="sub">Исправьте строки с ошибками и проверьте данные повторно.</p>';
   box.innerHTML=html;box.style.display='block';box.scrollIntoView?.({block:'nearest'});
   const btn=document.getElementById('confirmFinance');
