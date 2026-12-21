@@ -76,6 +76,15 @@
     return Number(match[1]);
   }
 
+  function accountTopupUsd(description) {
+    const text = String(description || '');
+    if (!/пополнение аккаунта/i.test(text)) return null;
+    const amounts = [...text.matchAll(/(?:\$\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*\$)/g)]
+      .map(m => Number(String(m[1] || m[2]).replace(',', '.'))).filter(Number.isFinite);
+    if (!amounts.length) return null;
+    return amounts.reduce((sum, n) => sum + n, 0);
+  }
+
   function parseDelimitedLine(line, delimiter) {
     const cells = [];
     let value = '';
@@ -97,7 +106,8 @@
     const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     if (!lines.length) return { records, errors: ['Поле пустое. Вставьте финансовую историю RG.'] };
     const field = String.raw`(?:-|[-+]?\d+(?:[.,]\d+)?\s*(?:мин\.?|руб\.?|₽|\$)?)`;
-    const spacedRow = new RegExp(String.raw`^(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2})\s+(.+?)\s+(${field})\s+(${field})\s+(${field})\s+(${field})$`, 'i');
+    const financeDate = String.raw`(?:\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})\s+\d{1,2}:\d{2}(?::\d{2})?`;
+    const spacedRow = new RegExp(String.raw`^(${financeDate})\s+(.+?)\s+(${field})\s+(${field})\s+(${field})\s+(${field})$`, 'i');
     lines.forEach((line, index) => {
       if (/^\|?\s*:?-{2,}/.test(line)) return;
       const delimiter = line.includes('|') ? '|' : line.includes('\t') ? '\t' : line.includes(';') ? ';' : (parseDelimitedLine(line, ',').length === 6 ? ',' : null);
@@ -116,9 +126,15 @@
       }
       const [timestamp, description, balanceBeforeRaw, quantityRaw, balanceAfterRaw, amountRaw] = cells;
       if ((/дата|время|date|timestamp/i.test(timestamp)) && /операц|описан|operation|description/i.test(description)) return;
-      const match = timestamp.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})$/);
-      if (!match) { errors.push(`Строка ${index + 1}: неверная дата и время («${timestamp}»).`); return; }
-      const [, yy, mm, dd, hh, mi, ss] = match;
+      let match = timestamp.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      let yy, mm, dd, hh, mi, ss;
+      if (match) [, yy, mm, dd, hh, mi, ss] = match;
+      else {
+        match = timestamp.match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+        if (!match) { errors.push(`Строка ${index + 1}: неверная дата и время («${timestamp}»).`); return; }
+        [, dd, mm, yy, hh, mi, ss] = match;
+      }
+      if (ss === undefined) ss = '00';
       const date = new Date(Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
       if (date.getFullYear() !== Number(yy) || date.getMonth() !== Number(mm) - 1 || date.getDate() !== Number(dd) || Number(hh) > 23 || Number(mi) > 59 || Number(ss) > 59) {
         errors.push(`Строка ${index + 1}: дата или время не существуют.`);
@@ -359,19 +375,21 @@
 
   function validateImportLog(entries) {
     if (entries === undefined || entries === null) return { ok: true, value: [], errors: [] };
-    if (!Array.isArray(entries)) return { ok: false, value: [], errors: ['Журнал импорта должен быть массивом'] };
+    if (!Array.isArray(entries)) return { ok: false, value: [], errors: ['Журнал изменений должен быть массивом'] };
     const value = [], errors = [];
     entries.slice(0, 100).forEach((x, i) => {
-      if (!x || typeof x !== 'object') { errors.push(`Журнал импорта, запись ${i + 1}: не объект`); return; }
-      if (!isNonEmptyString(x.type)) { errors.push(`Журнал импорта, запись ${i + 1}: пустой тип`); return; }
-      if (!x.importedAt || !Number.isFinite(Date.parse(x.importedAt))) { errors.push(`Журнал импорта, запись ${i + 1}: некорректная дата`); return; }
+      if (!x || typeof x !== 'object') { errors.push(`Журнал изменений, запись ${i + 1}: не объект`); return; }
+      if (!isNonEmptyString(x.type)) { errors.push(`Журнал изменений, запись ${i + 1}: пустой тип`); return; }
+      if (!x.importedAt || !Number.isFinite(Date.parse(x.importedAt))) { errors.push(`Журнал изменений, запись ${i + 1}: некорректная дата`); return; }
+      const action = x.action === undefined ? 'import' : String(x.action);
+      if (!['import', 'delete', 'restore'].includes(action)) { errors.push(`Журнал изменений, запись ${i + 1}: неизвестное действие`); return; }
       const counts = {};
       for (const field of ['total', 'added', 'duplicates', 'errors']) {
         const n = x[field] === undefined ? 0 : Number(x[field]);
-        if (!Number.isFinite(n) || n < 0) { errors.push(`Журнал импорта, запись ${i + 1}: некорректное поле ${field}`); return; }
+        if (!Number.isFinite(n) || n < 0) { errors.push(`Журнал изменений, запись ${i + 1}: некорректное поле ${field}`); return; }
         counts[field] = n;
       }
-      value.push({ id: String(x.id || ''), type: x.type, importedAt: x.importedAt, ...counts });
+      value.push({ id: String(x.id || ''), type: x.type, importedAt: x.importedAt, action, ...counts });
     });
     return { ok: errors.length === 0, value, errors };
   }
@@ -432,6 +450,7 @@
     sessionKey,
     financeKey,
     parseAmount,
+    accountTopupUsd,
     parseDelimitedLine,
     parseFinance,
     parseBulk,

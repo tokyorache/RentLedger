@@ -229,7 +229,7 @@ test('validateBackup отклоняет HTML в числовом поле жур
   data.importLog[0].total = '<img src=x onerror=alert(1)>';
   const result = core.validateBackup(data);
   assert.equal(result.ok, false);
-  assert.ok(result.errors.some(e => /Журнал импорта/.test(e)));
+  assert.ok(result.errors.some(e => /Журнал изменений/.test(e)));
 });
 
 test('validateBackup отклоняет неверную длительность и отсутствие id', () => {
@@ -283,4 +283,35 @@ test('D-02: повторяющиеся id в backup отклоняются', () 
   const result=core.validateBackup(b);
   assert.equal(result.ok,false);
   assert.ok(result.errors.some(e=>/повторяется id/.test(e)));
+});
+
+
+test('журнал изменений: старые записи получают action=import, удаление сохраняет действие', () => {
+ const base = { importedAt: new Date().toISOString(), total: 1, added: 1, duplicates: 0, errors: 0 };
+ const old = core.validateImportLog([{ ...base, id: 'i1', type: 'Сессия' }]);
+ assert.equal(old.ok, true);
+ assert.equal(old.value[0].action, 'import');
+ const del = core.validateImportLog([{ ...base, id: 'i2', type: 'Сессия', action: 'delete', total: 2, added: 0 }]);
+ assert.equal(del.ok, true);
+ assert.equal(del.value[0].action, 'delete');
+ const bad = core.validateImportLog([{ ...base, id: 'i3', type: 'Сессия', action: 'drop' }]);
+ assert.equal(bad.ok, false);
+});
+
+test('parseFinance: дата RG в формате ДД.ММ.ГГГГ ЧЧ:ММ и сумма в долларах в описании', () => {
+ const line = '21.03.2026 18:56\tЗаявка на вывод денег. Пополнение аккаунта: test (5 $)\t17355.7 мин.\t6982 мин.\t10373.7 мин.\t-';
+ const { records, errors } = core.parseFinance(line);
+ assert.equal(errors.length, 0);
+ assert.equal(records.length, 1);
+ assert.equal(records[0].timestamp, '2026-03-21 18:56:00');
+ assert.equal(records[0].sourceTimestamp, '21.03.2026 18:56');
+ assert.equal(records[0].amount, null);
+ assert.match(records[0].description, /Пополнение аккаунта/);
+});
+
+test('accountTopupUsd: сумма пополнения аккаунта извлекается из описания в долларах', () => {
+ assert.equal(core.accountTopupUsd('Заявка на вывод денег. Пополнение аккаунта: test (5 $)'), 5);
+ assert.equal(core.accountTopupUsd('Пополнение аккаунта: a ($2,5), b (3 $)'), 5.5);
+ assert.equal(core.accountTopupUsd('Заявка обработана.'), null);
+ assert.equal(core.accountTopupUsd('Пополнение аккаунта: test'), null);
 });

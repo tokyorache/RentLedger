@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { state, loadState, saveSessions, setStorageConflictHandler, getQuarantineEntries, replaceFromBackup, recordImport } from '../store.js';
+import { state, loadState, saveSessions, setStorageConflictHandler, getQuarantineEntries, replaceFromBackup, recordImport, recordChange } from '../store.js';
 
 class MemoryStorage {
   constructor() { this.map = new Map(); }
@@ -158,4 +158,24 @@ test('localStorage.getItem может бросать: loadState не падае�
   assert.ok(state.storageWarnings.some(w => /Нет доступа к локальному хранилищу/.test(w)));
   assert.equal(state.sessions.length, 0);
   ls.getItem = original;
+});
+
+
+test('D-04: recordChange пишет удаление и восстановление в журнал изменений', () => {
+ const ls = freshStorage();
+ ls.setItem('rg-analytics-import-log', '[]');
+ loadState();
+ assert.equal(recordChange('delete', 'Сессия', 2), true);
+ let log = JSON.parse(ls.getItem('rg-analytics-import-log'));
+ assert.equal(log.length, 1);
+ assert.equal(log[0].action, 'delete');
+ assert.equal(log[0].type, 'Сессия');
+ assert.equal(log[0].total, 2);
+ assert.equal(recordChange('restore', 'Финансы', 1), true);
+ log = JSON.parse(ls.getItem('rg-analytics-import-log'));
+ assert.equal(log.length, 2);
+ assert.equal(log[0].action, 'restore');
+ assert.equal(log[0].type, 'Финансы');
+ assert.equal(recordChange('oops', 'Сессия', 1), false);
+ assert.equal(JSON.parse(ls.getItem('rg-analytics-import-log')).length, 2);
 });
