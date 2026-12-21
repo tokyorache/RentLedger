@@ -28,7 +28,8 @@ const storageWarnings = loadState();
 const navButtons=document.querySelectorAll('[data-page]');
 const sections=document.querySelectorAll('main .section');
 const pageTitles={dashboard:'Обзор',accounts:'Аккаунты',sessions:'Сессии',finance:'Финансы',diagnostics:'Сервис'};
-function navigateTo(page,focusImport){
+const reduceMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+function navigateTo(page,focusImport,focusHeading=false){
  const target=document.getElementById(page);if(!target)return;
  navButtons.forEach(button=>{const active=button.dataset.page===page;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  sections.forEach(section=>section.classList.toggle('active',section.id===page));
@@ -36,12 +37,13 @@ function navigateTo(page,focusImport){
  try{localStorage.setItem('rg-analytics-active-page',page);}catch(e){}
  const periodControl=document.getElementById('globalPeriod');
  if(periodControl)periodControl.hidden=!(page==='dashboard'||page==='accounts');
- window.scrollTo({top:0,behavior:'smooth'});
+ window.scrollTo({top:0,behavior:reduceMotion()?'auto':'smooth'});
  const importTarget=page==='sessions'?{card:'bulkImportCard',input:'bulkInput'}:page==='finance'?{card:'financeImportCard',input:'financeInput'}:null;
- if(focusImport&&importTarget){setImportCollapsed(importTarget.card,false);setTimeout(()=>{document.getElementById(importTarget.card)?.scrollIntoView({behavior:'smooth'});document.getElementById(importTarget.input)?.focus({preventScroll:true});},220);}
+ if(focusImport&&importTarget){setImportCollapsed(importTarget.card,false);setTimeout(()=>{document.getElementById(importTarget.card)?.scrollIntoView({behavior:reduceMotion()?'auto':'smooth'});document.getElementById(importTarget.input)?.focus({preventScroll:true});},220);return;}
+ if(focusHeading){const heading=target.querySelector('h1');if(heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}}
 }
-navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page)));
-document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard'));
+navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page,false,true)));
+document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard',false,true));
 document.querySelectorAll('[data-open-page]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();navigateTo(link.dataset.openPage,link.dataset.focusImport==='true');}));
 let initialPage='dashboard';
 try{

@@ -739,3 +739,20 @@ body{
  .button,.account-toggle,.delete-session,.period,.import-toggle,.topbar-brand{min-height:44px}
  .service-button{width:44px;height:44px}
 }
+
+/* Stage 4: compact empty payout chart and slightly larger chart/table labels. */
+#financeActivityTrend.is-empty .finance-trend-empty{min-height:64px;padding:12px 16px}
+.dashboard-trend-svg text{font-size:11px}
+.session-table th,.preview-table th{font-size:11px}
+@media(max-width:680px){
+ .account-chart-summary span{font-size:11px}
+ .account-chart-summary strong{font-size:12px}
+ .account-monthly-svg text{font-size:11px}
+ .account-monthly-svg .account-chart-y{font-size:10px}
+ .mobile-record-stats small{font-size:11px}
+}
+
+/* Stage 4: keyboard skip link and focus target. */
+.skip-link{position:fixed;left:12px;top:12px;z-index:100;transform:translateY(-160%);padding:10px 14px;border:1px solid var(--green);border-radius:10px;background:var(--green);color:#071a17;font-weight:700;text-decoration:none}
+.skip-link:focus{transform:none}
+#mainContent:focus{outline:none}

@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Перейти к содержимому</a>
 <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
  <symbol id="i-overview" viewBox="0 0 24 24"><path d="M3.5 10.8 12 3.5l8.5 7.3"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h3.5v-5.5h4V21h3.5a1 1 0 0 0 1-1V9.5"/></symbol>
  <symbol id="i-accounts" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
@@ -53,7 +54,7 @@
   <button class="service-button" id="serviceButton" type="button" data-page="diagnostics" aria-label="Сервис" title="Сервис"><svg class="icon" aria-hidden="true"><use href="#i-service"></use></svg></button>
  </div>
 </header>
-<main>
+<main id="mainContent" tabindex="-1">
 <section id="dashboard" class="section active">
 <div class="heading"><div><h1>Обзор</h1><div class="sub">Сводка по начислениям и выплатам за выбранный период.</div></div></div>
 <div class="card dashboard-onboarding" id="dashboardOnboarding" hidden>

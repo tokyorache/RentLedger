@@ -32,7 +32,7 @@ export function groupSessionsByMonth(rows){
  });
 }
 
-const MONTH_PAGE_SIZE = 100;
+function monthPageSize(){return typeof window!=='undefined'&&window.matchMedia('(max-width:680px)').matches?30:60;}
 const openMonths = new Set();
 const monthLimits = new Map();
 let monthGroups = new Map();
@@ -54,9 +54,10 @@ function sessionRowsHtml(rows){
 }
 
 function monthBodyHtml(group){
- const limit = Math.min(group.sessions.length, monthLimits.get(group.key)||MONTH_PAGE_SIZE);
+ const pageSize=monthPageSize();
+ const limit = Math.min(group.sessions.length, monthLimits.get(group.key)||pageSize);
  const hidden = group.sessions.length-limit;
- const more = hidden>0 ? '<div class="session-month-more"><span class="sub">Показано '+limit.toLocaleString('ru-RU')+' из '+group.sessions.length.toLocaleString('ru-RU')+'</span><button class="button" data-month-more="'+group.key+'" type="button">Показать ещё '+Math.min(MONTH_PAGE_SIZE,hidden).toLocaleString('ru-RU')+'</button></div>' : '';
+ const more = hidden>0 ? '<div class="session-month-more"><span class="sub">Показано '+limit.toLocaleString('ru-RU')+' из '+group.sessions.length.toLocaleString('ru-RU')+'</span><button class="button" data-month-more="'+group.key+'" type="button">Показать ещё '+Math.min(pageSize,hidden).toLocaleString('ru-RU')+'</button></div>' : '';
  return sessionRowsHtml(group.sessions.slice(0,limit))+more;
 }
 
@@ -71,7 +72,8 @@ function onSessionListClick(event){
  const more = target.closest('[data-month-more]');
  if(more){
   const key=more.dataset.monthMore;
-  monthLimits.set(key,(monthLimits.get(key)||MONTH_PAGE_SIZE)+MONTH_PAGE_SIZE);
+  const pageSize=monthPageSize();
+  monthLimits.set(key,(monthLimits.get(key)||pageSize)+pageSize);
   const details=more.closest('details.session-month');
   const group=monthGroups.get(key);
   if(details&&group) renderMonthBody(details,group);
@@ -144,7 +146,7 @@ export function renderSessions(){
  }
  for(const key of [...openMonths]) if(!monthGroups.has(key)) openMonths.delete(key);
  if(openMonths.size===0){
-  if(rows.length<=100) for(const group of groups) openMonths.add(group.key);
+  if(rows.length<=monthPageSize()) for(const group of groups) openMonths.add(group.key);
   else openMonths.add(groups[0].key);
  }
  holder.className='session-results';
