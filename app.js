@@ -135,13 +135,33 @@ document.getElementById('clearBulk').addEventListener('click', () => {
   document.getElementById('bulkInput').value = '';
   resetSessionsImportState();
 });
-document.getElementById('clearSessions').addEventListener('click', () => {
-  if(confirm('Удалить все сессии из локальной базы?')){
-    const previous=state.sessions.slice();state.sessions=[];
-    if(!saveSessions()){emitDataChanged();return;}
-    emitDataChanged();
-    showToast('Все сессии удалены','Отменить',()=>{state.sessions=previous;if(saveSessions()){emitDataChanged();showToast('Сессии восстановлены');}else emitDataChanged();});
-  }
+const clearSessionsButton=document.getElementById('clearSessions');
+const clearSessionsConfirm=document.getElementById('clearSessionsConfirm');
+const clearSessionsYes=document.getElementById('clearSessionsYes');
+const clearSessionsCancel=document.getElementById('clearSessionsCancel');
+function hideClearSessionsConfirm(){
+  clearSessionsConfirm.hidden=true;
+  clearSessionsButton.hidden=false;
+  clearSessionsButton.setAttribute('aria-expanded','false');
+}
+clearSessionsButton.addEventListener('click',()=>{
+  if(!state.sessions.length){showToast('Сессий нет — удалять нечего');return;}
+  clearSessionsButton.hidden=true;
+  clearSessionsButton.setAttribute('aria-expanded','true');
+  clearSessionsConfirm.hidden=false;
+  clearSessionsCancel.focus();
+});
+clearSessionsCancel.addEventListener('click',()=>{hideClearSessionsConfirm();clearSessionsButton.focus();});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!clearSessionsConfirm.hidden){hideClearSessionsConfirm();clearSessionsButton.focus();}
+});
+clearSessionsYes.addEventListener('click',()=>{
+  const previous=state.sessions.slice();
+  state.sessions=[];
+  if(!saveSessions()){emitDataChanged();hideClearSessionsConfirm();return;}
+  hideClearSessionsConfirm();
+  emitDataChanged();
+  showToast('Все сессии удалены','Отменить',()=>{state.sessions=previous;if(saveSessions()){emitDataChanged();showToast('Сессии восстановлены');}else emitDataChanged();});
 });
 document.getElementById('financeTrendGranularity')?.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');

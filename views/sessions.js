@@ -121,6 +121,9 @@ export function renderSessions(){
  document.getElementById('sessionCount').textContent=state.sessions.length.toLocaleString('ru-RU');
  document.getElementById('sessionMinutes').textContent=minutes.toLocaleString('ru-RU',{maximumFractionDigits:1});
  document.getElementById('sessionIncome').textContent=money(minutes*RUB_PER_MINUTE);
+ const clearButton=document.getElementById('clearSessions'),clearCount=document.getElementById('clearSessionsCount');
+ if(clearButton)clearButton.disabled=state.sessions.length===0;
+ if(clearCount)clearCount.textContent=state.sessions.length.toLocaleString('ru-RU');
  const rows=getVisibleSessions(),holder=document.getElementById('sessionsTable'),summary=document.getElementById('sessionResultsSummary');
  const query=(document.getElementById('sessionSearch')?.value||'').trim(),range=document.getElementById('sessionRange')?.value||'all';
  const groups=groupSessionsByMonth(rows);
