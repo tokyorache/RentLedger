@@ -1,12 +1,12 @@
 import core from '../core.js';
 import { state, saveFinance, recordImport, recordChange } from '../store.js';
 import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed } from '../ui.js';
-import { renderTrendSvg, renderAccountMonthlyChart } from '../charts.js';
+import { renderAccountMonthlyChart } from '../charts.js';
 import { emitDataChanged } from '../events.js';
 
 const {
   RUB_PER_MINUTE, financeKey, parseFinance, parseDateTime, formatDateTime,
-  getPeriodRange, isInPeriod, isInPreviousPeriod, monthKey, classifyBatch, accountTopupUsd
+  getPeriodRange, isInPeriod, classifyBatch, accountTopupUsd
 } = core;
 
 const topupUsd = x => accountTopupUsd(x.description) || 0;
@@ -93,22 +93,8 @@ export function renderFinance(){
  const sorted=state.finance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
   const mode=document.getElementById('globalPeriod')?.value||'30d',now=new Date();
   const period=getPeriodRange(mode,now);
-  const caption=mode==='month'?'Текущий месяц · сравнение с аналогичным периодом прошлого месяца':mode==='30d'?'Последние 30 дней · сравнение с предыдущими 30 днями':mode==='year'?'Последние 12 месяцев · сравнение с предыдущими 12 месяцами':'За всё время';
   const currentRows=mode==='all'?sorted:sorted.filter(x=>isInPeriod(x.timestamp,period));
-  const previousRows=period.compare?sorted.filter(x=>isInPreviousPeriod(x.timestamp,period)):[];
-  const currentPayouts=currentRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0),previousPayouts=previousRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0);
-  const sumRows=rows=>rows.reduce((sum,x)=>sum+Number(x.amount||0),0),currentSum=sumRows(currentPayouts),previousSum=sumRows(previousPayouts);
- const currentTopupUsd=sumTopupUsd(currentRows),previousTopupUsd=sumTopupUsd(previousRows);
-  const deltaText=(current,previous,unit='')=>{if(!period.compare)return 'Сравнение периодов отключено';if(!previous)return current?'Нет данных в предыдущем периоде':'Без изменений';const pct=(current-previous)/previous*100;return (pct>0?'+':'')+pct.toLocaleString('ru-RU',{maximumFractionDigits:1})+'% к предыдущему периоду';};
-  const setText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
-  setText('financePeriodCaption',caption);
-  setText('financePeriodPayouts',payoutValue(currentSum,currentTopupUsd,'0 ₽'));
-  setText('financePeriodPayoutsDelta',(currentTopupUsd||previousTopupUsd?'рубли: ':'')+deltaText(currentSum,previousSum));
-  setText('financePeriodCount',currentRows.length.toLocaleString('ru-RU'));
-  setText('financePeriodCountDelta',deltaText(currentRows.length,previousRows.length));
-  const periodBalances=currentRows.filter(x=>x.balanceAfter!==null&&x.balanceAfter!==undefined&&Number.isFinite(Number(x.balanceAfter))).sort((a,b)=>String(a.timestamp).localeCompare(String(b.timestamp)));
-  const balanceChange=periodBalances.length>1?Number(periodBalances[periodBalances.length-1].balanceAfter)-Number(periodBalances[0].balanceAfter):null;
-  setText('financePeriodBalanceChange',balanceChange===null?'Недостаточно данных':(balanceChange>0?'+':'')+balanceChange.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин.');
+  const currentPayouts=currentRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0);
 
  const balanceRows=sorted.filter(x=>x.balanceAfter!==null&&x.balanceAfter!==undefined&&Number.isFinite(Number(x.balanceAfter))),latestBalance=balanceRows.length?Number(balanceRows[balanceRows.length-1].balanceAfter):null;
  const payoutRows=sorted.filter(x=>/заявка обработана/i.test(x.description||'')&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0),payouts=payoutRows.reduce((s,x)=>s+Number(x.amount),0),topupTotal=sumTopupUsd(sorted);
@@ -129,13 +115,6 @@ export function renderFinance(){
   return desktop+mobile;
  };
  const journal=document.getElementById('financeJournal');if(journal){journal.className='';journal.innerHTML=table(sorted.slice().reverse());bindFinanceJournalEvents();}
- const byMonth=(rows,valueFn,keepLast)=>{
-  const map=new Map();rows.forEach(x=>{const d=parseDateTime(x.timestamp);if(!d)return;const key=monthKey(d),v=valueFn(x);if(v===null||!Number.isFinite(Number(v)))return;if(keepLast||!map.has(key))map.set(key,Number(v));else map.set(key,map.get(key)+Number(v));});
-  return [...map.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([key,value])=>({label:key.slice(5,7)+'.'+key.slice(2,4),value}));
- };
- const balanceChart=document.getElementById('financeBalanceChart'),payoutChart=document.getElementById('financePayoutChart');
- if(balanceChart)balanceChart.innerHTML=renderTrendSvg(byMonth(balanceRows,x=>Number(x.balanceAfter),true),'Остаток минут по месяцам','financeBalanceFill','balance');
- if(payoutChart)payoutChart.innerHTML=renderTrendSvg(byMonth(payoutRows,x=>Number(x.amount),false),'Обработанные выплаты по месяцам','financePayoutFill','payout');
  const trendNode=document.getElementById('financeActivityTrend'),granularity=document.getElementById('financeTrendGranularity')?.value||'month';
  if(trendNode){
   const buckets=new Map();

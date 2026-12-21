@@ -125,14 +125,9 @@
     <div id="financePreview" style="display:none;margin-top:16px"></div>
   </div>
 
-  <div class="card finance-period-card" style="margin-top:16px"><h2>Сравнение финансовых периодов</h2><div class="sub" id="financePeriodCaption">Сравнение обработанных выплат и финансовых операций</div><div class="finance-period-grid"><div class="finance-period-metric"><span>Выплаты за период</span><strong id="financePeriodPayouts">—</strong><small id="financePeriodPayoutsDelta">—</small></div><div class="finance-period-metric"><span>Количество операций</span><strong id="financePeriodCount">—</strong><small id="financePeriodCountDelta">—</small></div><div class="finance-period-metric"><span>Изменение баланса</span><strong id="financePeriodBalanceChange">—</strong><small>По первым и последним остаткам периода</small></div></div></div>
   <div class="card finance-period-card" style="margin-top:16px"><div class="heading" style="margin-bottom:8px"><div><h2>Динамика выплат</h2><div class="sub">Выплаты в рублях за выбранный период · детализация</div></div><select id="financeTrendGranularity" class="period" aria-label="Детализация графика"><option value="day">По дням</option><option value="week">По неделям</option><option value="month" selected>По месяцам</option></select></div><div id="financeActivityTrend"></div></div>
-  <div class="finance-charts" style="grid-template-columns:1fr">
-    <div class="card"><h2>Остаток минут по месяцам</h2><div class="sub">Последний остаток в каждом месяце</div><div id="financeBalanceChart"></div></div>
-
-  </div>
   <div class="card" style="margin-top:16px"><h2>Журнал операций RG</h2><div id="financeJournal" class="empty">Финансовая история ещё не импортирована.</div></div>
-  <p class="sub" style="margin-top:12px">Важно: остаток минут берётся из поля «баланс после», а не вычисляется сложением. Заявки на вывод не считаются полученными деньгами — учитываются только обработанные операции. Данные пока хранятся локально в этом браузере.</p>
+  <p class="sub" style="margin-top:12px">Важно: остаток минут берётся из поля «баланс после», а не вычисляется сложением. Выплаты в рублях — операции «Заявка обработана»; пополнения аккаунтов в долларах показываются отдельно. Данные пока хранятся локально в этом браузере.</p>
 </section>
 <section id="diagnostics" class="section"><div class="heading"><div><h1>Сервис</h1><div class="sub">Состояние локальных данных, журнал изменений и карантин.</div></div></div><div class="card service-backup-card">
   <div class="service-backup-top"><div><h2>Резервная копия</h2><div class="sub" id="backupStatus">Резервная копия не создана</div></div><div class="service-backup-actions"><button class="button button-quiet with-icon" id="importBackupButton" type="button"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Восстановить из копии</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary with-icon" id="exportBackup" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Экспорт данных</button></div></div>
