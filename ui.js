@@ -15,6 +15,10 @@ export function importNotice(kind, title, body) {
   return '<div class="import-notice import-notice-'+kind+'"'+role+'><strong>'+escapeHtml(title)+'</strong>'+body+'</div>';
 }
 
+export function emptyState(title, description = '') {
+  return '<span class="empty-title">' + escapeHtml(title) + '</span>' + (description ? '<span class="empty-copy">' + escapeHtml(description) + '</span>' : '');
+}
+
 export function pluralRu(n, forms) {
   const n10 = n % 10, n100 = n % 100;
   if (n10 === 1 && n100 !== 11) return forms[0];
@@ -43,8 +47,12 @@ function resumeToast(){
 function startToastTimer(ms){
   clearTimeout(toastTimer); toastRemaining=ms; toastDeadline=Date.now()+ms; toastTimer=setTimeout(hideToast,ms);
 }
-export function showToast(message, actionLabel, action) {
+export function showToast(message, actionLabel, action, kind = 'info') {
   const toast = document.getElementById('toast');
+  const level = ['info', 'success', 'warning', 'error'].includes(kind) ? kind : 'info';
+  toast.dataset.kind = level;
+  toast.setAttribute('role', level === 'error' ? 'alert' : 'status');
+  toast.setAttribute('aria-live', level === 'error' ? 'assertive' : 'polite');
   toast.replaceChildren(document.createTextNode(message));
   if (actionLabel && action) {
     const btn = document.createElement('button');
@@ -54,7 +62,7 @@ export function showToast(message, actionLabel, action) {
     toast.appendChild(btn);
   }
   toast.classList.add('show'); toastActive=true;
-  startToastTimer(actionLabel && action ? TOAST_MS : 6000);
+  startToastTimer(actionLabel && action ? TOAST_MS : level === 'error' ? 9000 : 6000);
   if(toastPaused(toast))pauseToast();
 }
 const toastElement=typeof document === 'undefined' ? null : getToast();

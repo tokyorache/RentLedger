@@ -1,8 +1,9 @@
-import { money, escapeHtml } from './ui.js';
+import { money, escapeHtml, emptyState } from './ui.js';
 
 export function compactTrendValue(value,kind){const n=Number(value)||0;return n>=10000?(n/1000).toLocaleString('ru-RU',{maximumFractionDigits:0})+' тыс.':Math.round(n).toLocaleString('ru-RU');}
 export function trendPointText(value,kind){return kind==='income'||kind==='payout'?money(value):(Number(value)||0).toLocaleString('ru-RU',{maximumFractionDigits:1})+(kind==='minutes'||kind==='balance'?' мин.':kind==='sessions'?' сессий':'');}
 export function renderAccountMonthlyChart(items,uid,options={}){
+ if(!items.length)return '<div class="empty trend-empty">'+emptyState('Недостаточно данных для графика','Нужен хотя бы один месяц с начислениями.')+'</div>';
  const legendLabel=options.legendLabel||'Начислено за месяц',ariaLabel=options.ariaLabel||'Помесячная динамика начислений аккаунта';
  const W=760,H=330,L=66,R=22,T=28,B=58,PW=W-L-R,PH=H-T-B;
  const values=items.map(x=>Math.max(0,Number(x.value)||0)),maxRaw=Math.max(1,...values),step=Math.pow(10,Math.floor(Math.log10(maxRaw))),max=Math.ceil(maxRaw/(step/2))*(step/2)||1;
@@ -21,7 +22,7 @@ export function renderAccountMonthlyChart(items,uid,options={}){
  return '<div class="account-chart-shell"><div class="account-chart-summary"><div><span>За период</span><strong>'+money(total)+'</strong></div><div><span>В среднем за месяц</span><strong>'+money(average)+'</strong></div><div><span>Лучший месяц</span><strong>'+escapeHtml(items[peakIndex].label)+' · '+money(peak)+'</strong></div></div><div class="account-chart-legend"><span><i></i> '+escapeHtml(legendLabel)+'</span><span class="account-chart-period">'+items.length+' '+(items.length===1?'месяц':'мес.')+'</span></div><svg class="account-monthly-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(ariaLabel)+'"><title>'+escapeHtml(ariaLabel)+'</title><defs><linearGradient id="'+uid+'Fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--color-accent)" stop-opacity=".20"></stop><stop offset="100%" stop-color="var(--color-accent)" stop-opacity=".015"></stop></linearGradient></defs>'+grid+'<path class="account-chart-area" d="'+area+'" fill="url(#'+uid+'Fill)"></path>'+bars+'<path class="account-chart-line" d="'+path+'"></path>'+marks+labels+'</svg></div>';
 }
 export function renderTrendSvg(items,label,uid,kind,priorValues){
- if(!items.length)return '<div class="empty trend-empty">Нет данных за выбранный период.</div>';
+ if(!items.length)return '<div class="empty trend-empty">'+emptyState('Нет данных за выбранный период','Измените период или импортируйте данные.')+'</div>';
  const W=760,H=248,L=54,R=18,T=18,B=36,PW=W-L-R,PH=H-T-B;
  const values=items.map(x=>Math.max(0,Number(x.value)||0)), prior=(priorValues||[]).map(x=>Math.max(0,Number(x)||0)), max=Math.max(1,...values,...prior),pts=[];
  values.forEach((v,i)=>pts.push({x:items.length===1?L+PW/2:L+PW*i/(items.length-1),y:T+PH-v/max*PH,v,label:items[i].label}));
@@ -36,7 +37,7 @@ export function renderTrendSvg(items,label,uid,kind,priorValues){
  return '<svg class="trend-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(label)+'"><title>'+escapeHtml(label)+'</title><defs><linearGradient id="'+uid+'" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--color-accent)" stop-opacity=".24"></stop><stop offset="100%" stop-color="var(--color-accent)" stop-opacity="0"></stop></linearGradient></defs>'+grid+'<path class="trend-area" d="'+area+'" style="fill:url(#'+uid+')"></path><path class="trend-line" d="'+line+'"></path>'+(prior.length?'<path class="trend-prior" d="'+priorLine+'"></path>':'')+marks+labels+'</svg>';
 }
 export function renderDashboardTrendSvg(items,label,uid,kind,priorValues){
- if(!items.length)return '<div class="empty trend-empty">Нет данных за выбранный период.</div>';
+ if(!items.length)return '<div class="empty trend-empty">'+emptyState('Нет данных за выбранный период','Измените период или импортируйте данные.')+'</div>';
  const W=760,H=270,L=48,R=18,T=20,B=38,PW=W-L-R,PH=H-T-B;
  const values=items.map(x=>Math.max(0,Number(x.value)||0)),prior=(priorValues||[]).map(x=>Math.max(0,Number(x)||0)),max=Math.max(1,...values,...prior);
  const pts=values.map((v,i)=>({x:items.length===1?L+PW/2:L+PW*i/(items.length-1),y:T+PH-v/max*PH,v,label:items[i].label}));

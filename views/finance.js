@@ -1,6 +1,6 @@
 import core from '../core.js';
 import { state, saveFinance, recordImport, recordChange } from '../store.js';
-import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice } from '../ui.js';
+import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { renderAccountMonthlyChart } from '../charts.js';
 import { emitDataChanged } from '../events.js';
 
@@ -51,7 +51,7 @@ export function checkFinance() {
     const updateLabel=()=>{const n=checkbox.checked?parsedFinanceBatch.length:newCount;btn.disabled=n===0;btn.textContent=n===0?'Новых записей нет':'Импортировать '+n+' '+pluralRu(n,['запись','записи','записей']);};
     checkbox.addEventListener('change',updateLabel);updateLabel();
     btn.addEventListener('click',()=>{
-      if(document.getElementById('financeInput').value!==checkedFinanceText){ showToast('Текст изменился после проверки — проверьте данные повторно.'); return; }
+      if(document.getElementById('financeInput').value!==checkedFinanceText){ showToast('Текст изменился после проверки — проверьте данные повторно.', undefined, undefined, 'warning'); return; }
       const include=checkbox.checked, existing=new Set(state.finance.map(financeKey)), batch=new Set();
       const add=parsedFinanceBatch.filter(x=>{const k=financeKey(x), d=existing.has(k)||batch.has(k);batch.add(k);return include||!d;});
       if(!add.length){ status.textContent='Новых записей нет — импортировать нечего.'; return; }
@@ -62,7 +62,7 @@ export function checkFinance() {
       box.innerHTML=importNotice('success','Импорт завершён','<p>Добавлено записей: '+add.length+'. Строк с ошибками пропущено: '+result.errors.length+'.</p>');
       document.getElementById('financeInput').value='';
       parsedFinanceBatch=[];checkedFinanceText=null;
-      showToast('Импорт завершён: добавлено '+add.length+'; строк с ошибками пропущено: '+result.errors.length+'.');
+      showToast('Импорт завершён: добавлено '+add.length+'; строк с ошибками пропущено: '+result.errors.length+'.', undefined, undefined, 'success');
       setImportCollapsed('financeImportCard',true);
       emitDataChanged();
     });
@@ -81,7 +81,7 @@ function onFinanceJournalClick(event){
  if(!saveFinance()){emitDataChanged();return;}
  recordChange('delete','Финансы',1);
  emitDataChanged();
- showToast('Операция удалена','Отменить',()=>{state.finance.push(removed);if(saveFinance()){recordChange('restore','Финансы',1);emitDataChanged();showToast('Операция восстановлена');}else emitDataChanged();});
+ showToast('Операция удалена','Отменить',()=>{state.finance.push(removed);if(saveFinance()){recordChange('restore','Финансы',1);emitDataChanged();showToast('Операция восстановлена', undefined, undefined, 'success');}else emitDataChanged();});
 }
 function bindFinanceJournalEvents(){
  const holder=document.getElementById('financeJournal');
@@ -112,7 +112,7 @@ export function renderFinance(){
  const clearFinanceButton=document.getElementById('clearFinanceData');if(clearFinanceButton)clearFinanceButton.disabled=state.finance.length===0;
  const clearFinanceCount=document.getElementById('clearFinanceCount');if(clearFinanceCount)clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
  const table=rows=>{
-  if(!rows.length)return '<div class="empty">Финансовая история ещё не импортирована.</div>';
+  if(!rows.length)return '<div class="empty">'+emptyState('Финансовая история ещё не импортирована','Вставьте таблицу выше и нажмите «Проверить финансовые данные».')+'</div>';
   const desktop='<div class="tablewrap finance-journal-desktop" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.timestamp||''))+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw==='-'&&topupUsd(x)?usdMoney(topupUsd(x)):(x.amountRaw||'—'))+'</td><td><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(financeDeleteLabel(x))+'">Удалить</button></td></tr>').join('')+'</tbody></table></div>';
   const mobile='<div class="finance-journal-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.timestamp||''))+'</div><div class="mobile-record-field"><span>Операция</span><strong>'+escapeHtml(x.description||'')+'</strong></div><div class="mobile-record-stats"><span><small>Баланс до</small><strong>'+escapeHtml(x.balanceBeforeRaw||'—')+'</strong></span><span><small>Количество</small><strong>'+escapeHtml(x.quantityRaw||'—')+'</strong></span></div><div class="mobile-record-stats"><span><small>Баланс после</small><strong>'+escapeHtml(x.balanceAfterRaw||'—')+'</strong></span><span><small>Сумма</small><strong>'+escapeHtml(x.amountRaw==='-'&&topupUsd(x)?usdMoney(topupUsd(x)):(x.amountRaw||'—'))+'</strong></span><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(financeDeleteLabel(x))+'">Удалить</button></div></article>').join('')+'</div>';
   return desktop+mobile;
@@ -129,7 +129,7 @@ export function renderFinance(){
   });
   const series=[...buckets.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).slice(-24);
   trendNode.classList.toggle('is-empty',!series.length);
-  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart',{legendLabel:'Выплачено за месяц',ariaLabel:'Помесячная динамика выплат'}):'<div class="empty finance-trend-empty">Нет обработанных выплат за выбранный период.</div>';
+  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart',{legendLabel:'Выплачено за месяц',ariaLabel:'Помесячная динамика выплат'}):'<div class="empty finance-trend-empty">'+emptyState('Нет обработанных выплат за выбранный период','Измените период или гранулярность графика.')+'</div>';
  }
 }
 

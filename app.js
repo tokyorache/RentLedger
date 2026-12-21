@@ -10,13 +10,13 @@ import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.j
 import { DATA_CHANGED, emitDataChanged } from './events.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js';
-import { renderAccounts, clearExpandedAccounts } from './views/accounts.js';
+import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js';
 import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js';
 import { renderDiagnostics } from './views/diagnostics.js';
 
 const { validateBackup } = core;
 
-setStorageProblemHandler(message => showToast(message));
+setStorageProblemHandler(message => showToast(message, undefined, undefined, 'error'));
 setStorageConflictHandler(() => {
   showToast('Данные изменены в другой вкладке. Загружены актуальные данные.');
   loadState();
@@ -61,6 +61,25 @@ function navigateTo(page,focusImport,focusHeading=false){
 }
 navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page,false,true)));
 document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard',false,true));
+
+// UX-02: account ↔ sessions stays in context: the target filter/account is opened directly.
+function showSessionsForAccount(account){
+ const search=document.getElementById('sessionSearch');if(search)search.value=account;
+ const range=document.getElementById('sessionRange');if(range)range.value='all';
+ renderSessions();navigateTo('sessions',false,true);
+}
+function showAccountFromSessions(account){
+ navigateTo('accounts',false,true);
+ const canonical=expandAccount(account);if(canonical)renderAccounts();
+ const card=canonical&&[...document.querySelectorAll('[data-account-card]')].find(el=>el.dataset.accountCard===canonical);
+ if(card){card.setAttribute('tabindex','-1');card.focus({preventScroll:true});card.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'center'});}
+}
+document.addEventListener('click',event=>{
+ const sessionsButton=event.target.closest?.('[data-account-sessions]');
+ if(sessionsButton){showSessionsForAccount(sessionsButton.dataset.accountSessions);return;}
+ const accountButton=event.target.closest?.('[data-account-link]');
+ if(accountButton)showAccountFromSessions(accountButton.dataset.accountLink);
+});
 document.querySelectorAll('[data-open-page]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();navigateTo(link.dataset.openPage,link.dataset.focusImport==='true');}));
 document.getElementById('themeToggle')?.addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light',true));
 document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>applyTheme(button.dataset.themeChoice,true)));
@@ -95,7 +114,7 @@ function downloadBackup() {
   const data = { format:'rg-analytics-backup', version:1, exportedAt:new Date().toISOString(), sessions:state.sessions, finance:state.finance, importLog:state.importLog };
   const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
   const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='rg-analytics-backup.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
-  markBackupExported(); updateBackupStatus(); showToast('Резервная копия подготовлена');
+  markBackupExported(); updateBackupStatus(); showToast('Резервная копия подготовлена', undefined, undefined, 'success');
 }
 document.getElementById('exportBackup').addEventListener('click', downloadBackup);
 document.getElementById('importBackupButton').addEventListener('click',()=>document.getElementById('importBackupFile').click());
@@ -113,8 +132,8 @@ document.getElementById('importBackupFile').addEventListener('change', async e=>
     replaceFromBackup(next, next.exportedAt);
     resetSessionsImportState(); resetFinanceImportState(); clearExpandedAccounts();
     setImportCollapsed('bulkImportCard',next.sessions.length>0); setImportCollapsed('financeImportCard',next.finance.length>0);
-    renderAll(); showToast('Резервная копия восстановлена');
-  }catch(err){alert('Не удалось восстановить данные: '+err.message);}finally{e.target.value='';}
+    renderAll(); showToast('Резервная копия восстановлена', undefined, undefined, 'success');
+  }catch(err){showToast('Не удалось восстановить данные: '+err.message, undefined, undefined, 'error');}finally{e.target.value='';}
 });
 
 // Единая точка обновления интерфейса после изменения данных.
@@ -142,7 +161,7 @@ function downloadQuarantine(kind) {
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = 'rg-analytics-quarantine-' + kind + '.json'; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('Карантин сохранён в файл.');
+  showToast('Карантин сохранён в файл.', undefined, undefined, 'success');
 }
 document.getElementById('diagnosticsContent').addEventListener('click', event => {
   const button = event.target.closest('[data-quarantine-download]');
@@ -164,7 +183,7 @@ function hideClearFinanceConfirm(){
   clearFinanceButton.setAttribute('aria-expanded','false');
 }
 clearFinanceButton.addEventListener('click',()=>{
-  if(!state.finance.length){showToast('Финансовых операций нет — удалять нечего');return;}
+  if(!state.finance.length){showToast('Финансовых операций нет — удалять нечего', undefined, undefined, 'warning');return;}
   clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
   clearFinanceButton.hidden=true;
   clearFinanceButton.setAttribute('aria-expanded','true');
@@ -186,7 +205,7 @@ clearFinanceYes.addEventListener('click',()=>{
       recordChange('restore','Финансы',previous.length);
       emitDataChanged();
       document.getElementById('financeStatus').textContent='Финансовые данные восстановлены.';
-      showToast('Финансовые данные восстановлены');
+      showToast('Финансовые данные восстановлены', undefined, undefined, 'success');
     }else emitDataChanged();
   });
 });
@@ -206,7 +225,7 @@ function hideClearSessionsConfirm(){
   clearSessionsButton.setAttribute('aria-expanded','false');
 }
 clearSessionsButton.addEventListener('click',()=>{
-  if(!state.sessions.length){showToast('Сессий нет — удалять нечего');return;}
+  if(!state.sessions.length){showToast('Сессий нет — удалять нечего', undefined, undefined, 'warning');return;}
   clearSessionsButton.hidden=true;
   clearSessionsButton.setAttribute('aria-expanded','true');
   clearSessionsConfirm.hidden=false;
@@ -225,7 +244,7 @@ clearSessionsYes.addEventListener('click',()=>{
   recordChange('delete','Сессия',previous.length);
   hideClearSessionsConfirm();
   emitDataChanged();
-  showToast('Все сессии удалены','Отменить',()=>{state.sessions=previous;if(saveSessions()){recordChange('restore','Сессия',previous.length);emitDataChanged();showToast('Сессии восстановлены');}else emitDataChanged();});
+  showToast('Все сессии удалены','Отменить',()=>{state.sessions=previous;if(saveSessions()){recordChange('restore','Сессия',previous.length);emitDataChanged();showToast('Сессии восстановлены', undefined, undefined, 'success');}else emitDataChanged();});
 });
 document.getElementById('financeTrendGranularity')?.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');
@@ -238,11 +257,11 @@ if(dashboardMetricControl)dashboardMetricControl.addEventListener('change',rende
 document.getElementById('exportSessionsCsv')?.addEventListener('click',exportSessionsCsv);
 function bindImportFile(buttonId,inputId,textareaId){
  document.getElementById(buttonId).addEventListener('click',()=>document.getElementById(inputId).click());
- document.getElementById(inputId).addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const area=document.getElementById(textareaId);area.value=await file.text();area.dispatchEvent(new Event('input',{bubbles:true}));showToast('Файл загружен: '+file.name);}catch(err){showToast('Не удалось прочитать файл');}finally{e.target.value='';}});
+ document.getElementById(inputId).addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const area=document.getElementById(textareaId);area.value=await file.text();area.dispatchEvent(new Event('input',{bubbles:true}));showToast('Файл загружен: '+file.name, undefined, undefined, 'success');}catch(err){showToast('Не удалось прочитать файл', undefined, undefined, 'error');}finally{e.target.value='';}});
 }
 bindImportFile('sessionFileButton','sessionImportFile','bulkInput');
 bindImportFile('financeFileButton','financeImportFile','financeInput');
 
 initImportCards(state.sessions.length,state.finance.length);
 renderAll();
-if(storageWarnings.length) setTimeout(()=>showToast('Локальные данные: '+storageWarnings.join('; ')+'. Можно восстановить резервную копию.'),300);
+if(storageWarnings.length) setTimeout(()=>showToast('Локальные данные: '+storageWarnings.join('; ')+'. Можно восстановить резервную копию.', undefined, undefined, 'warning'),300);
