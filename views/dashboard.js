@@ -11,6 +11,11 @@ const {
 
 export function renderDashboard(){
  const sessionsData=state.sessions, financeData=state.finance;
+ const hasData=sessionsData.length>0||financeData.length>0;
+ const onboarding=document.getElementById('dashboardOnboarding');
+ if(onboarding)onboarding.hidden=hasData;
+ document.querySelectorAll('#dashboard .dashboard-kpis, #dashboard > .content, #dashboard > .lower').forEach(el=>{el.hidden=!hasData;});
+ if(!hasData)return;
  const accountDisplay=displayMap(sessionsData,x=>accountKey(x.account),x=>normalizeAccount(x.account));
  const gameDisplay=displayMap(sessionsData,x=>gameKey(x.game),x=>normalizeGame(x.game));
  const mode=document.getElementById('globalPeriod')?.value||'30d';

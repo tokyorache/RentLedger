@@ -34,8 +34,11 @@ function navigateTo(page,focusImport){
  sections.forEach(section=>section.classList.toggle('active',section.id===page));
  document.title=(pageTitles[page]||'Обзор')+' — RentLedger';
  try{localStorage.setItem('rg-analytics-active-page',page);}catch(e){}
+ const periodControl=document.getElementById('globalPeriod');
+ if(periodControl)periodControl.hidden=!(page==='dashboard'||page==='accounts');
  window.scrollTo({top:0,behavior:'smooth'});
- if(focusImport&&page==='sessions'){setImportCollapsed('bulkImportCard',false);setTimeout(()=>{document.getElementById('bulkImportCard')?.scrollIntoView({behavior:'smooth'});document.getElementById('bulkInput')?.focus({preventScroll:true});},220);}
+ const importTarget=page==='sessions'?{card:'bulkImportCard',input:'bulkInput'}:page==='finance'?{card:'financeImportCard',input:'financeInput'}:null;
+ if(focusImport&&importTarget){setImportCollapsed(importTarget.card,false);setTimeout(()=>{document.getElementById(importTarget.card)?.scrollIntoView({behavior:'smooth'});document.getElementById(importTarget.input)?.focus({preventScroll:true});},220);}
 }
 navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page)));
 document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard'));
@@ -44,6 +47,8 @@ let initialPage='dashboard';
 try{
  const saved=localStorage.getItem('rg-analytics-active-page');if(saved&&pageTitles[saved])initialPage=saved;
  const p=localStorage.getItem('rg-analytics-period');if(['month','30d','year','all'].includes(p))document.getElementById('globalPeriod').value=p;
+ const fp=localStorage.getItem('rg-analytics-finance-period');
+ document.getElementById('financePeriod').value=['month','30d','year','all'].includes(fp)?fp:document.getElementById('globalPeriod').value;
 }catch(e){}
 navigateTo(initialPage,false);
 
@@ -175,6 +180,8 @@ clearSessionsYes.addEventListener('click',()=>{
 document.getElementById('financeTrendGranularity')?.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');
 if(globalPeriodControl)globalPeriodControl.addEventListener('change',()=>{try{localStorage.setItem('rg-analytics-period',globalPeriodControl.value);}catch(e){}renderAll();});
+const financePeriodControl=document.getElementById('financePeriod');
+if(financePeriodControl)financePeriodControl.addEventListener('change',()=>{try{localStorage.setItem('rg-analytics-finance-period',financePeriodControl.value);}catch(e){}renderFinance();});
 const dashboardMetricControl=document.getElementById('dashboardMetric');
 if(dashboardMetricControl)dashboardMetricControl.addEventListener('change',renderDashboard);
 ['sessionSearch','sessionRange','sessionSort'].forEach(id=>document.getElementById(id)?.addEventListener(id==='sessionSearch'?'input':'change',renderSessions));

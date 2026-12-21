@@ -91,7 +91,7 @@ function bindFinanceJournalEvents(){
 
 export function renderFinance(){
  const sorted=state.finance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
-  const mode=document.getElementById('globalPeriod')?.value||'30d',now=new Date();
+  const mode=document.getElementById('financePeriod')?.value||'30d',now=new Date();
   const period=getPeriodRange(mode,now);
   const currentRows=mode==='all'?sorted:sorted.filter(x=>isInPeriod(x.timestamp,period));
   const currentPayouts=currentRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0);

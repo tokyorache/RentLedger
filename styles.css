@@ -704,3 +704,24 @@ body{
  .finance-journal-desktop{display:none!important}
  .finance-journal-cards{display:block!important}
 }
+
+/* Stage 2 audit fixes: onboarding empty dashboard and finance-local period control. */
+[hidden]{display:none!important}
+.dashboard-onboarding{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:16px;border-color:color-mix(in srgb,var(--green) 26%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--green) 7%,var(--surface)),var(--surface))}
+.dashboard-onboarding-copy{max-width:72ch}
+.dashboard-onboarding h2{font-size:22px;line-height:1.2;letter-spacing:-.03em;font-weight:760;margin:6px 0 8px}
+.dashboard-onboarding .sub{max-width:72ch;font-size:13px;margin:0}
+.dashboard-onboarding-actions{display:flex;gap:10px;flex-wrap:wrap}
+.finance-trend-head{align-items:flex-start;margin-bottom:8px}
+.finance-trend-controls{display:flex;align-items:flex-end;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.chart-control{display:grid;gap:4px;color:var(--muted);font-size:11px;font-weight:600;line-height:1.2}
+.chart-control select{min-width:130px}
+@media(max-width:680px){
+ .dashboard-onboarding{align-items:flex-start;padding:18px 16px;gap:16px}
+ .dashboard-onboarding h2{font-size:20px}
+ .dashboard-onboarding-actions{display:grid;grid-template-columns:1fr;width:100%}
+ .dashboard-onboarding-actions .button{width:100%}
+ .finance-trend-controls{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
+ .chart-control{min-width:0}
+ .chart-control select{width:100%;min-width:0}
+}
