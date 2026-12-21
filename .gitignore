@@ -4,3 +4,8 @@ supabase/.temp/
 .env
 .env.*
 *.log
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
