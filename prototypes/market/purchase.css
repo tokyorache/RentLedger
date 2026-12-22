@@ -1,0 +1,91 @@
+/* Market purchase calculator. Loaded only by purchase.html after ../../styles.css and market.css. */
+.purchase-content{padding-top:26px}
+.purchase-crumbs{font-size:var(--font-xs);font-weight:650;margin:0 0 14px}
+.purchase-crumbs a{color:var(--color-accent);text-decoration:none}
+.purchase-crumbs a:hover{text-decoration:underline}
+.purchase-heading{margin-bottom:16px}
+.purchase-heading .sub{max-width:82ch}
+.purchase-source{margin-bottom:16px}
+.purchase-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.65fr);gap:14px;align-items:start}
+.purchase-controls{padding:22px}
+.purchase-controls h2,.purchase-games-head h2,.purchase-method h2{margin:0;font-size:var(--font-2xl);line-height:1.2;font-weight:740;letter-spacing:-.025em}
+.purchase-controls-sub{margin:5px 0 0}
+.purchase-field{margin-top:20px}
+.purchase-price-wrap{display:flex;align-items:center;gap:7px;max-width:360px;margin-top:7px}
+.purchase-price-input{width:100%;min-width:0;height:54px;padding:8px 14px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-2xl);font-weight:720;font-variant-numeric:tabular-nums;line-height:1.2}
+.purchase-price-input::placeholder{color:var(--color-text-muted);font-weight:500;opacity:.65}
+.purchase-currency{font-size:var(--font-2xl);font-weight:700;color:var(--color-text-muted)}
+.purchase-picker{margin-top:24px;padding-top:20px;border-top:1px solid var(--color-border)}
+.purchase-picker-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.purchase-picker-sub{margin:3px 0 0}
+.purchase-search-input{display:block;width:100%;min-height:44px;margin-top:9px;padding:10px 12px}
+#gamePickerMeta{margin-top:8px;min-height:18px}
+.purchase-picker-results{display:grid;gap:6px;margin-top:8px;max-height:410px;overflow:auto;padding:1px 4px 2px 1px}
+.purchase-pick{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface-muted);color:var(--color-text);cursor:pointer;text-align:left}
+.purchase-pick:hover{border-color:var(--color-accent);background:var(--color-accent-soft)}
+.purchase-pick[aria-pressed="true"]{border-color:var(--color-accent);background:var(--color-accent-soft)}
+.purchase-pick-name{display:block;font-size:var(--font-md);font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.purchase-pick small{display:block;margin-top:2px;color:var(--color-text-muted);font-size:var(--font-2xs)}
+.purchase-pick-state{flex:0 0 auto;min-width:72px;text-align:center;padding:4px 8px;border:1px solid var(--color-border);border-radius:999px;color:var(--color-text-muted);font-size:var(--font-2xs);font-weight:700;white-space:nowrap}
+.purchase-pick[aria-pressed="true"] .purchase-pick-state{border-color:var(--color-accent);color:var(--color-accent);background:var(--color-surface)}
+.purchase-side{display:grid;gap:14px;position:sticky;top:88px}
+.purchase-answer,.purchase-steam{padding:21px 22px}
+.purchase-answer-value{margin-top:13px;font-size:clamp(38px,4.4vw,64px);line-height:1;font-weight:770;letter-spacing:-.045em;font-variant-numeric:tabular-nums lining-nums;overflow-wrap:anywhere}
+.purchase-answer-value .purchase-unit{font-size:.4em;font-weight:650;letter-spacing:0;color:var(--color-text-muted);margin-left:5px}
+.purchase-answer-game{margin-top:9px;font-size:var(--font-md);font-weight:660;line-height:1.4;overflow-wrap:anywhere}
+.purchase-answer-detail{margin-top:7px;color:var(--color-text-muted);font-size:var(--font-xs);line-height:1.5;overflow-wrap:anywhere}
+.purchase-steam-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.purchase-steam-value{margin-top:8px;font-size:var(--font-2xl);font-weight:730;line-height:1.2;font-variant-numeric:tabular-nums}
+.purchase-steam-meta{margin-top:4px;font-size:var(--font-xs);line-height:1.5;color:var(--color-text-muted)}
+.purchase-steam-compare{margin-top:8px;font-size:var(--font-xs);font-weight:650;line-height:1.5}
+.purchase-steam-compare.is-cheaper{color:var(--color-accent)}
+.purchase-steam-compare.is-pricier{color:var(--color-danger)}
+.purchase-games-panel{margin-top:14px;padding:20px 22px}
+.purchase-games-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.purchase-games-head .sub{margin-top:4px}
+.purchase-games-head .link-button{flex:0 0 auto}
+.purchase-games-list{display:grid;gap:8px;margin-top:14px}
+.purchase-game-row{position:relative;display:grid;grid-template-columns:minmax(0,1.65fr) repeat(4,minmax(85px,.65fr));gap:13px;align-items:center;padding:13px 46px 13px 14px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-muted)}
+.purchase-game-main{min-width:0}
+.purchase-game-name{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:var(--font-md);font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.purchase-game-sub{margin-top:3px;color:var(--color-text-muted);font-size:var(--font-2xs);line-height:1.35}
+.purchase-cell{min-width:0}
+.purchase-cell-label{display:block;color:var(--color-text-muted);font-size:var(--font-2xs);line-height:1.25}
+.purchase-cell strong{display:block;margin-top:3px;font-size:var(--font-md);font-weight:720;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums lining-nums}
+.purchase-cell small{display:block;margin-top:2px;color:var(--color-text-muted);font-size:var(--font-2xs);line-height:1.35}
+.purchase-cell .purchase-payback-value{color:var(--color-accent)}
+.purchase-badge{display:inline-flex;align-items:center;min-height:21px;padding:3px 7px;border:1px solid var(--color-border);border-radius:999px;background:var(--color-surface);color:var(--color-text-muted);font-size:var(--font-2xs);font-weight:650;line-height:1.25;white-space:nowrap}
+.purchase-badge.is-premium,.purchase-badge.is-best{border-color:color-mix(in srgb,var(--color-accent) 35%,var(--color-border));color:var(--color-accent);background:var(--color-accent-soft)}
+.purchase-badge.is-risk{border-color:color-mix(in srgb,var(--color-danger) 45%,var(--color-border));color:var(--color-danger);background:var(--color-danger-soft)}
+.purchase-game-row.is-best{border-color:color-mix(in srgb,var(--color-accent) 45%,var(--color-border))}
+.purchase-game-row .market-remove{position:absolute;top:11px;right:11px}
+.purchase-empty{padding:26px 16px}
+.purchase-method{margin-top:22px;padding:4px 2px 0}
+.purchase-method h2{font-size:var(--font-xl)}
+.purchase-method-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 8px}
+.purchase-method-grid>div{display:flex;align-items:flex-start;gap:10px}
+.purchase-method-step{display:grid;place-items:center;width:24px;height:24px;flex:0 0 auto;border:1px solid var(--color-border);border-radius:50%;color:var(--color-accent);font-size:var(--font-2xs);font-weight:750}
+.purchase-method-grid p{margin:0;color:var(--color-text-muted);font-size:var(--font-xs);line-height:1.55}
+.purchase-method-grid strong{color:var(--color-text)}
+@media(min-width:1101px){.purchase-side{position:sticky}}
+@media(max-width:1100px){
+ .purchase-layout{grid-template-columns:1fr}
+ .purchase-side{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .purchase-game-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .purchase-game-main{grid-column:1/-1}
+ .purchase-method-grid{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+ .purchase-content{padding-top:19px}
+ .purchase-crumbs{margin-bottom:10px}
+ .purchase-side{grid-template-columns:1fr}
+ .purchase-controls{padding:16px}
+ .purchase-answer,.purchase-steam{padding:16px}
+ .purchase-answer-value{font-size:46px}
+ .purchase-games-panel{padding:16px}
+ .purchase-game-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ .purchase-game-main{grid-column:1/-1}
+ .purchase-picker-results{max-height:320px}
+ .purchase-games-head{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.purchase-content *{scroll-behavior:auto}}

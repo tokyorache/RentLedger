@@ -117,3 +117,7 @@
 
 .market-spark-empty{display:grid;place-items:center;min-height:92px;margin:12px 0 4px;padding:10px;border:1px dashed var(--color-border);border-radius:10px;color:var(--color-text-muted);font-size:var(--font-2xs);text-align:center;line-height:1.45}
 @media(max-width:680px){.market-spark-empty{min-height:84px}}
+
+.market-calc-cta{display:inline-flex;align-items:center;gap:7px;margin-top:11px;color:var(--color-accent);font-size:var(--font-sm);font-weight:700;text-decoration:none}
+.market-calc-cta:hover{text-decoration:underline}
+.market-calc-cta .icon{width:16px;height:16px}
