@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTariff, paybackUnits, buildPurchaseView, localDateISO, steamRubValue } from '../prototypes/market/purchase-math.js';
+import { resolveTariff, paybackUnits, buildPurchaseView, localDateISO, steamRubValue } from '../prototypes/payback/payback-math.js';
 
 const now = new Date(2026, 11, 22, 12, 0, 0);
 const tariffs = {

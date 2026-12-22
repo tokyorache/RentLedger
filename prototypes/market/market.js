@@ -253,6 +253,7 @@ function setupControls() {
     if (go) {
       const target = go.dataset.go;
       if (target === 'market') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      if (target === 'payback') { window.location.href = '../payback/'; return; }
       try { localStorage.setItem('rg-analytics-active-page', target); } catch (e) {}
       window.location.href = '../../index.html';
     }
