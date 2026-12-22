@@ -285,8 +285,8 @@ function setupControls() {
 async function boot() {
   try {
     const [market, own] = await Promise.all([
-      fetch('data/market.json', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('market ' + r.status); return r.json(); }),
-      fetch('data/own-stats.json', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('own-stats ' + r.status); return r.json(); }),
+      fetch('data/market.json?v=2', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('market ' + r.status); return r.json(); }),
+      fetch('data/own-stats.json?v=2', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('own-stats ' + r.status); return r.json(); }),
     ]);
     state.days = market.days || []; state.own = own;
     const latest = state.days[state.days.length - 1];

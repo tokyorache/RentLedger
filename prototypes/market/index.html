@@ -8,7 +8,7 @@
 <script>try{var savedTheme=localStorage.getItem("rg-analytics-theme");if(savedTheme==="light"||savedTheme==="dark")document.documentElement.dataset.theme=savedTheme;if(document.documentElement.dataset.theme==="light")document.querySelector("meta[name=theme-color]").setAttribute("content","#f1f7f3");}catch(e){}</script>
 <link rel="preload" href="../../fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../styles.css">
-<link rel="stylesheet" href="./market.css">
+<link rel="stylesheet" href="./market.css?v=2">
 </head>
 <body class="market-prototype">
 <a class="skip-link" href="#marketContent">Перейти к содержимому</a>
@@ -120,6 +120,13 @@
  <div id="gameDialogOwn" class="market-detail-own"></div>
 </dialog>
 <p id="liveStatus" class="sr-only" aria-live="polite"></p>
-<script type="module" src="./market.js"></script>
+<script>
+(() => {
+ if (!('serviceWorker' in navigator)) return;
+ navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+ navigator.serviceWorker.getRegistration().then(registration => registration && registration.update()).catch(() => {});
+})();
+</script>
+<script type="module" src="./market.js?v=2"></script>
 </body>
 </html>
