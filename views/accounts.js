@@ -1,10 +1,10 @@
-import core from '../core.js?v=4';
-import { state, saveAccountCosts } from '../store.js?v=2';
+import core from '../core.js?v=5';
+import { state, saveAccountCosts } from '../store.js?v=3';
 import { money, escapeHtml, emptyState, showToast } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 import { trackEvent } from '../analytics.js';
 import { renderAccountMonthlyChart } from '../charts.js';
-import { buildAccountStats, buildAccountPayback } from '../selectors.js?v=2';
+import { buildAccountStats, buildAccountPayback } from '../selectors.js?v=3';
 
 const {
   RUB_PER_MINUTE, accountKey, normalizeGame, gameKey, parseDateTime, formatDateTime,

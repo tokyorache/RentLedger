@@ -1,8 +1,8 @@
-import core from '../core.js?v=4';
-import { state, getQuarantineEntries } from '../store.js?v=2';
+import core from '../core.js?v=5';
+import { state, getQuarantineEntries } from '../store.js?v=3';
 import { escapeHtml, emptyState } from '../ui.js';
 import { APP_VERSION } from '../version.js';
-import { groupBy, countFinanceDuplicates } from '../selectors.js';
+import { groupBy, countFinanceDuplicates } from '../selectors.js?v=3';
 
 const { sessionKey, financeRecordError } = core;
 
