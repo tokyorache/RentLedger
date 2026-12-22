@@ -5,11 +5,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
   workflow_dispatch:
-    inputs:
-      pr_title:
-        description: 'PR title to validate when CI is dispatched for a bot-created PR.'
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -31,7 +26,7 @@ jobs:
         run: npm test
 
   pr-title:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_title != '')
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,5 +36,5 @@ jobs:
           node-version: '20'
       - name: Check Conventional Commits PR title
         env:
-          PR_TITLE: ${{ github.event.pull_request.title || inputs.pr_title }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: node scripts/check-pr-title.mjs
