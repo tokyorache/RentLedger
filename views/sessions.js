@@ -1,5 +1,5 @@
-import core from '../core.js?v=5';
-import { state, saveSessions, recordImport, recordChange } from '../store.js?v=3';
+import core from '../core.js?v=6';
+import { state, saveSessions, recordImport, recordChange } from '../store.js?v=4';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 import { trackEvent } from '../analytics.js';
@@ -53,7 +53,7 @@ function sessionRowsHtml(rows){
   const amount = money(Number(x.duration)*RUB_PER_MINUTE);
   return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span>'+accountLink(x.account)+'</div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+minutes+'</strong></span><span><small>Начислено</small><strong>'+amount+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></div></article>';
  }).join('');
- return '<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Начислено</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="mobile-session-cards">'+cards+'</div>';
+ return '<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th title="После комиссии 10% за перенос; вывод на карту не учитывается">Начислено</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="mobile-session-cards">'+cards+'</div>';
 }
 
 function monthBodyHtml(group){
@@ -168,7 +168,7 @@ export function csvCell(value) {
 export function exportSessionsCsv(){
  const visible=getVisibleSessions();if(!visible.length){showToast('Нет сессий для экспорта', undefined, undefined, 'warning');return;}
  const q=csvCell;
- const rows=[['Дата и время','Аккаунт','Игра','Минуты','Начислено, ₽'],...visible.map(x=>[x.startedAt,x.account,x.game,x.duration,(Number(x.duration)*RUB_PER_MINUTE).toFixed(2).replace('.',',')])];
+ const rows=[['Дата и время','Аккаунт','Игра','Минуты','Начислено после комиссии 10%, ₽'],...visible.map(x=>[x.startedAt,x.account,x.game,x.duration,(Number(x.duration)*RUB_PER_MINUTE).toFixed(2).replace('.',',')])];
  const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='rg-rentals.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('CSV-файл подготовлен', undefined, undefined, 'success');
 }
