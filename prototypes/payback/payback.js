@@ -1,6 +1,7 @@
 import { escapeHtml, emptyState, money, pluralRu } from '../../ui.js';
 import { buildPurchaseView, steamRubValue } from './payback-math.js?v=3';
 import { matchGameList } from './payback-import.js?v=3';
+import { trackEvent, trackEventOnce } from '../../analytics.js';
 
 const STORAGE_KEY = 'rg-market-purchase-v1';
 const MAX_PRICE = 100000000;
@@ -186,6 +187,7 @@ function renderAnswer(view, price, priceError) {
   else if (top.tariff.isPremium) detail.textContent += ' · временный тариф' + (top.tariff.validUntil ? ' до ' + dateText(top.tariff.validUntil) : '');
   if (top.tariff.risk) detail.textContent += ' · риск бана';
   quick.hidden = false;
+  trackEventOnce('payback-calculation');
   $('quickAnswerValue').innerHTML = answerValueHtml(top);
   $('quickAnswerGame').textContent = 'Лучший вариант по ставке — «' + top.game.name + '»';
 }
@@ -230,6 +232,7 @@ function addFromBulkList() {
   state.selectedIds = [...new Set([...state.selectedIds, ...result.matches.map(row => row.game.id)])];
   persist();
   renderAll();
+  if(newIds.length) trackEvent('payback-bulk-import');
   $('bulkGamesResult').innerHTML = bulkResultHtml(result, newIds.length, result.matches.length - newIds.length);
   $('liveStatus').textContent = 'Из списка добавлено игр: ' + newIds.length + '.';
 }
