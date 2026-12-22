@@ -8,9 +8,14 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
+  // duration — минуты, списанные у арендатора: тариф уже учтён в их количестве
+  // (60 минут за базовый час, 180 при 21 ₽/час). 3,5 ₽/час — доля владельца
+  // до комиссии. В доходе, который показываем как «Начислено», учтена
+  // комиссия 10% за перенос на основной счёт; вывод на карту не учитывается.
   const TARIFF_RUB_PER_HOUR = 3.5;
+  const TRANSFER_FEE = 0.10;
   const MINUTES_PER_HOUR = 60;
-  const RUB_PER_MINUTE = TARIFF_RUB_PER_HOUR / MINUTES_PER_HOUR;
+  const RUB_PER_MINUTE = TARIFF_RUB_PER_HOUR / MINUTES_PER_HOUR * (1 - TRANSFER_FEE);
   const MAX_SESSION_MINUTES = 60 * 24 * 30;
 
   function incomeForMinutes(minutes) {
@@ -508,6 +513,7 @@
 
   return {
     TARIFF_RUB_PER_HOUR,
+    TRANSFER_FEE,
     MINUTES_PER_HOUR,
     RUB_PER_MINUTE,
     MAX_SESSION_MINUTES,

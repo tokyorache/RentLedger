@@ -6,10 +6,12 @@ function local(y, m, d, hh = 0, mm = 0) {
   return new Date(y, m - 1, d, hh, mm);
 }
 
-test('тариф: доход считается в одном месте', () => {
+test('тариф: доход считается в одном месте с учётом комиссии 10%', () => {
   assert.equal(core.TARIFF_RUB_PER_HOUR, 3.5);
-  assert.equal(core.incomeForMinutes(60), 3.5);
-  assert.equal(core.incomeForMinutes(3), 0.175);
+  assert.equal(core.TRANSFER_FEE, 0.10);
+  assert.ok(Math.abs(core.incomeForMinutes(60) - 3.15) < 1e-9);
+  assert.ok(Math.abs(core.incomeForMinutes(180) - 9.45) < 1e-9);
+  assert.ok(Math.abs(core.incomeForMinutes(3) - 0.1575) < 1e-9);
   assert.equal(core.incomeForMinutes(0), 0);
 });
 

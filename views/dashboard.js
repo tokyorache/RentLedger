@@ -1,8 +1,8 @@
-import core from '../core.js?v=5';
-import { state } from '../store.js?v=3';
+import core from '../core.js?v=6';
+import { state } from '../store.js?v=4';
 import { money, usdMoney, escapeHtml, pluralRu, emptyState } from '../ui.js';
 import { renderDashboardTrendSvg } from '../charts.js?v=2';
-import { groupBy, displayMap } from '../selectors.js?v=3';
+import { groupBy, displayMap } from '../selectors.js?v=4';
 
 const {
   RUB_PER_MINUTE, normalizeAccount, accountKey, normalizeGame, gameKey,

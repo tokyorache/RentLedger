@@ -134,5 +134,5 @@ test('account costs: история игр и окупаемость не зав
   assert.equal(row.games.length, 1);
   assert.equal(row.payback.costSource, 'account');
   assert.equal(row.payback.cost, 1000);
-  assert.equal(row.payback.earned, 105);
+  assert.ok(Math.abs(row.payback.earned - 94.5) < 1e-9);
 });

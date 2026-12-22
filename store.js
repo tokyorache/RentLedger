@@ -1,5 +1,5 @@
 // Слой хранения: единственное место, которое знает про localStorage, карантин и снимки состояния.
-import core from './core.js?v=5';
+import core from './core.js?v=6';
 
 const { validateImportLog, validateAccountCosts, sessionRecordError, financeRecordError } = core;
 

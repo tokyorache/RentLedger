@@ -1,18 +1,18 @@
 // Контроллер приложения: навигация, действия пользователя и оркестрация рендера.
 // Представления не вызывают друг друга; после изменения данных они шлют DATA_CHANGED.
-import core from './core.js?v=5';
+import core from './core.js?v=6';
 import {
   state, loadState, saveSessions, saveFinance,
   replaceFromBackup, setStorageProblemHandler, setStorageConflictHandler,
   markBackupExported, getLastBackupStamp, ACCOUNT_STORAGE_KEYS, getQuarantineEntries, recordChange
-} from './store.js?v=3';
+} from './store.js?v=4';
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
-import { renderDashboard } from './views/dashboard.js?v=4';
-import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=7';
-import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=5';
-import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=5';
-import { renderDiagnostics } from './views/diagnostics.js?v=4';
+import { renderDashboard } from './views/dashboard.js?v=5';
+import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=8';
+import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=6';
+import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=6';
+import { renderDiagnostics } from './views/diagnostics.js?v=5';
 import { trackEvent } from './analytics.js';
 
 const { validateBackup } = core;

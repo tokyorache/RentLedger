@@ -43,7 +43,7 @@ test('accounts: сводки и доля считаются за выбранн�
   const borisMonth = month.find(row => row.name === 'Boris');
   assert.equal(ivanMonth.count, 1);
   assert.equal(ivanMonth.minutes, 60);
-  assert.ok(Math.abs(ivanMonth.income - 3.5) < 1e-9);
+  assert.ok(Math.abs(ivanMonth.income - 3.15) < 1e-9);
   assert.ok(Math.abs(ivanMonth.share - 66.6666667) < 0.001);
   assert.equal(annaMonth.count, 1);
   assert.equal(borisMonth.count, 0);
@@ -53,6 +53,6 @@ test('accounts: сводки и доля считаются за выбранн�
   const ivanAll = all.find(row => row.name === 'Ivan');
   assert.equal(ivanAll.count, 2);
   assert.equal(ivanAll.minutes, 180);
-  assert.ok(Math.abs(ivanAll.income - 10.5) < 1e-9);
+  assert.ok(Math.abs(ivanAll.income - 9.45) < 1e-9);
   assert.equal(month[0].name, 'Ivan');
 });
