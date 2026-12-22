@@ -1,5 +1,5 @@
 import { escapeHtml, emptyState, money, pluralRu } from '../../ui.js';
-import { buildPurchaseView } from './purchase-math.js';
+import { buildPurchaseView, steamRubValue } from './purchase-math.js';
 
 const STORAGE_KEY = 'rg-market-purchase-v1';
 const $ = id => document.getElementById(id);
@@ -87,8 +87,9 @@ function renderGames(view) {
     const until = t.validUntil ? ' · тариф до ' + dateText(t.validUntil) : '';
     const rate = rateText(t.rate, t.billingUnit);
     const ownerRate = rateText(t.rate * t.ownerShare, t.billingUnit);
+    const steamFinal = steamRubValue(steam, 'final'), steamInitial = steamRubValue(steam, 'initial');
     const steamBlock = steam
-      ? '<strong>' + money(steam.final) + '</strong><small>' + (steam.discount > 0 ? '−' + num(steam.discount) + '% · ' + money(steam.initial) : 'обычная цена') + '</small>'
+      ? '<strong>' + money(steamFinal) + '</strong><small>' + (steam.region === 'kz' ? 'KZ ' + Number(steam.final).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₸' + (steam.discount > 0 ? ' · −' + num(steam.discount) + '%' : '') : (steam.discount > 0 ? '−' + num(steam.discount) + '% · ' + money(steamInitial) : 'обычная цена')) + '</small>'
       : '<strong>—</strong><small>нет цены Steam</small>';
     return `<article class="purchase-game-row${isBest ? ' is-best' : ''}" data-game-row="${escapeHtml(g.id)}">
       <button class="market-remove purchase-remove" type="button" data-remove-game="${escapeHtml(g.id)}" aria-label="Убрать ${escapeHtml(g.name)} из расчёта">×</button>
@@ -113,6 +114,7 @@ function renderSteam(view, price) {
   value.textContent = money(view.steamFinal);
   const discount = view.steamInitial - view.steamFinal;
   meta.textContent = discount > 0 ? 'Без скидок: ' + money(view.steamInitial) + ' · экономия ' + money(discount) : 'Указана обычная цена Steam.';
+  if (view.steamKz) meta.textContent += ' · KZ-цены пересчитаны по курсу ЦБ';
   compare.className = 'purchase-steam-compare';
   if (price === null) { compare.textContent = ''; return; }
   const difference = view.steamFinal - price;
@@ -212,7 +214,8 @@ async function boot() {
     $('accountPrice').value = state.priceText;
     setupChrome();
     const tariffDate = dateText(tariffs.fetchedAt), steamDate = dateText(steam.fetchedAt);
-    $('priceFreshness').textContent = 'тарифы: ' + tariffDate + ' · Steam: ' + steamDate;
+    $('priceFreshness').textContent = 'тарифы: ' + tariffDate + ' · Steam: ' + steamDate + (steam.exchange ? ' · курс ЦБ: ' + steam.exchange.date : '');
+    if (steam.exchange) $('priceFreshness').title = 'KZ-цены пересчитаны в рубли: ' + steam.exchange.nominal + ' KZT = ' + steam.exchange.value + ' RUB, курс ЦБ от ' + steam.exchange.date;
     renderAll();
   } catch (error) {
     console.error(error);

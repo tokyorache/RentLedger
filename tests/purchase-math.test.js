@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTariff, paybackUnits, buildPurchaseView, localDateISO } from '../prototypes/market/purchase-math.js';
+import { resolveTariff, paybackUnits, buildPurchaseView, localDateISO, steamRubValue } from '../prototypes/market/purchase-math.js';
 
 const now = new Date(2026, 11, 22, 12, 0, 0);
 const tariffs = {
@@ -58,4 +58,17 @@ test('purchase: лучший вариант только среди почасо
   assert.equal(view.steamInitial, 3000);
   assert.equal(view.steamFinal, 2000);
   assert.equal(localDateISO(now), '2026-12-22');
+});
+
+test('purchase: KZ Steam-цены пересчитываются в рубли и не ломают Steam-итог', () => {
+  const view = buildPurchaseView(
+    [{ id: 'standard' }],
+    3000,
+    tariffs,
+    { games: { standard: { initial: 700, final: 100, discount: 50, currency: 'KZT', region: 'kz', initialRub: 125.8, finalRub: 17.97 } } },
+    now
+  );
+  assert.equal(steamRubValue(view.rows[0].steam, 'initial'), 125.8);
+  assert.equal(view.steamFinal, 17.97);
+  assert.equal(view.steamKz, 1);
 });
