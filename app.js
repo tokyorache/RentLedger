@@ -9,10 +9,11 @@ import {
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
 import { renderDashboard } from './views/dashboard.js';
-import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js';
+import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=2';
 import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js';
-import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js';
+import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=2';
 import { renderDiagnostics } from './views/diagnostics.js';
+import { trackEvent } from './analytics.js';
 
 const { validateBackup } = core;
 
@@ -44,9 +45,10 @@ function applyTheme(theme,persist=false){
  if(persist){try{localStorage.setItem(THEME_KEY,light?'light':'dark');}catch(e){}}
 }
 applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
-function navigateTo(page,focusImport,focusHeading=false){
+function navigateTo(page,focusImport,focusHeading=false,track=true){
  const target=document.getElementById(page);if(!target)return;
  const previousPage=document.querySelector('main .section.active')?.id;
+ if(track&&page!==previousPage)trackEvent('view-'+page);
  if(previousPage&&previousPage!==page){clearExpandedAccounts();if(previousPage==='accounts'||page==='accounts')renderAccounts();}
  navButtons.forEach(button=>{const active=button.dataset.page===page;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  sections.forEach(section=>section.classList.toggle('active',section.id===page));
@@ -91,7 +93,7 @@ try{
  const fp=localStorage.getItem('rg-analytics-finance-period');
  document.getElementById('financePeriod').value=['month','30d','year','all'].includes(fp)?fp:document.getElementById('globalPeriod').value;
 }catch(e){}
-navigateTo(initialPage,false);
+navigateTo(initialPage,false,false,false);
 
 function updateBackupStatus(){
  const el=document.getElementById('backupStatus');if(!el)return;
@@ -115,7 +117,7 @@ function downloadBackup() {
   const data = { format:'rg-analytics-backup', version:1, exportedAt:new Date().toISOString(), sessions:state.sessions, finance:state.finance, importLog:state.importLog };
   const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
   const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='rg-analytics-backup.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
-  markBackupExported(); updateBackupStatus(); showToast('Резервная копия подготовлена', undefined, undefined, 'success');
+  markBackupExported(); updateBackupStatus(); showToast('Резервная копия подготовлена', undefined, undefined, 'success'); trackEvent('export-backup');
 }
 document.getElementById('exportBackup').addEventListener('click', downloadBackup);
 document.getElementById('importBackupButton').addEventListener('click',()=>document.getElementById('importBackupFile').click());
@@ -131,6 +133,7 @@ document.getElementById('importBackupFile').addEventListener('change', async e=>
     const next=check.value;
     if(!confirm('Восстановить '+next.sessions.length+' сессий и '+next.finance.length+' финансовых операций? Текущие данные будут заменены.'))return;
     replaceFromBackup(next, next.exportedAt);
+    trackEvent('import-backup');
     resetSessionsImportState(); resetFinanceImportState(); clearExpandedAccounts();
     setImportCollapsed('bulkImportCard',next.sessions.length>0); setImportCollapsed('financeImportCard',next.finance.length>0);
     renderAll(); showToast('Резервная копия восстановлена', undefined, undefined, 'success');

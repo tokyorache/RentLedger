@@ -3,6 +3,7 @@ import { state, saveFinance, recordImport, recordChange } from '../store.js';
 import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { renderAccountMonthlyChart } from '../charts.js';
 import { emitDataChanged } from '../events.js';
+import { trackEvent } from '../analytics.js';
 
 const {
   RUB_PER_MINUTE, financeKey, parseFinance, parseDateTime, formatDateTime,
@@ -57,6 +58,7 @@ export function checkFinance() {
       if(!add.length){ status.textContent='Новых записей нет — импортировать нечего.'; return; }
       add.forEach(x=>state.finance.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),...x}));
       if(!saveFinance()){ status.textContent='Не удалось сохранить финансовые операции.'; emitDataChanged(); return; }
+      trackEvent('import-finance');
       if(!recordImport('Финансы',parsedFinanceBatch.length+result.errors.length,add.length,duplicateCount,result.errors.length)){ resetFinanceImportState('Финансовые операции сохранены, но журнал изменений записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
       status.textContent='Импорт завершён: добавлено '+add.length+'; строк с ошибками пропущено: '+result.errors.length+'.';
       box.innerHTML=importNotice('success','Импорт завершён','<p>Добавлено записей: '+add.length+'. Строк с ошибками пропущено: '+result.errors.length+'.</p>');
