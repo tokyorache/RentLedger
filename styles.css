@@ -1105,3 +1105,77 @@ main{padding-left:calc(clamp(20px,3vw,44px) + var(--safe-left));padding-right:ca
 @media(max-width:900px){
  #bulkImportCard .import-controls,#financeImportCard .import-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* v65: optional account game costs and actual payback. */
+.account-payback-chip{display:inline-flex;align-items:center;min-height:23px;margin:0 0 5px;padding:3px 9px;border:1px solid color-mix(in srgb,var(--color-accent) 35%,var(--color-border));border-radius:999px;background:var(--color-accent-soft);color:var(--color-accent);font-size:var(--font-2xs);font-weight:650;line-height:1.25}
+.account-payback-chip.is-partial{border-color:var(--color-border);background:var(--color-surface-muted);color:var(--color-text-muted)}
+.account-payback-chip.is-paid{border-color:var(--color-accent);background:var(--color-accent);color:var(--color-on-accent)}
+.account-payback-section{padding-top:14px;border-top:1px solid var(--color-border)}
+.account-payback-period{font-weight:620;color:var(--color-text-muted)}
+.account-payback-edit{flex:0 0 auto}
+.account-payback-empty{padding:12px 14px;border:1px dashed var(--color-border);border-radius:12px;background:var(--color-surface-muted)}
+.account-payback-empty .sub{margin:0}
+.account-payback-empty .sub+.sub{margin-top:5px}
+.account-payback-summary{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr);gap:12px;margin-top:10px}
+.account-payback-progress{padding:13px 15px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-muted)}
+.account-payback-progress-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.account-payback-progress-head span{color:var(--color-text-muted);font-size:var(--font-xs);font-weight:650}
+.account-payback-progress-head strong{font-size:var(--font-2xl);font-weight:770;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.account-payback-track{height:10px;margin-top:7px;border-radius:999px;background:color-mix(in srgb,var(--color-accent) 14%,var(--color-surface));overflow:hidden}
+.account-payback-track span{display:block;height:100%;border-radius:inherit;background:var(--color-accent)}
+.account-payback-status{display:inline-flex;align-items:center;min-height:22px;margin-top:7px;padding:2px 8px;border-radius:999px;background:var(--color-accent-soft);color:var(--color-accent);font-size:var(--font-2xs);font-weight:700}
+.account-payback-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.account-payback-numbers>div{min-width:0;padding:11px 12px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface-muted)}
+.account-payback-numbers small,.account-payback-numbers strong{display:block}
+.account-payback-numbers small{color:var(--color-text-muted);font-size:var(--font-2xs);line-height:1.3}
+.account-payback-numbers strong{margin-top:4px;font-size:var(--font-base);font-weight:720;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.account-payback-source{margin:9px 0 0;color:var(--color-text-muted);font-size:var(--font-xs);line-height:1.45}
+.account-payback-source.is-partial{color:var(--color-warning)}
+.account-payback-games{display:grid;gap:7px;margin-top:12px}
+.account-payback-games-title{color:var(--color-text-muted);font-size:var(--font-xs);font-weight:650}
+.account-payback-game{padding:10px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted)}
+.account-payback-game-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.account-payback-game-name{font-size:var(--font-sm);font-weight:650;overflow-wrap:anywhere}
+.account-payback-game-head strong{flex:0 0 auto;font-size:var(--font-sm);font-variant-numeric:tabular-nums}
+.account-payback-game-meta{margin-top:2px;color:var(--color-text-muted);font-size:var(--font-2xs);line-height:1.4}
+.account-payback-bar{height:5px;margin-top:7px;border-radius:999px;background:color-mix(in srgb,var(--color-accent) 14%,var(--color-surface));overflow:hidden}
+.account-payback-bar span{display:block;height:100%;border-radius:inherit;background:var(--color-accent)}
+.account-payback-game.is-paid .account-payback-game-head strong{color:var(--color-accent)}
+.account-payback-game.is-empty{border-style:dashed}
+
+.account-cost-dialog{width:min(760px,calc(100vw - 24px));max-height:min(860px,calc(100dvh - 24px));margin:auto;padding:0;border:1px solid var(--color-border);border-radius:18px;background:var(--color-surface);color:var(--color-text);box-shadow:0 28px 80px rgba(0,0,0,.35);overflow:auto}
+.account-cost-dialog::backdrop{background:rgba(6,15,20,.58);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.account-cost-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:20px 22px 0}
+.account-cost-head h2{margin:0;font-size:var(--font-2xl);line-height:1.2;font-weight:740;letter-spacing:-.025em}
+.account-cost-head .sub{margin-top:4px}
+.account-cost-close{display:grid;place-items:center;width:36px;height:36px;flex:0 0 auto;padding:0;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-2xl);line-height:1;cursor:pointer}
+.account-cost-body{padding:14px 22px 22px}
+.account-cost-body>.sub{margin:0 0 16px}
+.account-cost-total label{display:block;font-size:var(--font-xs);font-weight:650;color:var(--color-text-muted)}
+.account-cost-total-line{display:grid;grid-template-columns:minmax(160px,230px) minmax(0,1fr);gap:12px;align-items:center;margin-top:7px}
+.account-cost-total-hint{font-size:var(--font-xs);line-height:1.45}
+.account-cost-input{width:100%;min-width:0;height:42px;padding:8px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-base);font-variant-numeric:tabular-nums}
+.account-cost-total-input{height:46px;font-size:var(--font-xl);font-weight:700}
+.account-cost-games-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--color-border)}
+.account-cost-games-head strong{font-size:var(--font-sm)}
+.account-cost-games-head .sub{margin:0}
+#accountCostGames{display:grid;gap:7px;margin-top:9px;max-height:350px;overflow:auto;padding:1px 4px 2px 1px}
+.account-cost-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,210px);gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface-muted)}
+.account-cost-game-label{min-width:0;font-size:var(--font-sm);font-weight:650;line-height:1.35;overflow-wrap:anywhere;cursor:pointer}
+.account-cost-game-label small{display:block;margin-top:2px;color:var(--color-text-muted);font-size:var(--font-2xs);font-weight:500}
+.account-cost-money{display:flex;align-items:center;gap:6px}
+.account-cost-currency{color:var(--color-text-muted);font-weight:650}
+.account-cost-summary{margin-top:11px;color:var(--color-text-muted);font-size:var(--font-xs);line-height:1.45}
+.account-cost-error{margin-top:8px;padding:9px 11px;border:1px solid color-mix(in srgb,var(--color-danger) 40%,var(--color-border));border-radius:10px;background:var(--color-danger-soft);color:var(--color-danger);font-size:var(--font-xs);line-height:1.45}
+.account-cost-error[hidden]{display:none}
+.account-cost-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:15px}
+.account-cost-clear{margin-left:auto;font-size:var(--font-xs)}
+@media(max-width:680px){
+ .account-cost-head{padding:16px 16px 0}
+ .account-cost-body{padding:12px 16px 18px}
+ .account-cost-total-line{grid-template-columns:1fr}
+ .account-cost-game{grid-template-columns:1fr;gap:6px}
+ .account-cost-actions{display:grid;grid-template-columns:1fr 1fr}
+ .account-cost-actions .account-cost-clear{grid-column:1/-1;justify-self:start;margin-left:0}
+ .account-payback-summary{grid-template-columns:1fr}
+}

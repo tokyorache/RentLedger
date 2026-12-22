@@ -415,6 +415,53 @@
     return { ok: errors.length === 0, value, errors };
   }
 
+  /**
+   * Optional costs attached to an account: { [accountKey]: { accountCost, games } }.
+   * Amounts are RUB; missing values stay absent/null. Invalid entries are reported, not guessed.
+   */
+  function validateAccountCosts(input) {
+    const errors = [], value = {};
+    if (input === undefined || input === null) return { ok: true, errors, value };
+    if (typeof input !== 'object' || Array.isArray(input)) {
+      errors.push('Стоимость игр: ожидался объект по аккаунтам.');
+      return { ok: false, errors, value };
+    }
+    for (const [account, raw] of Object.entries(input)) {
+      const key = accountKey(account);
+      if (!key || !raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        errors.push('Стоимость игр: некорректная запись аккаунта «' + account + '».');
+        continue;
+      }
+      if (value[key]) { errors.push('Стоимость игр: аккаунт «' + account + '» указан повторно.'); continue; }
+      const entry = { accountCost: null, games: {} };
+      if (raw.accountCost !== undefined && raw.accountCost !== null && raw.accountCost !== '') {
+        const n = Number(raw.accountCost);
+        if (!Number.isFinite(n) || n < 0) errors.push('Стоимость игр, аккаунт «' + account + '»: общая стоимость должна быть числом не меньше нуля.');
+        else entry.accountCost = Math.round(n * 100) / 100;
+      }
+      if (raw.games !== undefined) {
+        if (!raw.games || typeof raw.games !== 'object' || Array.isArray(raw.games)) {
+          errors.push('Стоимость игр, аккаунт «' + account + '»: поле games должно быть объектом.');
+        } else {
+          for (const [game, amount] of Object.entries(raw.games)) {
+            const gameId = gameKey(game);
+            const n = Number(amount);
+            if (!gameId || gameId === '__proto__' || gameId === 'constructor') {
+              errors.push('Стоимость игр, аккаунт «' + account + '»: некорректное название игры.');
+            } else if (!Number.isFinite(n) || n <= 0) {
+              errors.push('Стоимость игры «' + game + '», аккаунт «' + account + '»: значение должно быть положительным числом.');
+            } else {
+              entry.games[gameId] = Math.round(n * 100) / 100;
+            }
+          }
+        }
+      }
+      if (entry.accountCost === null && !Object.keys(entry.games).length) continue;
+      value[key] = entry;
+    }
+    return { ok: errors.length === 0, errors, value };
+  }
+
   /** Полная проверка JSON-бэкапа до любого изменения состояния. */
   function validateBackup(data) {
     const errors = [];
@@ -443,6 +490,8 @@
         else seen.add(x.id);
       });
     }
+    const costs = validateAccountCosts(data.accountCosts);
+    if (!costs.ok) errors.push(...costs.errors.slice(0, 3));
     if (errors.length) return { ok: false, errors, value: null };
     return {
       ok: true,
@@ -451,6 +500,7 @@
         sessions: data.sessions.map(x => ({ ...x, duration: Number(x.duration) })),
         finance: data.finance,
         importLog: log.value,
+        accountCosts: costs.value,
         exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null
       }
     };
@@ -472,6 +522,7 @@
     financeKey,
     parseAmount,
     accountTopupUsd,
+    validateAccountCosts,
     parseDelimitedLine,
     parseFinance,
     parseBulk,

@@ -1,18 +1,18 @@
 // Контроллер приложения: навигация, действия пользователя и оркестрация рендера.
 // Представления не вызывают друг друга; после изменения данных они шлют DATA_CHANGED.
-import core from './core.js?v=3';
+import core from './core.js?v=5';
 import {
   state, loadState, saveSessions, saveFinance,
   replaceFromBackup, setStorageProblemHandler, setStorageConflictHandler,
   markBackupExported, getLastBackupStamp, ACCOUNT_STORAGE_KEYS, getQuarantineEntries, recordChange
-} from './store.js';
+} from './store.js?v=3';
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
-import { renderDashboard } from './views/dashboard.js';
-import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=4';
-import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js';
-import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=2';
-import { renderDiagnostics } from './views/diagnostics.js';
+import { renderDashboard } from './views/dashboard.js?v=3';
+import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=6';
+import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=3';
+import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=4';
+import { renderDiagnostics } from './views/diagnostics.js?v=3';
 import { trackEvent } from './analytics.js';
 
 const { validateBackup } = core;
@@ -114,7 +114,7 @@ function updateShellStatus(){
 }
 
 function downloadBackup() {
-  const data = { format:'rg-analytics-backup', version:1, exportedAt:new Date().toISOString(), sessions:state.sessions, finance:state.finance, importLog:state.importLog };
+  const data = { format:'rg-analytics-backup', version:1, exportedAt:new Date().toISOString(), sessions:state.sessions, finance:state.finance, importLog:state.importLog, accountCosts:state.accountCosts };
   const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
   const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='rg-analytics-backup.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   markBackupExported(); updateBackupStatus(); showToast('Резервная копия подготовлена', undefined, undefined, 'success'); trackEvent('export-backup');

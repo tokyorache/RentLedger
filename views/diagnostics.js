@@ -1,8 +1,8 @@
-import core from '../core.js';
-import { state, getQuarantineEntries } from '../store.js';
+import core from '../core.js?v=5';
+import { state, getQuarantineEntries } from '../store.js?v=3';
 import { escapeHtml, emptyState } from '../ui.js';
 import { APP_VERSION } from '../version.js';
-import { groupBy, countFinanceDuplicates } from '../selectors.js';
+import { groupBy, countFinanceDuplicates } from '../selectors.js?v=3';
 
 const { sessionKey, financeRecordError } = core;
 
@@ -47,7 +47,7 @@ export function renderDiagnostics(){
   if(state.storageWarnings.length) html+='<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>'+state.storageWarnings.map(w=>'<li class="warning">'+escapeHtml(w)+'</li>').join('')+'</ul></div>';
   const quarantine=getQuarantineEntries(), kinds=Object.keys(quarantine);
   if(kinds.length){
-    const labels={sessions:'Сессии',finance:'Финансовые операции','import-log':'Журнал изменений'};
+    const labels={sessions:'Сессии',finance:'Финансовые операции','import-log':'Журнал изменений','account-costs':'Стоимость игр'};
     html+='<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">'+kinds.map(kind=>'<button class="button" type="button" data-quarantine-download="'+escapeHtml(kind)+'">'+escapeHtml(labels[kind]||kind)+' · '+quarantine[kind].length+' сохран.</button>').join('')+'</div></div>';
   }
   document.getElementById('diagnosticsContent').innerHTML=html;

@@ -12,6 +12,7 @@ const EVENT_TITLES = {
   'export-backup': 'Скачал резервную копию',
   'payback-calculation': 'Получил расчёт окупаемости',
   'payback-bulk-import': 'Добавил игры списком',
+  'account-costs-saved': 'Сохранил стоимости аккаунта',
 };
 const localHosts = new Set(['localhost', '127.0.0.1', '::1']);
 function disabled() {
