@@ -56,9 +56,10 @@ export function buildAccountRows(sessions, periodMode = '30d', now = new Date(),
     });
     const allGames = [...allGameMap.values()].sort((a, b) => b.income - a.income || a.name.localeCompare(b.name, 'ru'));
     const payback = buildAccountPayback(allGames, accountCosts?.[key]);
+    const activeDays = new Set(rows.map(row => String(row.startedAt || '').slice(0, 10)).filter(Boolean)).size;
     const count = Number(stats.count) || 0, minutes = Number(stats.minutes) || 0, income = Number(stats.income) || 0;
     return {
-      name, count, minutes, income, games, allGames, payback, rows, lastAt: last?.startedAt || '',
+      name, count, minutes, income, games, allGames, payback, rows, activeDays, lastAt: last?.startedAt || '',
       average: count ? minutes / count : 0,
       averageIncome: count ? income / count : 0,
       share: periodTotals ? income / periodTotals * 100 : 0,
@@ -73,21 +74,28 @@ function paybackPercent(value) {
 function paybackWidth(value) {
   return Math.max(0, Math.min(100, Number(value) || 0)).toFixed(2);
 }
-function paybackChip(item) {
+function accountPaybackPreview(item) {
+  const p = item.payback;
+  const button = '<button class="link-button account-payback-preview-edit" type="button" data-account-costs="' + escapeHtml(item.name) + '" aria-haspopup="dialog" aria-controls="accountCostDialog">' + (p.cost === null ? 'Указать стоимость' : 'Изменить') + ' →</button>';
+  if (p.cost === null) {
+    return '<div class="account-payback-preview is-empty">' +
+      '<div class="account-payback-preview-head"><span class="account-payback-preview-label">Окупаемость аккаунта</span><span class="sub">стоимость не указана</span></div>' +
+      '<div class="account-payback-preview-foot"><span class="sub">Начислено за всё время: ' + money(p.allEarned) + '</span>' + button + '</div></div>';
+  }
+  const isFree = p.cost === 0;
+  const state = p.partial ? '<span class="account-payback-preview-state">частично</span>' : (p.fully && !isFree ? '<span class="account-payback-preview-state is-paid">Окупился</span>' : '');
+  const value = isFree ? 'Без вложений' : paybackPercent(p.percent);
+  const track = isFree ? '' : '<div class="account-payback-track" role="progressbar" aria-label="Окупаемость аккаунта" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(Math.max(0, Math.min(100, p.percent))) + '" aria-valuetext="' + escapeHtml(paybackPercent(p.percent)) + '"><span style="width:' + paybackWidth(p.percent) + '%"></span></div>';
+  const remaining = p.fully ? 'Сверх стоимости ' + money(p.earned - p.cost) : 'Осталось ' + money(p.remaining);
+  return '<div class="account-payback-preview' + (p.partial ? ' is-partial' : '') + (isFree ? ' is-free' : '') + '">' +
+    '<div class="account-payback-preview-head"><span class="account-payback-preview-label">Окупаемость аккаунта <span class="account-payback-period">· за всё время</span></span><span class="account-payback-preview-value">' + value + ' ' + state + '</span></div>' +
+    track +
+    '<div class="account-payback-preview-meta">Вложено ' + money(p.cost) + ' · вернулось ' + money(p.earned) + ' · ' + remaining + '</div>' +
+    '<div class="account-payback-preview-foot">' + button + '</div></div>';
+}
+function accountPaybackDetailHtml(item) {
   const p = item.payback;
   if (p.cost === null) return '';
-  const text = p.cost === 0 ? 'Без вложений' : (p.fully ? 'Окупился' : 'Окупаемость ' + paybackPercent(p.percent) + (p.partial ? ' · частично' : ''));
-  return '<span class="account-payback-chip' + (p.fully ? ' is-paid' : '') + (p.partial ? ' is-partial' : '') + '">' + text + '</span>';
-}
-function accountPaybackHtml(item) {
-  const p = item.payback;
-  const button = '<button class="button button-quiet account-payback-edit" type="button" data-account-costs="' + escapeHtml(item.name) + '" aria-haspopup="dialog" aria-controls="accountCostDialog">' + (p.cost === null ? 'Указать стоимость' : 'Изменить') + '</button>';
-  const head = '<div class="account-detail-section-head"><strong>Окупаемость аккаунта <span class="account-payback-period">· за всё время</span></strong>' + button + '</div>';
-  if (p.cost === null) {
-    return '<div class="account-detail-section account-payback-section">' + head +
-      '<div class="account-payback-empty"><p class="sub">Необязательно: укажите стоимость игр, чтобы видеть, сколько вложений уже вернулось. Стоимость здесь — то, что вы заплатили за игры или аккаунт, а не рыночная цена.</p>' +
-      '<p class="sub">Начислено за всё время: ' + money(p.allEarned) + '. Стоимость аккаунта и игр пока не указана.</p></div></div>';
-  }
   let sourceNote;
   if (p.costSource === 'account') sourceNote = p.cost === 0 ? 'Общая стоимость аккаунта: 0 ₽ — вложений нет. Начисления учтены по всем сессиям аккаунта за всё время.' : 'Общая стоимость аккаунта: ' + money(p.cost) + '. Начисления учтены по всем сессиям аккаунта за всё время.';
   else if (p.partial) sourceNote = 'Стоимость — сумма по заполненным играм: учтено ' + p.covered + ' из ' + p.total + '. Расчёт неполный: начисления также только по этим играм.';
@@ -100,15 +108,10 @@ function accountPaybackHtml(item) {
       (filled ? '<div class="account-payback-bar"><span style="width:' + paybackWidth(game.percent) + '%"></span></div>' : '') +
       '</div>';
   }).join('');
-  const remainingLabel = p.fully ? 'Сверх стоимости' : 'Осталось вернуть';
-  const remaining = p.fully ? p.earned - p.cost : p.remaining;
-  return '<div class="account-detail-section account-payback-section">' + head +
-    '<div class="account-payback-summary">' + (p.cost === 0
-      ? '<div class="account-payback-progress"><div class="account-payback-progress-head"><span>Возврат вложений</span><strong>Без вложений</strong></div><p class="sub">Стоимость аккаунта 0 ₽ — окупать нечего, все начисления сверх стоимости.</p></div>'
-      : '<div class="account-payback-progress"><div class="account-payback-progress-head"><span>Возврат вложений</span><strong>' + paybackPercent(p.percent) + '</strong></div><div class="account-payback-track" role="progressbar" aria-label="Окупаемость аккаунта" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(Math.max(0, Math.min(100, p.percent))) + '" aria-valuetext="' + escapeHtml(paybackPercent(p.percent)) + '"><span style="width:' + paybackWidth(p.percent) + '%"></span></div>' + (p.fully ? '<span class="account-payback-status">Окупился</span>' : '') + '</div>') +
-    '<div class="account-payback-numbers"><div><small>Вложено</small><strong>' + money(p.cost) + '</strong></div><div><small>Вернулось</small><strong>' + money(p.earned) + '</strong></div><div><small>' + remainingLabel + '</small><strong>' + money(remaining) + '</strong></div></div></div>' +
+  return '<div class="account-detail-section account-payback-detail">' +
+    '<div class="account-detail-section-head"><strong>Окупаемость по играм</strong><span class="sub">за всё время</span></div>' +
     '<p class="account-payback-source' + (p.partial ? ' is-partial' : '') + '">' + escapeHtml(sourceNote) + '</p>' +
-    '<div class="account-payback-games"><div class="account-payback-games-title">По играм</div>' + gamesHtml + '</div></div>';
+    '<div class="account-payback-games">' + gamesHtml + '</div></div>';
 }
 
 function accountGamesForCosts(accountName) {
@@ -278,28 +281,25 @@ export function renderAccounts(now = new Date()) {
           (item.rows.length > 20 ? '<div class="sub">Показаны последние 20 из ' + item.rows.length + ' записей.</div>' : '')
       : '<p class="sub">Нет сессий ' + detailPeriodLabel + '.</p>';
 
-    const detail = expanded ? '<section class="account-detail"><div class="account-detail-head"><strong>Подробная статистика аккаунта</strong><span class="sub">' + periodCap + '</span></div>' +
-      '<div class="account-detail-metrics"><div><small>Начислено ' + detailPeriodLabel + '</small><strong>' + money(item.income) + '</strong></div><div><small>Доля начислений</small><strong>' +
-      item.share.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%</strong></div><div><small>Средняя продолжительность</small><strong>' +
+    const activeDays = new Set(item.rows.map(row => String(row.startedAt || '').slice(0, 10)).filter(Boolean)).size;
+    const detail = expanded ? '<section class="account-detail"><div class="account-detail-head"><strong>Детали аккаунта</strong><span class="sub">' + periodCap + '</span></div>' +
+      '<div class="account-detail-metrics"><div><small>Дней с сессиями</small><strong>' + activeDays.toLocaleString('ru-RU') + '</strong></div><div><small>Среднее за сессию</small><strong>' + money(item.averageIncome) + '</strong></div><div><small>Средняя продолжительность</small><strong>' +
       item.average.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' мин.</strong></div><div><small>Уникальных игр</small><strong>' +
-      item.games.length.toLocaleString('ru-RU') + '</strong></div></div>' + accountPaybackHtml(item) + '<div class="account-detail-section"><strong>Динамика начислений по месяцам</strong><div class="sub">' +
+      item.games.length.toLocaleString('ru-RU') + '</strong></div></div>' + accountPaybackDetailHtml(item) + '<div class="account-detail-section"><strong>Динамика начислений по месяцам</strong><div class="sub">' +
       trendHint + '</div>' + monthlyChart + '</div><div class="account-detail-section"><strong>Статистика игр ' + detailPeriodLabel + '</strong>' +
       (gameRows || '<p class="sub">Нет данных об играх.</p>') + '</div><div class="account-detail-section"><div class="account-detail-section-head"><strong>Последние сессии</strong>' +
       '<button class="link-button" type="button" data-account-sessions="' + escapeHtml(item.name) + '" aria-label="Все сессии аккаунта ' + escapeHtml(item.name) + '">Все сессии аккаунта →</button></div>' +
       sessionsHtml + '</div></section>' : '';
 
-    return '<article class="account-row premium-account-card' + (expanded ? ' expanded' : '') + '" data-account-card="' + escapeHtml(item.name) + '">' +
-      '<div class="premium-account-head"><div class="account-identity"><h2>' + escapeHtml(item.name) + '</h2>' + paybackChip(item) + '<span class="sub">Последняя сессия · ' +
-      (item.lastAt ? escapeHtml(formatDateTime(item.lastAt)) : 'нет данных') + '</span></div></div>' +
-      '<div class="premium-account-primary"><div class="premium-account-stat premium-income"><small>Начислено</small><strong>' + money(item.income) + '</strong></div>' +
+    const toggle = '<button class="account-card-v2-toggle" type="button" data-account-toggle="' + escapeHtml(item.name) + '" aria-expanded="' + String(expanded) + '" aria-label="' + (expanded ? 'Свернуть' : 'Подробнее') + ' об аккаунте ' + escapeHtml(item.name) + '">' + (expanded ? 'Свернуть' : 'Подробнее') + ' <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>';
+    return '<article class="account-row premium-account-card account-card-v2' + (expanded ? ' expanded' : '') + '" data-account-card="' + escapeHtml(item.name) + '">' +
+      '<div class="premium-account-head"><div class="account-identity"><h2>' + escapeHtml(item.name) + '</h2><span class="sub">Последняя сессия · ' +
+      (item.lastAt ? escapeHtml(formatDateTime(item.lastAt)) : 'нет данных') + '</span></div>' + toggle + '</div>' +
+      '<div class="premium-account-primary account-card-v2-metrics"><div class="premium-account-stat premium-income"><small>Начислено</small><strong>' + money(item.income) + '</strong></div>' +
       '<div class="premium-account-stat"><small>Сессии</small><strong>' + item.count.toLocaleString('ru-RU') + '</strong></div>' +
-      '<div class="premium-account-stat"><small>Минуты</small><strong>' + item.minutes.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '</strong></div></div>' +
-      '<div class="premium-account-secondary"><div><small>Среднее за сессию</small><strong>' + money(item.averageIncome) + '</strong></div><div><small>Средняя длительность</small><strong>' +
-      item.average.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' мин.</strong></div></div>' +
-      '<div class="premium-account-share"><div class="premium-share-track"><span style="width:' + Math.max(0, Math.min(100, item.share)).toFixed(2) + '%"></span></div>' +
-      '<div class="premium-share-label"><span>' + shareLabel + '</span><strong>' + item.share.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%</strong></div></div>' +
-      '<button class="account-toggle premium-account-toggle" type="button" data-account-toggle="' + escapeHtml(item.name) + '" aria-expanded="' + String(expanded) + '">' +
-      (expanded ? 'Скрыть' : 'Подробнее') + ' <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>' + detail + '</article>';
+      '<div class="premium-account-stat"><small>Минуты</small><strong>' + item.minutes.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '</strong></div>' +
+      '<div class="premium-account-stat"><small>Доля начислений</small><strong>' + item.share.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%</strong></div></div>' +
+      accountPaybackPreview(item) + detail + '</article>';
   }).join('') + '</div>';
 
   holder.querySelectorAll('[data-account-toggle]').forEach(button => button.addEventListener('click', () => {
