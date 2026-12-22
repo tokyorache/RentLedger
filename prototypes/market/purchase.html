@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Окупится ли аккаунт — RentLedger</title>
+<link rel="icon" type="image/svg+xml" href="../../icon.svg">
+<meta name="theme-color" content="#0a1118">
+<script>try{var savedTheme=localStorage.getItem("rg-analytics-theme");if(savedTheme==="light"||savedTheme==="dark")document.documentElement.dataset.theme=savedTheme;if(document.documentElement.dataset.theme==="light")document.querySelector("meta[name=theme-color]").setAttribute("content","#f1f7f3");}catch(e){}</script>
+<link rel="preload" href="../../fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="./market.css">
+<link rel="stylesheet" href="./purchase.css">
+</head>
+<body class="market-prototype purchase-prototype">
+<a class="skip-link" href="#purchaseContent">Перейти к содержимому</a>
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
+ <symbol id="i-overview" viewBox="0 0 24 24"><path d="M3.5 10.8 12 3.5l8.5 7.3"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h3.5v-5.5h4V21h3.5a1 1 0 0 0 1-1V9.5"/></symbol>
+ <symbol id="i-accounts" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="i-sessions" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+ <symbol id="i-finance" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h4"/></symbol>
+ <symbol id="i-service" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a7 7 0 1 0 11 11Z"/></symbol>
+ <symbol id="i-income" viewBox="0 0 24 24"><path d="M3 17.5 9 11.5l4 4 8-8"/><path d="M15 7.5h6v6"/></symbol>
+ <symbol id="i-payout" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+ <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+ <symbol id="i-market" viewBox="0 0 24 24"><path d="M4 19V5"/><path d="m7 15 4-4 3 3 5-6"/></symbol>
+</svg>
+<header class="topbar">
+ <div class="topbar-left">
+  <a class="brand topbar-brand" href="../../index.html" aria-label="RentLedger — открыть сайт">
+   <span class="logo">RL</span><span class="brand-name">RentLedger<small>Локальный учёт</small></span>
+  </a>
+  <nav class="top-nav" id="marketNav" aria-label="Основная навигация">
+   <button type="button" data-go="dashboard"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-overview"></use></svg></span>Обзор</button>
+   <button type="button" data-go="accounts"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span>Аккаунты</button>
+   <button type="button" data-go="sessions"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span>Сессии</button>
+   <button type="button" data-go="finance"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span>Финансы</button>
+   <button type="button" data-go="market" class="active" aria-current="page"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-market"></use></svg></span>Рынок</button>
+  </nav>
+ </div>
+ <div class="topbar-actions">
+  <span class="prototype-tag" title="Прототип раздела, ещё не включён в основную навигацию">прототип</span>
+  <button class="service-button" id="themeToggle" type="button" aria-label="Включить светлую тему" title="Включить светлую тему"><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg></button>
+  <button class="service-button" id="serviceButton" type="button" data-go="diagnostics" aria-label="Сервис" title="Сервис"><svg class="icon" aria-hidden="true"><use href="#i-service"></use></svg></button>
+ </div>
+</header>
+
+<main id="purchaseContent" class="market-content purchase-content">
+ <div class="purchase-crumbs"><a href="./">← Рынок RentalGames</a></div>
+ <div class="heading purchase-heading">
+  <div class="market-heading-copy">
+   <div class="eyebrow">Рынок · Калькулятор</div>
+   <h1>Окупится ли аккаунт</h1>
+   <div class="sub">Укажите цену покупки и игры из аккаунта. Покажем, сколько часов аренды нужно, чтобы вернуть вложения.</div>
+  </div>
+ </div>
+ <div class="market-source purchase-source" role="note">
+  <span class="market-source-dot" aria-hidden="true"></span>
+  <span>Тарифы: <a href="https://rentalgames.ru/index.php?f=price" target="_blank" rel="noopener noreferrer">RentalGames</a> · Steam-цены: <a href="https://store.steampowered.com/" target="_blank" rel="noopener noreferrer">Steam Store</a></span>
+  <span class="market-history-tag" id="priceFreshness">загружаем данные…</span>
+ </div>
+ <div class="purchase-layout">
+  <section class="card purchase-controls" aria-labelledby="purchaseControlsTitle">
+   <h2 id="purchaseControlsTitle">Параметры покупки</h2>
+   <p class="sub purchase-controls-sub">Личная загрузка и статистика ваших сессий не используются.</p>
+   <div class="purchase-field">
+    <label class="metric-label" for="accountPrice">Цена аккаунта</label>
+    <div class="purchase-price-wrap">
+     <input id="accountPrice" class="purchase-price-input" type="text" inputmode="decimal" autocomplete="off" placeholder="3 000" aria-describedby="accountPriceHint">
+     <span class="purchase-currency" aria-hidden="true">₽</span>
+    </div>
+    <div class="hint" id="accountPriceHint">Стоимость, которую просит продавец.</div>
+   </div>
+   <div class="purchase-picker">
+    <div class="purchase-picker-head">
+     <label class="metric-label" for="gamePickerSearch">Игры в аккаунте</label>
+     <span id="selectedCount" class="sub" aria-live="polite">0 выбрано</span>
+    </div>
+    <p class="sub purchase-picker-sub">Найдите игры в каталоге RentalGames. Можно выбрать несколько.</p>
+    <label class="sr-only" for="gamePickerSearch">Поиск игры в каталоге</label>
+    <input id="gamePickerSearch" class="period purchase-search-input" type="search" placeholder="Название игры" autocomplete="off">
+    <div id="gamePickerMeta" class="sub" aria-live="polite"></div>
+    <div id="gamePickerResults" class="purchase-picker-results" role="region" aria-label="Результаты поиска игр"></div>
+   </div>
+  </section>
+  <aside class="purchase-side" aria-label="Результат расчёта">
+   <section class="card purchase-answer" aria-labelledby="purchaseAnswerTitle" aria-live="polite" aria-atomic="true">
+    <div class="metric-label" id="purchaseAnswerTitle">Минимально нужно арендовать</div>
+    <div class="purchase-answer-value" id="minimumPayback">—</div>
+    <div class="purchase-answer-game" id="minimumGame">Укажите цену и выберите игры</div>
+    <div class="purchase-answer-detail" id="minimumDetail"></div>
+   </section>
+   <section class="card purchase-steam" aria-labelledby="purchaseSteamTitle">
+    <div class="purchase-steam-head"><div class="metric-label" id="purchaseSteamTitle">Стоимость игр в Steam</div><span class="sub" id="steamCoverage"></span></div>
+    <div class="purchase-steam-value" id="steamValue">—</div>
+    <div class="purchase-steam-meta" id="steamMeta"></div>
+    <div class="purchase-steam-compare" id="steamCompare"></div>
+   </section>
+  </aside>
+ </div>
+ <section class="card purchase-games-panel" aria-labelledby="purchaseGamesTitle">
+  <div class="purchase-games-head"><div><h2 id="purchaseGamesTitle">Выбранные игры</h2><div class="sub" id="selectedGamesMeta" aria-live="polite"></div></div><button id="clearSelection" class="link-button" type="button" hidden>Сбросить</button></div>
+  <div id="purchaseGames" class="purchase-games-list"></div>
+ </section>
+ <section class="purchase-method" aria-labelledby="purchaseMethodTitle">
+  <h2 id="purchaseMethodTitle">Как считается</h2>
+  <div class="purchase-method-grid">
+   <div><span class="purchase-method-step" aria-hidden="true">1</span><p><strong>Доход владельца.</strong> Часовая ставка RentalGames × 50% — доля владельца аккаунта.</p></div>
+   <div><span class="purchase-method-step" aria-hidden="true">2</span><p><strong>Окупаемость.</strong> Цена аккаунта ÷ доход владельца за час. Для игры с оплатой за сутки расчёт идёт в днях.</p></div>
+   <div><span class="purchase-method-step" aria-hidden="true">3</span><p><strong>Коэффициент минут.</strong> Ставка RentalGames ÷ 7. Столько минут баланса арендатора списывается за одну реальную минуту.</p></div>
+  </div>
+  <p class="market-footnote">Часы окупаемости — это необходимый объём аренды, а не календарный срок: спрос и загрузку мы не прогнозируем. Временный тариф после указанной даты перестаёт применяться; используется стандарт 7 ₽/час. Steam-цены справочные и на расчёт не влияют. Если у игры нет цены в Steam, это может быть free-to-play, региональное ограничение или отсутствие страницы.</p>
+ </section>
+</main>
+<nav class="mobile-tabbar" aria-label="Основная навигация">
+ <button type="button" data-go="dashboard"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-overview"></use></svg></span><span>Обзор</span></button>
+ <button type="button" data-go="accounts"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span><span>Аккаунты</span></button>
+ <button type="button" data-go="sessions"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span><span>Сессии</span></button>
+ <button type="button" data-go="finance"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span><span>Финансы</span></button>
+ <button type="button" data-go="market" class="active" aria-current="page"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-market"></use></svg></span><span>Рынок</span></button>
+</nav>
+<p id="liveStatus" class="sr-only" aria-live="polite"></p>
+<script type="module" src="./purchase.js"></script>
+</body>
+</html>
