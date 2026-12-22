@@ -9,7 +9,7 @@
 <link rel="preload" href="../../fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../styles.css">
 <link rel="stylesheet" href="../market/market.css?v=2">
-<link rel="stylesheet" href="./payback.css?v=2">
+<link rel="stylesheet" href="./payback.css?v=3">
 </head>
 <body class="market-prototype purchase-prototype payback-prototype">
 <a class="skip-link" href="#paybackContent">Перейти к содержимому</a>
@@ -71,17 +71,26 @@
    <div class="purchase-field">
     <label class="metric-label" for="accountPrice">Цена аккаунта</label>
     <div class="purchase-price-wrap">
-     <input id="accountPrice" class="purchase-price-input" type="text" inputmode="decimal" autocomplete="off" placeholder="3 000" aria-describedby="accountPriceHint">
+     <input id="accountPrice" class="purchase-price-input" type="text" inputmode="decimal" autocomplete="off" placeholder="3 000" aria-describedby="accountPriceHint accountPriceError">
      <span class="purchase-currency" aria-hidden="true">₽</span>
     </div>
     <div class="hint" id="accountPriceHint">Стоимость, которую просит продавец.</div>
+    <div class="purchase-price-error" id="accountPriceError" role="alert" hidden></div>
+    <div class="purchase-quick-answer" id="quickAnswer" aria-live="polite" hidden>
+     <span class="metric-label">Теоретический минимум</span>
+     <div class="purchase-quick-value" id="quickAnswerValue"></div>
+     <div class="purchase-quick-game" id="quickAnswerGame"></div>
+    </div>
    </div>
    <div class="purchase-picker">
     <div class="purchase-picker-head">
      <label class="metric-label" for="gamePickerSearch">Игры в аккаунте</label>
      <span id="selectedCount" class="sub" aria-live="polite">0 выбрано</span>
     </div>
-    <p class="sub purchase-picker-sub">Найдите игры в каталоге RentalGames. Можно выбрать несколько.</p>
+    <div class="purchase-picker-intro">
+     <p class="sub purchase-picker-sub">Найдите игры в каталоге RentalGames. Можно выбрать несколько.</p>
+     <button class="link-button purchase-bulk-open" id="bulkOpen" type="button" aria-haspopup="dialog" aria-controls="bulkGamesDialog">Вставить списком</button>
+    </div>
     <label class="sr-only" for="gamePickerSearch">Поиск игры в каталоге</label>
     <input id="gamePickerSearch" class="period purchase-search-input" type="search" placeholder="Название игры" autocomplete="off">
     <div id="gamePickerMeta" class="sub" aria-live="polite"></div>
@@ -90,10 +99,11 @@
   </section>
   <aside class="purchase-side" aria-label="Результат расчёта">
    <section class="card purchase-answer" aria-labelledby="purchaseAnswerTitle" aria-live="polite" aria-atomic="true">
-    <div class="metric-label" id="purchaseAnswerTitle">Минимально нужно арендовать</div>
+    <div class="metric-label" id="purchaseAnswerTitle">Теоретический минимум аренды</div>
     <div class="purchase-answer-value" id="minimumPayback">—</div>
     <div class="purchase-answer-game" id="minimumGame">Укажите цену и выберите игры</div>
     <div class="purchase-answer-detail" id="minimumDetail"></div>
+    <p class="purchase-answer-note">Минимум по самой высокой ставке среди выбранных игр. Спрос и загрузка не учитываются — это не календарный срок.</p>
    </section>
    <section class="card purchase-steam" aria-labelledby="purchaseSteamTitle">
     <div class="purchase-steam-head"><div class="metric-label" id="purchaseSteamTitle">Стоимость игр в Steam</div><span class="sub" id="steamCoverage"></span></div>
@@ -114,7 +124,7 @@
    <div><span class="purchase-method-step" aria-hidden="true">2</span><p><strong>Окупаемость.</strong> Цена аккаунта ÷ доход владельца за час. Для игры с оплатой за сутки расчёт идёт в днях.</p></div>
    <div><span class="purchase-method-step" aria-hidden="true">3</span><p><strong>Коэффициент минут.</strong> Ставка RentalGames ÷ 7. Столько минут баланса арендатора списывается за одну реальную минуту.</p></div>
   </div>
-  <p class="market-footnote">Часы окупаемости — это необходимый объём аренды, а не календарный срок: спрос и загрузку мы не прогнозируем. Временный тариф после указанной даты перестаёт применяться; используется стандарт 7 ₽/час. Steam-цены справочные и на расчёт не влияют. Если у игры нет цены в Steam, это может быть free-to-play, региональное ограничение или отсутствие страницы.</p>
+  <p class="market-footnote">Часы окупаемости — это необходимый объём аренды, а не календарный срок: спрос и загрузку мы не прогнозируем. Временный тариф после указанной даты перестаёт применяться; используется стандарт 7 ₽/час. Steam-цены справочные и на расчёт не влияют. Если у игры нет цены в Steam, причина указана в её карточке.</p>
  </section>
 </main>
 <nav class="mobile-tabbar" aria-label="Основная навигация">
@@ -125,6 +135,21 @@
  <button type="button" data-go="market"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-market"></use></svg></span><span>Рынок</span></button>
  <button type="button" data-go="payback" class="active" aria-current="page"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span><span>Окупаемость</span></button>
 </nav>
+<dialog id="bulkGamesDialog" class="market-dialog purchase-bulk-dialog" aria-labelledby="bulkGamesTitle" aria-describedby="bulkGamesHint">
+ <div class="market-dialog-head">
+  <div><h2 id="bulkGamesTitle">Добавить игры списком</h2><div class="sub">Вставьте названия из объявления — по одному в строке или через запятую.</div></div>
+  <button type="button" class="market-dialog-close" data-close-bulk aria-label="Закрыть">×</button>
+ </div>
+ <div class="purchase-bulk-body">
+  <label class="metric-label" for="bulkGamesText">Список игр</label>
+  <textarea id="bulkGamesText" class="purchase-bulk-textarea" rows="9" placeholder="Например:&#10;No Rest for the Wicked&#10;Nioh 3&#10;Hogwarts Legacy" spellcheck="false"></textarea>
+  <div class="purchase-bulk-actions">
+   <button class="button button-primary" id="bulkGamesSubmit" type="button">Найти и добавить</button>
+   <span class="sub" id="bulkGamesHint">Названия сопоставим с каталогом RentalGames.</span>
+  </div>
+  <div class="purchase-bulk-result" id="bulkGamesResult" aria-live="polite"></div>
+ </div>
+</dialog>
 <p id="liveStatus" class="sr-only" aria-live="polite"></p>
 <script>
 (() => {
@@ -133,6 +158,6 @@
  navigator.serviceWorker.getRegistration().then(registration => registration && registration.update()).catch(() => {});
 })();
 </script>
-<script type="module" src="./payback.js?v=2"></script>
+<script type="module" src="./payback.js?v=3"></script>
 </body>
 </html>
