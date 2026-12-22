@@ -8,11 +8,11 @@ import {
 } from './store.js?v=3';
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
-import { renderDashboard } from './views/dashboard.js?v=3';
-import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=6';
-import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=4';
-import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=4';
-import { renderDiagnostics } from './views/diagnostics.js?v=3';
+import { renderDashboard } from './views/dashboard.js?v=4';
+import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=7';
+import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=5';
+import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=5';
+import { renderDiagnostics } from './views/diagnostics.js?v=4';
 import { trackEvent } from './analytics.js';
 
 const { validateBackup } = core;

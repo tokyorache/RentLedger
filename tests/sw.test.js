@@ -13,14 +13,22 @@ function loadWorker(network) {
       const key = typeof request === 'string' ? request : request.url;
       store.set(key, response);
     },
-    async match(request) {
+    async match(request, options = {}) {
       const key = typeof request === 'string' ? request : request.url;
-      return store.get(key);
+      if (store.has(key)) return store.get(key);
+      if (options.ignoreSearch) {
+        const base = new URL(key).origin + new URL(key).pathname;
+        for (const [storedKey, response] of store) {
+          const parsed = new URL(storedKey);
+          if (parsed.origin + parsed.pathname === base) return response;
+        }
+      }
+      return undefined;
     }
   };
   const caches = {
     async open() { return cache; },
-    async match(request) { return cache.match(request); },
+    async match(request, options) { return cache.match(request, options); },
     async keys() { return [...store.keys()]; },
     async delete() { return true; }
   };
@@ -81,4 +89,18 @@ test('SW: прототипы «Рынок»/«Окупаемость» и их J
     waitUntil() {}
   });
   assert.equal(responded, false);
+});
+
+test('SW: офлайн после установки находит shell-файл по query-версии', async () => {
+  const worker = loadWorker(async () => { throw new Error('offline'); });
+  worker.store.set(SCOPE + 'styles.css', new Response('SHELL CSS', { status: 200 }));
+  let result;
+  worker.listeners.fetch[0]({
+    request: { url: SCOPE + 'styles.css?v=7', mode: 'cors', method: 'GET' },
+    respondWith(value) { result = value; },
+    waitUntil() {}
+  });
+  const response = await result;
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'SHELL CSS');
 });

@@ -3,7 +3,7 @@ import { state, saveAccountCosts } from '../store.js?v=3';
 import { money, escapeHtml, emptyState, showToast } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 import { trackEvent } from '../analytics.js';
-import { renderAccountMonthlyChart } from '../charts.js';
+import { renderAccountMonthlyChart } from '../charts.js?v=2';
 import { buildAccountStats, buildAccountPayback } from '../selectors.js?v=3';
 
 const {
@@ -243,7 +243,6 @@ export function renderAccounts(now = new Date()) {
 
   const periodCap = periodMode === 'all' ? 'За всё время' : 'За выбранный период';
   const detailPeriodLabel = periodMode === 'all' ? 'за всё время' : 'за выбранный период';
-  const shareLabel = 'Доля начислений · ' + detailPeriodLabel;
   const trendHint = periodMode === 'all' ? 'Последние 12 месяцев с данными · начислено' : 'По месяцам за выбранный период · начислено';
 
   holder.innerHTML = '<div class="account-list">' + accountRows.map((item, accountIndex) => {

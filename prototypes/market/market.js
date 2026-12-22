@@ -7,7 +7,6 @@ const PERIODS = {
   'year': { days: 365, label: 'год', change: 'за год' },
   'all': { days: null, label: 'всё время', change: 'за всё время' },
 };
-const PERIOD_ORDER = ['7d', '30d', '90d', 'year', 'all'];
 const WATCHLIST_KEY = 'rg-market-watchlist-v1';
 const DEFAULT_WATCH_NAMES = [
   'Counter-Strike 2 Prime Status', 'Rust', 'Grand Theft Auto V',
@@ -35,7 +34,6 @@ function pct(value, base) {
   const n = value / base * 100;
   return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
 }
-function isoDate(ms) { return new Date(ms).toISOString().slice(0, 10); }
 function displayDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('ru-RU');

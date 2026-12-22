@@ -28,7 +28,7 @@ function changeLogResult(x){
   return (action==='restore'?'возвращено ':'удалено ')+count.toLocaleString('ru-RU');
 }
 
-export function renderImportLog() {
+function renderImportLog() {
   const holder = document.getElementById('importLogContent'); if (!holder) return;
   if (!state.importLog.length) { holder.className='empty'; holder.innerHTML=emptyState('Изменений пока нет','Импорт, удаление и восстановление записей появятся здесь.'); return; }
   const changes=state.importLog.map(x=>({

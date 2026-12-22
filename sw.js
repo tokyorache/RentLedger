@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v67-mvp';
+const CACHE_NAME = 'rg-analytics-shell-v68-mvp';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -69,13 +69,17 @@ self.addEventListener('fetch', event => {
       }
       return response;
     } catch (error) {
-      return Response.error();
+      // После установки свежий SW уже содержит версии без query, а страница
+      // запрашивает модули с ?v=. Офлайн сначала ищем точный URL, затем shell-файл
+      // по тому же пути — иначе первый офлайн-запуск остался без стилей и JS.
+      const shellFallback = await caches.match(request, { ignoreSearch: true });
+      return shellFallback || Response.error();
     }
   })());
 });
 
 // Навигация: сеть → кэш фактического документа. Под index.html попадает только
-// корневая страница приложения, чтобы auth.html и другие документы не подменяли её.
+// корневая страница приложения, чтобы посторонние HTML-документы не подменяли её.
 async function handleNavigation(request) {
   const scopeUrl = new URL('./', self.registration.scope);
   const indexUrl = new URL('./index.html', self.registration.scope);

@@ -114,7 +114,7 @@ function bindSessionListEvents(holder){
 }
 
 
-export function getVisibleSessions(){
+function getVisibleSessions(){
  const query=(document.getElementById('sessionSearch')?.value||'').trim().toLocaleLowerCase('ru-RU'),range=document.getElementById('sessionRange')?.value||'all',sort=document.getElementById('sessionSort')?.value||'new',now=new Date();
  const floor=range==='30d'?new Date(now.getFullYear(),now.getMonth(),now.getDate()-29):range==='90d'?new Date(now.getFullYear(),now.getMonth(),now.getDate()-89):null;
  return state.sessions.filter(x=>{const hay=[x.account,x.game].join(' ').toLocaleLowerCase('ru-RU'),d=parseDateTime(x.startedAt);return(!query||hay.includes(query))&&(!floor||(d&&d>=floor));}).sort((a,b)=>{

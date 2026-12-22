@@ -2,7 +2,7 @@
 
 Отдельный раздел **«Рынок»** в `prototypes/market/`; он лежит в `main` и опубликован на GitHub Pages, но в основную навигацию сайта пока не включён. Внутри — наблюдение за предложением аккаунтов.
 
-Рядом в прототипной навигации есть отдельная вкладка **«Окупаемость»** — самостоятельный инструмент, не часть «Рынка»: [`../payback/`](../payback/README.md).
+«Окупаемость» — отдельный инструмент, не часть «Рынка»: [`../payback/`](../payback/README.md). Он доступен и из основной навигации RentLedger.
 
 ## Открыть
 
@@ -42,13 +42,12 @@ python3 -m http.server 8143 --bind 127.0.0.1
 - **Компактность.** 9 срезов по всем 2 450 играм весят ~274 КБ вместо ~2,9 МБ в старом формате; один новый день с полным каталогом добавляет ~7 КБ. Каталог (≈160 КБ) хранится один раз.
 - Графики строятся только по сохранённым датам. Если за выбранный период меньше двух точек — показывается `—` / «История копится», а не выдуманное значение. Для нового периода базовая точка — самая ранняя точка внутри окна (например, для «Года» сейчас это 20.01.2026).
 - **«У нас» — тестовые значения.** `data/own-stats.json` помечен `isTest: true`; это не ваши реальные минуты и доход. Исходные агрегаты из локального бэкапа заменены и в прототип не входят.
-- `build_own_stats.py` оставлен как локальная утилита для будущего, но его вывод с реальными данными нельзя публиковать.
 
 ## Кэширование
 
-Основной service worker сайта (`sw.js`) больше не перехватывает пути `/prototypes/`: «Рынок», «Окупаемость» и их JSON обновляются ежедневно, поэтому cache-first оставлял бы у вернувшихся пользователей первый загруженный снимок. При обновлении service worker меняйте `CACHE_NAME` (сейчас `v59`) — это очищает старый кэш. После публикации такого обновления страницу может понадобиться обновить дважды: старый service worker успевает отдать кэш до активации нового.
+Основной service worker сайта (`sw.js`) не перехватывает пути `/prototypes/`: «Рынок», «Окупаемость» и их JSON обновляются ежедневно, поэтому cache-first оставлял бы у вернувшихся пользователей первый загруженный снимок. При обновлении основного service worker меняйте `CACHE_NAME` — это очищает старый кэш. После публикации такого обновления страницу может понадобиться обновить дважды: старый service worker успевает отдать кэш до активации нового.
 
-Дополнительно HTML «Рынка» подключает CSS/JS/JSON с `?v=2`, а «Окупаемости» — с `?v=3`; inline-скрипт вызывает `registration.update()` и перезагружает страницу по `controllerchange`. Это разблокирует и тех, у кого ещё активен старый cache-first service worker: HTML приходит network-first, новые URL не попадают в его кэш, после чего новый SW активируется и перезагружает вкладку. При следующем релизе увеличьте `?v=` у этих ассетов.
+HTML прототипа и его CSS/JS/JSON подключаются с собственными query-версиями в `index.html` и модулях; при изменении файла увеличивайте его `?v=`. Inline-скрипт вызывает `registration.update()` и перезагружает страницу по `controllerchange`. Это разблокирует и тех, у кого ещё активен старый cache-first service worker: HTML приходит network-first, новые URL не попадают в его кэш, после чего новый SW активируется и перезагружает вкладку.
 
 ## Скрипты
 
@@ -70,23 +69,9 @@ python3 prototypes/market/collect_steam_prices.py
 
 Файл `.github/workflows/market-collect.yml` запускается ежедневно в 08:45 UTC (12:45 Астрахань), вручную через `workflow_dispatch`, а также после изменения самого workflow или `collect.py` в `main` (это позволяет сразу проверить сбор).
 
-Workflow: запускает `collect.py`, `collect_tariffs.py`, `collect_steam_prices.py` → если изменился любой из `market.json`, `tariffs.json`, `steam-prices.json`, создаёт ветку `automation/market-…`, коммит и PR `chore(market): update daily snapshot YYYY-MM-DD` → ждёт обязательные проверки `core-tests` и `pr-title` → вливает PR squash-мержем. Ноутбук в этом не участвует; после merge GitHub Pages отдаёт всем устройствам один и тот же файл.
+Workflow: запускает `collect.py`, `collect_tariffs.py`, `collect_steam_prices.py` → если изменился любой из `market.json`, `tariffs.json`, `steam-prices.json`, создаёт ветку `automation/market-…`, коммит и PR `chore(market): update daily snapshot YYYY-MM-DD` → ждёт обязательные проверки `core-tests` и `pr-title` → вливает PR squash-мержем и удаляет ветку. Ноутбук в этом не участвует; после merge GitHub Pages отдаёт всем устройствам один и тот же файл.
 
 `main` защищён: прямой push запрещён, поэтому обновление идёт через PR. Workflow использует встроенный `GITHUB_TOKEN` с `contents: write` и `pull-requests: write`. В настройках репозитория должно быть включено **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests** — без этого шаг создания PR падает с ошибкой `GitHub Actions is not permitted to create or approve pull requests`. PR, созданный через `GITHUB_TOKEN`, запускает `pull_request`-workflow в состоянии `action_required`; сборщик одобряет этот run через Actions API, после чего обычные обязательные проверки `core-tests` и `pr-title` привязываются к PR.
-
-### Локально — для разработки
-
-Ветка также умеет ставить LaunchAgent `com.rentledger.market.collect`:
-
-- файл: `~/Library/LaunchAgents/com.rentledger.market.collect.plist`
-- запуск: ежедневно в 12:45 (локальное время Mac);
-- запускает: `prototypes/market/run-collect.sh` → `collect.py`;
-- лог: `/tmp/rentledger-market-collect.log`, ошибки: `/tmp/rentledger-market-collect.err.log`.
-
-Установить: `sh prototypes/market/schedule/install-local-schedule.sh`.  
-Остановить: `launchctl bootout "gui/$(id -u)/com.rentledger.market.collect"`.
-
-Локальный LaunchAgent пишет только файл на этом Mac (без commit/push) и полезен для разработки. Пока Mac выключен, день может выпасть. Если работает GitHub Actions, локальное расписание лучше держать выключенным, чтобы не было двух сборщиков.
 
 ## Что это НЕ делает
 

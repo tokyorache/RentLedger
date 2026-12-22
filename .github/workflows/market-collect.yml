@@ -112,4 +112,4 @@ jobs:
             echo "Required checks did not complete."
             exit 1
           fi
-          gh pr merge "$PR_URL" --squash
+          gh pr merge "$PR_URL" --squash --delete-branch
