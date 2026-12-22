@@ -53,28 +53,29 @@ python3 prototypes/market/collect.py
 Он дописывает сегодняшний массив counts, добавляет новые игры в каталог и растягивает старые массивы `null`. Если игра потерялась на границе страниц при параллельной загрузке, сборщик добирает её через публичный `keyword=`-поиск.
 Публичная витрина меняется в течение дня: для реального использования нужен фиксированный суточный срез.
 
-## Расписание (локальное, уже включено)
+## Расписание
 
-Установлен LaunchAgent `com.rentledger.market.collect`:
+### GitHub Actions — общий сбор для сайта
+
+Файл `.github/workflows/market-collect.yml` запускается ежедневно в 08:45 UTC (12:45 Астрахань) и вручную через `workflow_dispatch`.
+
+Workflow: запускает `collect.py` → если `market.json` изменился, создаёт ветку `automation/market-…`, коммит и PR `chore(market): update daily snapshot YYYY-MM-DD` → ждёт обязательные проверки `core-tests` и `pr-title` → вливает PR squash-мержем. Ноутбук в этом не участвует; после merge GitHub Pages отдаёт всем устройствам один и тот же файл.
+
+`main` защищён: прямой push запрещён, поэтому обновление идёт через PR. Workflow использует встроенный `GITHUB_TOKEN` с `contents: write` и `pull-requests: write`.
+
+### Локально — для разработки
+
+Ветка также умеет ставить LaunchAgent `com.rentledger.market.collect`:
 
 - файл: `~/Library/LaunchAgents/com.rentledger.market.collect.plist`
-- запуск: **ежедневно в 12:45** (локальное время Mac);
+- запуск: ежедневно в 12:45 (локальное время Mac);
 - запускает: `prototypes/market/run-collect.sh` → `collect.py`;
 - лог: `/tmp/rentledger-market-collect.log`, ошибки: `/tmp/rentledger-market-collect.err.log`.
 
-Повторить установку из репозитория:
+Установить: `sh prototypes/market/schedule/install-local-schedule.sh`.  
+Остановить: `launchctl bootout "gui/$(id -u)/com.rentledger.market.collect"`.
 
-```bash
-sh prototypes/market/schedule/install-local-schedule.sh
-```
-
-Остановить:
-
-```bash
-launchctl bootout "gui/$(id -u)/com.rentledger.market.collect"
-```
-
-Пока ноутбук выключен/спит в 12:45, день может выпасть. Для публичного сайта с общим набором снимков нужен GitHub Actions (или другой cron на сервере), иначе обновление будет только на этом Mac. Сейчас GitHub Actions не настроен.
+Локальный LaunchAgent пишет только файл на этом Mac (без commit/push) и полезен для разработки. Пока Mac выключен, день может выпасть. Если работает GitHub Actions, локальное расписание лучше держать выключенным, чтобы не было двух сборщиков.
 
 ## Что это НЕ делает
 
