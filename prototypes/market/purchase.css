@@ -6,6 +6,7 @@
 .purchase-heading{margin-bottom:16px}
 .purchase-heading .sub{max-width:82ch}
 .purchase-source{margin-bottom:16px}
+.purchase-source .market-history-tag{white-space:normal}
 .purchase-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.65fr);gap:14px;align-items:start}
 .purchase-controls{padding:22px}
 .purchase-controls h2,.purchase-games-head h2,.purchase-method h2{margin:0;font-size:var(--font-2xl);line-height:1.2;font-weight:740;letter-spacing:-.025em}

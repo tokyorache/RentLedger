@@ -39,6 +39,15 @@ export function paybackUnits(price, tariff) {
   return value / (tariff.rate * tariff.ownerShare);
 }
 
+
+/** Steam rows are stored in their region currency. KZ rows also carry *Rub fields. */
+export function steamRubValue(steam, field) {
+  if (!steam) return null;
+  const value = steam[field + 'Rub'] ?? steam[field];
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
 /** Build all calculator rows. Steam data is informational and does not affect payback. */
 export function buildPurchaseView(games, price, tariffs, steamPrices, now = new Date()) {
   const rows = games.map(game => {
@@ -54,13 +63,14 @@ export function buildPurchaseView(games, price, tariffs, steamPrices, now = new 
   });
   const hourly = rows.filter(row => row.units !== null && row.tariff.billingUnit === 'hour');
   const best = hourly.length ? hourly[0] : null;
-  let steamInitial = 0, steamFinal = 0, steamKnown = 0;
+  let steamInitial = 0, steamFinal = 0, steamKnown = 0, steamKz = 0;
   for (const row of rows) {
     if (row.steam) {
       steamKnown++;
-      steamInitial += Number(row.steam.initial) || 0;
-      steamFinal += Number(row.steam.final) || 0;
+      if (row.steam.region === 'kz') steamKz++;
+      steamInitial += steamRubValue(row.steam, 'initial') || 0;
+      steamFinal += steamRubValue(row.steam, 'final') || 0;
     }
   }
-  return { rows, best, steamInitial, steamFinal, steamKnown };
+  return { rows, best, steamInitial, steamFinal, steamKnown, steamKz };
 }
