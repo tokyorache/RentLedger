@@ -1,7 +1,7 @@
 import core from '../core.js?v=5';
 import { state, saveFinance, recordImport, recordChange } from '../store.js?v=3';
 import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
-import { renderAccountMonthlyChart } from '../charts.js';
+import { renderAccountMonthlyChart } from '../charts.js?v=2';
 import { emitDataChanged } from '../events.js';
 import { trackEvent } from '../analytics.js';
 

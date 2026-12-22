@@ -1,6 +1,5 @@
 .DS_Store
 node_modules/
-supabase/.temp/
 .env
 .env.*
 *.log
@@ -10,5 +9,8 @@ supabase/.temp/
 *.pfx
 *.key
 
-# Local prototype caches
-prototypes/market/__pycache__/
+# Python tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/

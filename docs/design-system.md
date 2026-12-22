@@ -87,7 +87,7 @@
 
 ## UI-05. Кнопки и их состояния
 
-Базовый класс — `.button`; варианты: `.button-primary` (заливка `--color-accent-solid`, текст `--color-on-accent`), `.button-quiet`, `.destructive-action` / `.destructive-confirm`. Навигация использует `.top-nav button`, `.mobile-tabbar button`, `.service-button`; строки и действия — `.account-toggle`, `.delete-session`. Встроенный переход — `.link-button`.
+Базовый класс — `.button`; варианты: `.button-primary` (заливка `--color-accent-solid`, текст `--color-on-accent`), `.button-quiet`, `.destructive-action` / `.destructive-confirm`. Навигация использует `.top-nav button`, `.mobile-tabbar button`, `.service-button`; строки и действия — `.account-card-v2-toggle`, `.delete-session`. Встроенный переход — `.link-button`.
 
 Обязательный набор состояний:
 
