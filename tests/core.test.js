@@ -148,7 +148,7 @@ test('buildMonthWindow строит непрерывный диапазон и �
 });
 
 test('parseBulk: 4 строки на запись', () => {
-  const text = ['2026-12-01 15:00:46', '3', 'yaroslavdem', 'Battlefield 2042', '2026-12-01 18:38:33', '24', 'yaroslavdem', 'Grand Theft Auto V'].join('\n');
+  const text = ['2026-12-01 15:00:46', '3', 'demo_account', 'Battlefield 2042', '2026-12-01 18:38:33', '24', 'demo_account', 'Grand Theft Auto V'].join('\n');
   const { records, errors } = core.parseBulk(text);
   assert.equal(errors.length, 0);
   assert.equal(records.length, 2);
@@ -164,6 +164,28 @@ test('parseBulk: таблица с заголовком и разделител�
   assert.equal(records.length, 2);
   assert.equal(records[1].duration, 30);
   assert.equal(records[1].startedAt, '2026-12-01 16:00:00');
+});
+
+test('parseBulk: скопированный «Подробный отчет» целиком — преамбула, «Пользователь» и двойное время', () => {
+  const text = [
+    'Отчет использования аккаунтов',
+    'Подробный отчет',
+    '* двойное время xx (yy) означает:',
+    'xx - время вошедшее в отчет (играли в выбранный интервал)',
+    'yy - общее время игровой сессии',
+    'Дата\tВремя\tАккаунт\tИгра\tПользователь',
+    '2026-12-22 15:57:36\t24\tdemo_account\tDead by Daylight\t',
+    '2026-12-22 16:10:00\t20 (30)\tdemo_account\tBattlefield 2042\tdemo_user',
+    'Всего: 2',
+  ].join('\n');
+  const { records, errors } = core.parseBulk(text);
+  assert.equal(errors.length, 0);
+  assert.equal(records.length, 2);
+  assert.equal(records[0].duration, 24);
+  assert.equal(records[1].duration, 20);
+  assert.equal(records[1].game, 'Battlefield 2042');
+  assert.equal(records[1].account, 'demo_account');
+  assert.equal(records[1].sourceRow, 8);
 });
 
 test('parseBulk: отчёт об ошибках с номером строки, а не общий сбой', () => {
