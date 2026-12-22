@@ -1,0 +1,143 @@
+{
+ "asOf": "2026-12-22T12:00:00+04:00",
+ "source": "test fixture for the market prototype; not real activity",
+ "isTest": true,
+ "tariff": "3,50 ₽/час",
+ "periods": {
+  "7d": {
+   "Counter-Strike 2 Prime Status": {
+    "minutes": 420,
+    "income": 24.5,
+    "sessions": 14
+   },
+   "Grand Theft Auto V": {
+    "minutes": 610,
+    "income": 35.58,
+    "sessions": 21
+   },
+   "Hogwarts Legacy": {
+    "minutes": 120,
+    "income": 7.0,
+    "sessions": 3
+   },
+   "Rust": {
+    "minutes": 60,
+    "income": 3.5,
+    "sessions": 2
+   },
+   "Dota 2": {
+    "minutes": 35,
+    "income": 2.04,
+    "sessions": 1
+   }
+  },
+  "30d": {
+   "Counter-Strike 2 Prime Status": {
+    "minutes": 1250,
+    "income": 72.92,
+    "sessions": 41
+   },
+   "Grand Theft Auto V": {
+    "minutes": 1800,
+    "income": 105.0,
+    "sessions": 60
+   },
+   "Hogwarts Legacy": {
+    "minutes": 640,
+    "income": 37.33,
+    "sessions": 18
+   },
+   "Rust": {
+    "minutes": 160,
+    "income": 9.33,
+    "sessions": 5
+   },
+   "Dota 2": {
+    "minutes": 120,
+    "income": 7.0,
+    "sessions": 4
+   }
+  },
+  "90d": {
+   "Counter-Strike 2 Prime Status": {
+    "minutes": 3800,
+    "income": 221.67,
+    "sessions": 120
+   },
+   "Grand Theft Auto V": {
+    "minutes": 5200,
+    "income": 303.33,
+    "sessions": 180
+   },
+   "Hogwarts Legacy": {
+    "minutes": 2000,
+    "income": 116.67,
+    "sessions": 55
+   },
+   "Rust": {
+    "minutes": 600,
+    "income": 35.0,
+    "sessions": 20
+   },
+   "Dota 2": {
+    "minutes": 250,
+    "income": 14.58,
+    "sessions": 8
+   }
+  },
+  "year": {
+   "Counter-Strike 2 Prime Status": {
+    "minutes": 9600,
+    "income": 560.0,
+    "sessions": 300
+   },
+   "Grand Theft Auto V": {
+    "minutes": 14000,
+    "income": 816.67,
+    "sessions": 450
+   },
+   "Hogwarts Legacy": {
+    "minutes": 4200,
+    "income": 245.0,
+    "sessions": 120
+   },
+   "Rust": {
+    "minutes": 1300,
+    "income": 75.83,
+    "sessions": 44
+   },
+   "Dota 2": {
+    "minutes": 600,
+    "income": 35.0,
+    "sessions": 20
+   }
+  },
+  "all": {
+   "Counter-Strike 2 Prime Status": {
+    "minutes": 10500,
+    "income": 612.5,
+    "sessions": 318
+   },
+   "Grand Theft Auto V": {
+    "minutes": 15200,
+    "income": 886.67,
+    "sessions": 486
+   },
+   "Hogwarts Legacy": {
+    "minutes": 4600,
+    "income": 268.33,
+    "sessions": 132
+   },
+   "Rust": {
+    "minutes": 1450,
+    "income": 84.58,
+    "sessions": 48
+   },
+   "Dota 2": {
+    "minutes": 680,
+    "income": 39.67,
+    "sessions": 23
+   }
+  }
+ }
+}
