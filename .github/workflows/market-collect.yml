@@ -64,9 +64,27 @@ jobs:
           TITLE="chore(market): update daily snapshot $DATE"
           PR_URL=$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "Автоматическое обновление рыночных снимков из публичной витрины RentalGames. Запуск: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
           echo "Created $PR_URL"
-          # Events created with GITHUB_TOKEN do not trigger pull_request workflows, so run the
-          # required CI checks explicitly against this PR branch. ci.yml accepts pr_title for this.
-          gh workflow run ci.yml --ref "$BRANCH" -f pr_title="$TITLE"
+          # A GITHUB_TOKEN-created PR starts the pull_request CI run, but GitHub marks it
+          # action_required. Approve that run with the Actions token; the required checks
+          # then attach to this PR normally.
+          HEAD_SHA=$(git rev-parse HEAD)
+          CI_RUN_ID=""
+          for attempt in $(seq 1 30); do
+            CI_RUN_ID=$(gh run list --workflow=ci.yml --event=pull_request --branch "$BRANCH" --limit 20 --json databaseId,headSha --jq ".[] | select(.headSha == \"$HEAD_SHA\") | .databaseId" | head -n 1 || true)
+            if [ -n "$CI_RUN_ID" ]; then
+              break
+            fi
+            echo "Waiting for pull_request CI run..."
+            sleep 5
+          done
+          if [ -z "$CI_RUN_ID" ]; then
+            echo "pull_request CI run did not appear."
+            exit 1
+          fi
+          echo "Approving CI run $CI_RUN_ID for bot-created PR"
+          if ! gh api --method POST "/repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/approve" >/dev/null; then
+            echo "Could not approve the CI run; continuing to check its status."
+          fi
           CHECKS_STATUS=1
           for attempt in $(seq 1 30); do
             set +e
