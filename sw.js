@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v61-mvp';
+const CACHE_NAME = 'rg-analytics-shell-v62-mvp';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const SHELL_FILES = [
   './views/diagnostics.js',
   './app.js',
   './analytics.js',
+  './goatcounter-count.js',
   './version.js',
   './fonts/InterVariable.woff2',
   './fonts/Inter-LICENSE.txt',

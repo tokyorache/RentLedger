@@ -5,6 +5,7 @@ import fs from 'node:fs';
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const pages = ['../index.html', '../prototypes/market/index.html', '../prototypes/payback/index.html'];
 const analytics = read('../analytics.js');
+const countScript = fs.readFileSync(new URL('../goatcounter-count.js', import.meta.url), 'utf8');
 const app = read('../app.js');
 const sessions = read('../views/sessions.js');
 const finance = read('../views/finance.js');
@@ -14,8 +15,10 @@ test('analytics: GoatCounter стоит на всех трёх входных с
   for (const page of pages) {
     const html = read(page);
     assert.match(html, /data-goatcounter="https:\/\/rentledger\.goatcounter\.com\/count"/);
-    assert.match(html, /src="https:\/\/gc\.zgo\.at\/count\.js"/);
+    assert.match(html, /src="[^"\n]*goatcounter-count\.js"/);
   }
+  assert.match(countScript, /GoatCounter/);
+  assert.match(countScript, /ISC license/);
 });
 
 test('analytics: события отправляются с event: true и только фиксированными именами', () => {
