@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v57-mvp';
+const CACHE_NAME = 'rg-analytics-shell-v58-mvp';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -46,6 +46,10 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // Публичный «Рынок» и его JSON обновляются расписанием GitHub Actions.
+  // Не перехватываем их cache-first: иначе первый загруженный снимок остаётся навсегда.
+  if (url.pathname.includes('/prototypes/market/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(handleNavigation(request));
