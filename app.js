@@ -60,6 +60,7 @@ function navigateTo(page,focusImport,focusHeading=false){
  if(focusHeading){const heading=target.querySelector('h1');if(heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}}
 }
 navButtons.forEach(button=>button.addEventListener('click',()=>navigateTo(button.dataset.page,false,true)));
+document.querySelectorAll('[data-href]').forEach(button=>button.addEventListener('click',()=>{window.location.href=button.dataset.href;}));
 document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('dashboard',false,true));
 
 // UX-02: account ↔ sessions stays in context: the target filter/account is opened directly.

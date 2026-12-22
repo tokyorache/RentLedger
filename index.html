@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="preload" href="./fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=3">
 </head>
 <body>
 <a class="skip-link" href="#mainContent">Перейти к содержимому</a>
@@ -44,6 +44,7 @@
    <button type="button" data-page="accounts"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span>Аккаунты</button>
    <button type="button" data-page="sessions"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span>Сессии</button>
    <button type="button" data-page="finance"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span>Финансы</button>
+   <button type="button" data-href="./prototypes/payback/"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span>Окупаемость</button>
   </nav>
  </div>
  <div class="topbar-actions">
@@ -57,6 +58,7 @@
  <button type="button" data-page="accounts"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span><span>Аккаунты</span></button>
  <button type="button" data-page="sessions"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span><span>Сессии</span></button>
  <button type="button" data-page="finance"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span><span>Финансы</span></button>
+ <button type="button" data-href="./prototypes/payback/"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span><span>Окупаемость</span></button>
 </nav>
 
 <main id="mainContent" tabindex="-1">
@@ -171,7 +173,7 @@
  <div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал изменений</h2><div class="sub">Импорт, удаление и восстановление записей в этом браузере.</div><div id="importLogContent" class="empty"><span class="empty-title">Изменений пока нет</span></div></div></section>
 </main>
 </div></div><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=3"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
