@@ -336,9 +336,9 @@ textarea:focus,input:focus,select:focus{border-color:#82dcc4;box-shadow:0 0 0 3p
 
 /* v20.2 — primary navigation order and secondary mobile menu */
 #nav .nav-secondary-label{margin-top:22px;padding-top:16px;border-top:1px solid var(--color-border);color:var(--sideMuted)}
-.mobile-tabbar{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mobile-tabbar{grid-template-columns:repeat(5,minmax(0,1fr))}
 .mobile-tabbar button.active{background:#143532;color:#a0e8d8}
-@media(max-width:680px){.mobile-tabbar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:680px){.mobile-tabbar{grid-template-columns:repeat(5,minmax(0,1fr))}}
 
 /* RG Analytics v20.4 — premium account cards */
 .account-list{gap:14px}
@@ -452,7 +452,7 @@ textarea:focus,input:focus,select:focus{border-color:#82dcc4;box-shadow:0 0 0 3p
 @media(min-width:681px) and (max-width:900px){
  body{padding-bottom:calc(66px + var(--safe-bottom))}
  main{padding-bottom:calc(28px + var(--safe-bottom))}
- .mobile-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:18;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px 7px calc(6px + var(--safe-bottom));background:color-mix(in srgb,var(--color-surface) 94%,transparent);backdrop-filter:blur(18px);border-top:1px solid var(--color-border);box-shadow:0 -8px 26px #1020180c}
+ .mobile-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:18;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 7px calc(6px + var(--safe-bottom));background:color-mix(in srgb,var(--color-surface) 94%,transparent);backdrop-filter:blur(18px);border-top:1px solid var(--color-border);box-shadow:0 -8px 26px #1020180c}
  .mobile-tabbar button{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:11px;background:transparent;color:var(--color-text-muted);font-size:var(--font-2xs);font-weight:650;cursor:pointer;touch-action:manipulation}
  .mobile-tabbar button .tab-icon{font-size:var(--font-xl);line-height:1.15;font-weight:700}
  .mobile-tabbar button.active{background:var(--color-accent-soft);color:var(--color-accent)}
@@ -1083,3 +1083,14 @@ main{padding-left:calc(clamp(20px,3vw,44px) + var(--safe-left));padding-right:ca
 @media (display-mode:standalone) and (min-width:681px){.topbar{height:calc(68px + var(--safe-top));padding-top:var(--safe-top)}}
 
 @media(max-width:900px){.link-button{min-height:44px}}
+
+/* v60: «Окупаемость» — пятая вкладка основного приложения. */
+@media(min-width:901px) and (max-width:1100px){
+ .topbar-left{gap:12px}
+ .topbar .brand small{display:none}
+ .top-nav .nav-symbol{display:none}
+ .top-nav button{gap:0;padding:8px 9px;font-size:var(--font-sm)}
+}
+@media(max-width:365px){
+ .mobile-tabbar{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+}
