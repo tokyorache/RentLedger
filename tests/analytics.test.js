@@ -41,8 +41,8 @@ test('analytics: локальная разработка не отправляе
 test('analytics: изменённые app/views/payback подключаются с новыми query-URL', () => {
   const index = read('../index.html');
   const paybackHtml = read('../prototypes/payback/index.html');
-  assert.match(index, /src="\.\/app\.js\?v=6"/);
-  assert.match(app, /views\/sessions\.js\?v=4/);
-  assert.match(app, /views\/finance\.js\?v=2/);
+  assert.match(index, /src="\.\/app\.js\?v=7"/);
+  assert.match(app, /views\/sessions\.js\?v=5/);
+  assert.match(app, /views\/finance\.js\?v=3/);
   assert.match(paybackHtml, /src="\.\/payback\.js\?v=4"/);
 });

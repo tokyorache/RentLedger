@@ -1,5 +1,5 @@
-import core from '../core.js?v=3';
-import { state, saveSessions, recordImport, recordChange } from '../store.js';
+import core from '../core.js?v=4';
+import { state, saveSessions, recordImport, recordChange } from '../store.js?v=2';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 import { trackEvent } from '../analytics.js';

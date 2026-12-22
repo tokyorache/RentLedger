@@ -1,25 +1,27 @@
 // Слой хранения: единственное место, которое знает про localStorage, карантин и снимки состояния.
-import core from './core.js';
+import core from './core.js?v=4';
 
-const { validateImportLog, sessionRecordError, financeRecordError } = core;
+const { validateImportLog, validateAccountCosts, sessionRecordError, financeRecordError } = core;
 
 // Исторические имена ключей оставлены для совместимости с уже сохранёнными данными.
 const STORAGE_KEY = 'rg-analytics-demo-sessions';
 const FINANCE_STORAGE_KEY = 'rg-analytics-demo-finance';
 const IMPORT_LOG_KEY = 'rg-analytics-import-log';
+const ACCOUNT_COSTS_KEY = 'rg-analytics-account-costs';
 const LAST_BACKUP_KEY = 'rg-analytics-last-backup';
 const REVISION_KEY = 'rg-analytics-revision';
 const RESTORE_JOURNAL_KEY = 'rg-analytics-restore-journal';
 const QUARANTINE_PREFIX = 'rg-analytics-quarantine-';
-const QUARANTINE_KINDS = ['sessions', 'finance', 'import-log'];
-const QUARANTINE_LABELS = { sessions: 'Сессии', finance: 'Финансовые операции', 'import-log': 'Журнал изменений' };
+const QUARANTINE_KINDS = ['sessions', 'finance', 'import-log', 'account-costs'];
+const QUARANTINE_LABELS = { sessions: 'Сессии', finance: 'Финансовые операции', 'import-log': 'Журнал изменений', 'account-costs': 'Стоимость игр' };
 
-export const ACCOUNT_STORAGE_KEYS = [STORAGE_KEY, FINANCE_STORAGE_KEY, IMPORT_LOG_KEY, REVISION_KEY];
+export const ACCOUNT_STORAGE_KEYS = [STORAGE_KEY, FINANCE_STORAGE_KEY, IMPORT_LOG_KEY, ACCOUNT_COSTS_KEY, REVISION_KEY];
 
 export const state = {
   sessions: [],
   finance: [],
   importLog: [],
+  accountCosts: {},
   storageWarnings: [],
   revision: '0'
 };
@@ -104,6 +106,23 @@ function loadStoredImportLog(warnings) {
   } catch (error) { warnings.push('Журнал изменений: повреждённый JSON'); quarantineRaw('import-log', raw, warnings); return []; }
 }
 
+function loadStoredAccountCosts(warnings) {
+  const raw = safeGet(ACCOUNT_COSTS_KEY, warnings);
+  if (raw === null) return {};
+  try {
+    const check = validateAccountCosts(JSON.parse(raw));
+    if (!check.ok) {
+      warnings.push('Стоимость игр: некорректные записи исключены');
+      quarantineRaw('account-costs', raw, warnings);
+    }
+    return check.value;
+  } catch (error) {
+    warnings.push('Стоимость игр: повреждённый JSON, данные не загружены');
+    quarantineRaw('account-costs', raw, warnings);
+    return {};
+  }
+}
+
 function loadStoredArray(key, label, validator, warnings, kind) {
   const raw = safeGet(key, warnings);
   if (raw === null) return [];
@@ -141,6 +160,7 @@ function restoreAll(previous) {
     restoreValue(STORAGE_KEY, previous.sessions),
     restoreValue(FINANCE_STORAGE_KEY, previous.finance),
     restoreValue(IMPORT_LOG_KEY, previous.log),
+    restoreValue(ACCOUNT_COSTS_KEY, previous.accountCosts ?? null),
     restoreValue(LAST_BACKUP_KEY, previous.backup)
   ];
   return results.every(Boolean);
@@ -171,6 +191,7 @@ export function loadState() {
   const warnings = [];
   recoverInterruptedRestore(warnings);
   state.importLog = loadStoredImportLog(warnings);
+  state.accountCosts = loadStoredAccountCosts(warnings);
   let finance = loadStoredArray(FINANCE_STORAGE_KEY, 'Финансовые операции', financeRecordError, warnings, 'finance');
   let sessions = loadStoredArray(STORAGE_KEY, 'Сессии', sessionRecordError, warnings, 'sessions');
   finance = dedupeById(finance, 'Финансовые операции', warnings, safeGet(FINANCE_STORAGE_KEY, warnings), 'finance');
@@ -223,6 +244,16 @@ export function saveFinance() {
   }
 }
 
+export function saveAccountCosts(next) {
+  if (!checkRevision()) return false;
+  const previous = state.accountCosts;
+  const json = JSON.stringify(next);
+  if (!writeRaw(ACCOUNT_COSTS_KEY, json)) { state.accountCosts = previous; return false; }
+  state.accountCosts = next;
+  bumpRevision();
+  return true;
+}
+
 function appendLogEntry(entry) {
   if (!flushPendingQuarantine('import-log')) return false;
   if (!checkRevision()) return false;
@@ -264,6 +295,7 @@ export function replaceFromBackup(next, exportedAt) {
       sessions: localStorage.getItem(STORAGE_KEY),
       finance: localStorage.getItem(FINANCE_STORAGE_KEY),
       log: localStorage.getItem(IMPORT_LOG_KEY),
+      accountCosts: localStorage.getItem(ACCOUNT_COSTS_KEY),
       backup: localStorage.getItem(LAST_BACKUP_KEY)
     };
   } catch (error) { throw new Error('Нет доступа к локальному хранилищу: ' + (error.message || error)); }
@@ -276,6 +308,7 @@ export function replaceFromBackup(next, exportedAt) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next.sessions));
     localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify(next.finance));
     localStorage.setItem(IMPORT_LOG_KEY, JSON.stringify(next.importLog));
+    localStorage.setItem(ACCOUNT_COSTS_KEY, JSON.stringify(next.accountCosts || {}));
     localStorage.setItem(LAST_BACKUP_KEY, exportedAt || new Date().toISOString());
     localStorage.setItem(RESTORE_JOURNAL_KEY, JSON.stringify({ previous, committed: true }));
     try { localStorage.removeItem(RESTORE_JOURNAL_KEY); } catch (error) {}
@@ -289,6 +322,7 @@ export function replaceFromBackup(next, exportedAt) {
   state.sessions = next.sessions;
   state.finance = next.finance;
   state.importLog = next.importLog;
+  state.accountCosts = next.accountCosts || {};
   savedSessionsSnapshot = JSON.stringify(state.sessions);
   savedFinanceSnapshot = JSON.stringify(state.finance);
   bumpRevision();

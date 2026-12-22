@@ -1,5 +1,5 @@
-import core from '../core.js';
-import { state } from '../store.js';
+import core from '../core.js?v=4';
+import { state } from '../store.js?v=2';
 import { money, usdMoney, escapeHtml, pluralRu, emptyState } from '../ui.js';
 import { renderDashboardTrendSvg } from '../charts.js';
 import { groupBy, displayMap } from '../selectors.js';

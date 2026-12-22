@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="preload" href="./fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./styles.css?v=4">
+<link rel="stylesheet" href="./styles.css?v=5">
 <script data-goatcounter="https://rentledger.goatcounter.com/count" async src="./goatcounter-count.js"></script>
 </head>
 <body>
@@ -174,7 +174,35 @@
  <div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал изменений</h2><div class="sub">Импорт, удаление и восстановление записей в этом браузере.</div><div id="importLogContent" class="empty"><span class="empty-title">Изменений пока нет</span></div></div></section>
 </main>
 </div></div><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<script type="module" src="./app.js?v=6"></script>
+<dialog id="accountCostDialog" class="account-cost-dialog" aria-labelledby="accountCostTitle" aria-describedby="accountCostDesc">
+ <div class="account-cost-head">
+  <div><h2 id="accountCostTitle">Стоимость игр</h2><div class="sub" id="accountCostSubtitle"></div></div>
+  <button class="account-cost-close" id="accountCostClose" type="button" aria-label="Закрыть окно стоимости">×</button>
+ </div>
+ <div class="account-cost-body">
+  <p class="sub" id="accountCostDesc">Необязательные данные для расчёта окупаемости. Указывайте ту сумму, которую вы заплатили за игры или аккаунт. Здесь только игры, которые уже встречаются в сессиях этого аккаунта. Всё хранится только в этом браузере.</p>
+  <div class="account-cost-total">
+   <label for="accountCostTotal">Общая стоимость аккаунта, ₽</label>
+   <div class="account-cost-total-line">
+    <input id="accountCostTotal" class="account-cost-input account-cost-total-input" type="text" inputmode="decimal" autocomplete="off" placeholder="Не указана">
+    <span class="sub account-cost-total-hint">Если указана — используется для окупаемости аккаунта. Если пуста — считаем суммой по играм.</span>
+   </div>
+  </div>
+  <div class="account-cost-games-head">
+   <strong>Стоимость игр</strong>
+   <div class="sub" id="accountCostGamesMeta">Только игры из сессий аккаунта.</div>
+  </div>
+  <div id="accountCostGames"></div>
+  <div class="account-cost-summary" id="accountCostSummary" aria-live="polite"></div>
+  <div class="account-cost-error" id="accountCostError" role="alert" hidden></div>
+  <div class="account-cost-actions">
+   <button class="button button-primary" id="accountCostSave" type="button">Сохранить</button>
+   <button class="button" id="accountCostCancel" type="button">Отмена</button>
+   <button class="link-button account-cost-clear" id="accountCostClear" type="button">Очистить поля</button>
+  </div>
+ </div>
+</dialog>
+<script type="module" src="./app.js?v=7"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

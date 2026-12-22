@@ -1,8 +1,10 @@
-import core from '../core.js';
-import { state } from '../store.js';
-import { money, escapeHtml, emptyState } from '../ui.js';
+import core from '../core.js?v=4';
+import { state, saveAccountCosts } from '../store.js?v=2';
+import { money, escapeHtml, emptyState, showToast } from '../ui.js';
+import { emitDataChanged } from '../events.js';
+import { trackEvent } from '../analytics.js';
 import { renderAccountMonthlyChart } from '../charts.js';
-import { buildAccountStats } from '../selectors.js';
+import { buildAccountStats, buildAccountPayback } from '../selectors.js?v=2';
 
 const {
   RUB_PER_MINUTE, accountKey, normalizeGame, gameKey, parseDateTime, formatDateTime,
@@ -13,7 +15,7 @@ const expandedAccounts = new Set();
 
 // Period-scoped account rows. Every all-time account stays in the list (with zeroes when idle),
 // so account↔sessions links still find the account while the global period is narrow.
-export function buildAccountRows(sessions, periodMode = '30d', now = new Date()) {
+export function buildAccountRows(sessions, periodMode = '30d', now = new Date(), accountCosts = {}) {
   const period = getPeriodRange(periodMode, now);
   const periodRows = sessions.filter(row => isInPeriod(row.startedAt, period));
   const periodTotals = periodRows.reduce((sum, row) => sum + Number(row.duration || 0) * RUB_PER_MINUTE, 0);
@@ -41,9 +43,22 @@ export function buildAccountRows(sessions, periodMode = '30d', now = new Date())
       gameMap.set(gameMapKey, current);
     });
     const games = [...gameMap.values()].sort((a, b) => b.income - a.income);
+    const allGameMap = new Map();
+    allRows.forEach(row => {
+      const gameMapKey = gameKey(row.game);
+      const current = allGameMap.get(gameMapKey) || {
+        key: gameMapKey, name: gameDisplay.get(gameMapKey) || normalizeGame(row.game) || 'Без названия', count: 0, minutes: 0, income: 0
+      };
+      current.count++;
+      current.minutes += Number(row.duration || 0);
+      current.income += Number(row.duration || 0) * RUB_PER_MINUTE;
+      allGameMap.set(gameMapKey, current);
+    });
+    const allGames = [...allGameMap.values()].sort((a, b) => b.income - a.income || a.name.localeCompare(b.name, 'ru'));
+    const payback = buildAccountPayback(allGames, accountCosts?.[key]);
     const count = Number(stats.count) || 0, minutes = Number(stats.minutes) || 0, income = Number(stats.income) || 0;
     return {
-      name, count, minutes, income, games, rows, lastAt: last?.startedAt || '',
+      name, count, minutes, income, games, allGames, payback, rows, lastAt: last?.startedAt || '',
       average: count ? minutes / count : 0,
       averageIncome: count ? income / count : 0,
       share: periodTotals ? income / periodTotals * 100 : 0,
@@ -51,9 +66,172 @@ export function buildAccountRows(sessions, periodMode = '30d', now = new Date())
   }).sort((a, b) => b.income - a.income || b.minutes - a.minutes || a.name.localeCompare(b.name, 'ru'));
 }
 
+function paybackPercent(value) {
+  if (value === null || value === undefined) return '—';
+  return value.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%';
+}
+function paybackWidth(value) {
+  return Math.max(0, Math.min(100, Number(value) || 0)).toFixed(2);
+}
+function paybackChip(item) {
+  const p = item.payback;
+  if (p.cost === null) return '';
+  const text = p.fully ? 'Окупился' : 'Окупаемость ' + paybackPercent(p.percent) + (p.partial ? ' · частично' : '');
+  return '<span class="account-payback-chip' + (p.fully ? ' is-paid' : '') + (p.partial ? ' is-partial' : '') + '">' + text + '</span>';
+}
+function accountPaybackHtml(item) {
+  const p = item.payback;
+  const button = '<button class="button button-quiet account-payback-edit" type="button" data-account-costs="' + escapeHtml(item.name) + '" aria-haspopup="dialog" aria-controls="accountCostDialog">' + (p.cost === null ? 'Указать стоимость' : 'Изменить') + '</button>';
+  const head = '<div class="account-detail-section-head"><strong>Окупаемость аккаунта <span class="account-payback-period">· за всё время</span></strong>' + button + '</div>';
+  if (p.cost === null) {
+    return '<div class="account-detail-section account-payback-section">' + head +
+      '<div class="account-payback-empty"><p class="sub">Необязательно: укажите стоимость игр, чтобы видеть, сколько вложений уже вернулось. Стоимость здесь — то, что вы заплатили за игры или аккаунт, а не рыночная цена.</p>' +
+      '<p class="sub">Начислено за всё время: ' + money(p.allEarned) + '. Стоимость аккаунта и игр пока не указана.</p></div></div>';
+  }
+  let sourceNote;
+  if (p.costSource === 'account') sourceNote = 'Общая стоимость аккаунта: ' + money(p.cost) + '. Начисления учтены по всем сессиям аккаунта за всё время.';
+  else if (p.partial) sourceNote = 'Стоимость — сумма по заполненным играм: учтено ' + p.covered + ' из ' + p.total + '. Расчёт неполный: начисления также только по этим играм.';
+  else sourceNote = 'Стоимость — сумма по играм. Начисления учтены за всё время.';
+  const gamesHtml = p.games.map(game => {
+    const filled = game.cost !== null;
+    return '<div class="account-payback-game' + (filled ? '' : ' is-empty') + (filled && game.income >= game.cost ? ' is-paid' : '') + '">' +
+      '<div class="account-payback-game-head"><span class="account-payback-game-name">' + escapeHtml(game.name) + '</span><strong>' + (filled ? paybackPercent(game.percent) : '—') + '</strong></div>' +
+      '<div class="account-payback-game-meta">' + (filled ? 'Вложено ' + money(game.cost) + ' · начислено ' + money(game.income) : 'Стоимость не указана · начислено ' + money(game.income)) + '</div>' +
+      (filled ? '<div class="account-payback-bar"><span style="width:' + paybackWidth(game.percent) + '%"></span></div>' : '') +
+      '</div>';
+  }).join('');
+  const remainingLabel = p.fully ? 'Сверх стоимости' : 'Осталось вернуть';
+  const remaining = p.fully ? p.earned - p.cost : p.remaining;
+  return '<div class="account-detail-section account-payback-section">' + head +
+    '<div class="account-payback-summary"><div class="account-payback-progress"><div class="account-payback-progress-head"><span>Возврат вложений</span><strong>' + paybackPercent(p.percent) + '</strong></div>' +
+    '<div class="account-payback-track" role="progressbar" aria-label="Окупаемость аккаунта" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(Math.max(0, Math.min(100, p.percent))) + '" aria-valuetext="' + escapeHtml(paybackPercent(p.percent)) + '"><span style="width:' + paybackWidth(p.percent) + '%"></span></div>' +
+    (p.fully ? '<span class="account-payback-status">Окупился</span>' : '') + '</div>' +
+    '<div class="account-payback-numbers"><div><small>Вложено</small><strong>' + money(p.cost) + '</strong></div><div><small>Вернулось</small><strong>' + money(p.earned) + '</strong></div><div><small>' + remainingLabel + '</small><strong>' + money(remaining) + '</strong></div></div></div>' +
+    '<p class="account-payback-source' + (p.partial ? ' is-partial' : '') + '">' + escapeHtml(sourceNote) + '</p>' +
+    '<div class="account-payback-games"><div class="account-payback-games-title">По играм</div>' + gamesHtml + '</div></div>';
+}
+
+function accountGamesForCosts(accountName) {
+  const key = accountKey(accountName);
+  const map = new Map();
+  state.sessions.forEach(row => {
+    if (accountKey(row.account) !== key) return;
+    const gameId = gameKey(row.game);
+    if (!gameId) return;
+    const current = map.get(gameId) || { key: gameId, name: normalizeGame(row.game), income: 0 };
+    current.income += Number(row.duration || 0) * RUB_PER_MINUTE;
+    map.set(gameId, current);
+  });
+  return [...map.values()].sort((a, b) => b.income - a.income || a.name.localeCompare(b.name, 'ru'));
+}
+
+let accountCostsAccountKey = '';
+let accountCostsDialogReady = false;
+
+function parseAccountCostRaw(raw) {
+  const value = String(raw ?? '').replace(/\u00a0/g, ' ').trim();
+  if (!value) return null;
+  const normalized = value.replace(/\s/g, '').replace(/₽/g, '').replace(/руб(?:\.|лей|ля)?$/i, '').replace(',', '.');
+  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return NaN;
+  const number = Number(normalized);
+  return Number.isFinite(number) && number > 0 ? Math.round(number * 100) / 100 : NaN;
+}
+function accountCostInputValue(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? String(number).replace('.', ',') : '';
+}
+function updateAccountCostSummary() {
+  const total = parseAccountCostRaw(document.getElementById('accountCostTotal').value);
+  const inputs = [...document.querySelectorAll('#accountCostGames [data-account-cost-game]')];
+  let sum = 0, filled = 0, invalid = 0;
+  inputs.forEach(input => {
+    const cost = parseAccountCostRaw(input.value);
+    if (Number.isNaN(cost)) invalid++;
+    else if (cost !== null) { sum += cost; filled++; }
+  });
+  let text = 'Сумма по играм: ' + money(sum) + ' · заполнено ' + filled + ' из ' + inputs.length;
+  if (Number.isNaN(total)) text += ' · общая стоимость — проверьте число';
+  else if (total !== null) text += ' · для аккаунта используется общая стоимость ' + money(total);
+  else if (filled === inputs.length && filled > 0) text += ' · это и будет стоимостью аккаунта';
+  if (invalid) text += ' · в заполненных полях есть ошибки';
+  document.getElementById('accountCostSummary').textContent = text;
+}
+function bindAccountCostDialog() {
+  if (accountCostsDialogReady || typeof document === 'undefined') return;
+  const dialog = document.getElementById('accountCostDialog');
+  if (!dialog) return;
+  accountCostsDialogReady = true;
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  document.getElementById('accountCostClose').addEventListener('click', () => dialog.close());
+  document.getElementById('accountCostCancel').addEventListener('click', () => dialog.close());
+  document.getElementById('accountCostSave').addEventListener('click', saveAccountCostDialog);
+  document.getElementById('accountCostClear').addEventListener('click', () => {
+    document.getElementById('accountCostTotal').value = '';
+    document.querySelectorAll('#accountCostGames [data-account-cost-game]').forEach(input => { input.value = ''; });
+    document.getElementById('accountCostError').hidden = true;
+    updateAccountCostSummary();
+  });
+  dialog.addEventListener('input', () => {
+    document.getElementById('accountCostError').hidden = true;
+    updateAccountCostSummary();
+  });
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.matches('input')) { event.preventDefault(); saveAccountCostDialog(); }
+  });
+}
+function openAccountCostDialog(accountName) {
+  bindAccountCostDialog();
+  const dialog = document.getElementById('accountCostDialog');
+  if (!dialog) return;
+  const key = accountKey(accountName);
+  const canonical = state.sessions.find(row => accountKey(row.account) === key)?.account || accountName;
+  const games = accountGamesForCosts(canonical);
+  if (!games.length) return;
+  accountCostsAccountKey = key;
+  const data = state.accountCosts?.[key] || {};
+  document.getElementById('accountCostSubtitle').textContent = 'Аккаунт: ' + canonical;
+  document.getElementById('accountCostTotal').value = data.accountCost ? accountCostInputValue(data.accountCost) : '';
+  document.getElementById('accountCostGamesMeta').textContent = 'Только игры из сессий аккаунта: ' + games.length + '.';
+  document.getElementById('accountCostGames').innerHTML = games.map((game, index) => {
+    const id = 'accountCostGame' + index;
+    const value = data.games?.[game.key];
+    return '<div class="account-cost-game">' +
+      '<label class="account-cost-game-label" for="' + id + '">' + escapeHtml(game.name) + '<small>начислено за всё время: ' + money(game.income) + '</small></label>' +
+      '<span class="account-cost-money"><input class="account-cost-input" id="' + id + '" type="text" inputmode="decimal" autocomplete="off" placeholder="не указана" data-account-cost-game="' + escapeHtml(game.key) + '" data-account-cost-name="' + escapeHtml(game.name) + '" aria-label="Стоимость игры ' + escapeHtml(game.name) + ', рублей" value="' + escapeHtml(accountCostInputValue(value)) + '"><span class="account-cost-currency" aria-hidden="true">₽</span></span>' +
+      '</div>';
+  }).join('');
+  document.getElementById('accountCostError').hidden = true;
+  document.getElementById('accountCostError').textContent = '';
+  updateAccountCostSummary();
+  if (!dialog.open) dialog.showModal();
+  document.getElementById('accountCostTotal').focus();
+}
+function saveAccountCostDialog() {
+  if (!accountCostsAccountKey) return;
+  const errors = [];
+  const total = parseAccountCostRaw(document.getElementById('accountCostTotal').value);
+  if (Number.isNaN(total)) errors.push('Общая стоимость аккаунта: введите число больше нуля или оставьте поле пустым.');
+  const games = {};
+  document.querySelectorAll('#accountCostGames [data-account-cost-game]').forEach(input => {
+    const cost = parseAccountCostRaw(input.value);
+    if (Number.isNaN(cost)) errors.push('Стоимость игры «' + (input.dataset.accountCostName || '') + '»: введите число больше нуля или оставьте поле пустым.');
+    else if (cost !== null) games[input.dataset.accountCostGame] = cost;
+  });
+  const errorNode = document.getElementById('accountCostError');
+  if (errors.length) { errorNode.textContent = errors.slice(0, 3).join(' '); errorNode.hidden = false; return; }
+  const next = { ...(state.accountCosts || {}) };
+  if (total === null && !Object.keys(games).length) delete next[accountCostsAccountKey];
+  else next[accountCostsAccountKey] = { accountCost: total, games };
+  if (!saveAccountCosts(next)) { errorNode.textContent = 'Не удалось сохранить стоимость. Попробуйте ещё раз.'; errorNode.hidden = false; return; }
+  document.getElementById('accountCostDialog').close();
+  showToast(total === null && !Object.keys(games).length ? 'Стоимость игр очищена' : 'Стоимость игр сохранена', undefined, undefined, 'success');
+  trackEvent('account-costs-saved');
+  emitDataChanged();
+}
+
 export function renderAccounts(now = new Date()) {
   const periodMode = document.getElementById('globalPeriod')?.value || '30d';
-  const accountRows = buildAccountRows(state.sessions, periodMode, now);
+  const accountRows = buildAccountRows(state.sessions, periodMode, now, state.accountCosts);
   const holder = document.getElementById('accountsContent');
   if (!accountRows.length) {
     holder.innerHTML = '<div class="card empty">' + emptyState('Пока нет аккаунтов', 'Импортируйте сессии на вкладке «Сессии» — они появятся здесь автоматически.') + '</div>';
@@ -104,14 +282,14 @@ export function renderAccounts(now = new Date()) {
       '<div class="account-detail-metrics"><div><small>Начислено ' + detailPeriodLabel + '</small><strong>' + money(item.income) + '</strong></div><div><small>Доля начислений</small><strong>' +
       item.share.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%</strong></div><div><small>Средняя продолжительность</small><strong>' +
       item.average.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' мин.</strong></div><div><small>Уникальных игр</small><strong>' +
-      item.games.length.toLocaleString('ru-RU') + '</strong></div></div><div class="account-detail-section"><strong>Динамика начислений по месяцам</strong><div class="sub">' +
+      item.games.length.toLocaleString('ru-RU') + '</strong></div></div>' + accountPaybackHtml(item) + '<div class="account-detail-section"><strong>Динамика начислений по месяцам</strong><div class="sub">' +
       trendHint + '</div>' + monthlyChart + '</div><div class="account-detail-section"><strong>Статистика игр ' + detailPeriodLabel + '</strong>' +
       (gameRows || '<p class="sub">Нет данных об играх.</p>') + '</div><div class="account-detail-section"><div class="account-detail-section-head"><strong>Последние сессии</strong>' +
       '<button class="link-button" type="button" data-account-sessions="' + escapeHtml(item.name) + '" aria-label="Все сессии аккаунта ' + escapeHtml(item.name) + '">Все сессии аккаунта →</button></div>' +
       sessionsHtml + '</div></section>' : '';
 
     return '<article class="account-row premium-account-card' + (expanded ? ' expanded' : '') + '" data-account-card="' + escapeHtml(item.name) + '">' +
-      '<div class="premium-account-head"><div class="account-identity"><h2>' + escapeHtml(item.name) + '</h2><span class="sub">Последняя сессия · ' +
+      '<div class="premium-account-head"><div class="account-identity"><h2>' + escapeHtml(item.name) + '</h2>' + paybackChip(item) + '<span class="sub">Последняя сессия · ' +
       (item.lastAt ? escapeHtml(formatDateTime(item.lastAt)) : 'нет данных') + '</span></div></div>' +
       '<div class="premium-account-primary"><div class="premium-account-stat premium-income"><small>Начислено</small><strong>' + money(item.income) + '</strong></div>' +
       '<div class="premium-account-stat"><small>Сессии</small><strong>' + item.count.toLocaleString('ru-RU') + '</strong></div>' +
@@ -129,6 +307,7 @@ export function renderAccounts(now = new Date()) {
     if (expandedAccounts.has(name)) expandedAccounts.delete(name); else expandedAccounts.add(name);
     renderAccounts();
   }));
+  holder.querySelectorAll('[data-account-costs]').forEach(button => button.addEventListener('click', () => openAccountCostDialog(button.getAttribute('data-account-costs'))));
 }
 
 export function clearExpandedAccounts() { expandedAccounts.clear(); }
