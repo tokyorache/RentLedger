@@ -76,7 +76,7 @@ function paybackWidth(value) {
 function paybackChip(item) {
   const p = item.payback;
   if (p.cost === null) return '';
-  const text = p.fully ? 'Окупился' : 'Окупаемость ' + paybackPercent(p.percent) + (p.partial ? ' · частично' : '');
+  const text = p.cost === 0 ? 'Без вложений' : (p.fully ? 'Окупился' : 'Окупаемость ' + paybackPercent(p.percent) + (p.partial ? ' · частично' : ''));
   return '<span class="account-payback-chip' + (p.fully ? ' is-paid' : '') + (p.partial ? ' is-partial' : '') + '">' + text + '</span>';
 }
 function accountPaybackHtml(item) {
@@ -89,7 +89,7 @@ function accountPaybackHtml(item) {
       '<p class="sub">Начислено за всё время: ' + money(p.allEarned) + '. Стоимость аккаунта и игр пока не указана.</p></div></div>';
   }
   let sourceNote;
-  if (p.costSource === 'account') sourceNote = 'Общая стоимость аккаунта: ' + money(p.cost) + '. Начисления учтены по всем сессиям аккаунта за всё время.';
+  if (p.costSource === 'account') sourceNote = p.cost === 0 ? 'Общая стоимость аккаунта: 0 ₽ — вложений нет. Начисления учтены по всем сессиям аккаунта за всё время.' : 'Общая стоимость аккаунта: ' + money(p.cost) + '. Начисления учтены по всем сессиям аккаунта за всё время.';
   else if (p.partial) sourceNote = 'Стоимость — сумма по заполненным играм: учтено ' + p.covered + ' из ' + p.total + '. Расчёт неполный: начисления также только по этим играм.';
   else sourceNote = 'Стоимость — сумма по играм. Начисления учтены за всё время.';
   const gamesHtml = p.games.map(game => {
@@ -103,9 +103,9 @@ function accountPaybackHtml(item) {
   const remainingLabel = p.fully ? 'Сверх стоимости' : 'Осталось вернуть';
   const remaining = p.fully ? p.earned - p.cost : p.remaining;
   return '<div class="account-detail-section account-payback-section">' + head +
-    '<div class="account-payback-summary"><div class="account-payback-progress"><div class="account-payback-progress-head"><span>Возврат вложений</span><strong>' + paybackPercent(p.percent) + '</strong></div>' +
-    '<div class="account-payback-track" role="progressbar" aria-label="Окупаемость аккаунта" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(Math.max(0, Math.min(100, p.percent))) + '" aria-valuetext="' + escapeHtml(paybackPercent(p.percent)) + '"><span style="width:' + paybackWidth(p.percent) + '%"></span></div>' +
-    (p.fully ? '<span class="account-payback-status">Окупился</span>' : '') + '</div>' +
+    '<div class="account-payback-summary">' + (p.cost === 0
+      ? '<div class="account-payback-progress"><div class="account-payback-progress-head"><span>Возврат вложений</span><strong>Без вложений</strong></div><p class="sub">Стоимость аккаунта 0 ₽ — окупать нечего, все начисления сверх стоимости.</p></div>'
+      : '<div class="account-payback-progress"><div class="account-payback-progress-head"><span>Возврат вложений</span><strong>' + paybackPercent(p.percent) + '</strong></div><div class="account-payback-track" role="progressbar" aria-label="Окупаемость аккаунта" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(Math.max(0, Math.min(100, p.percent))) + '" aria-valuetext="' + escapeHtml(paybackPercent(p.percent)) + '"><span style="width:' + paybackWidth(p.percent) + '%"></span></div>' + (p.fully ? '<span class="account-payback-status">Окупился</span>' : '') + '</div>') +
     '<div class="account-payback-numbers"><div><small>Вложено</small><strong>' + money(p.cost) + '</strong></div><div><small>Вернулось</small><strong>' + money(p.earned) + '</strong></div><div><small>' + remainingLabel + '</small><strong>' + money(remaining) + '</strong></div></div></div>' +
     '<p class="account-payback-source' + (p.partial ? ' is-partial' : '') + '">' + escapeHtml(sourceNote) + '</p>' +
     '<div class="account-payback-games"><div class="account-payback-games-title">По играм</div>' + gamesHtml + '</div></div>';
@@ -128,20 +128,20 @@ function accountGamesForCosts(accountName) {
 let accountCostsAccountKey = '';
 let accountCostsDialogReady = false;
 
-function parseAccountCostRaw(raw) {
+function parseAccountCostRaw(raw, allowZero = false) {
   const value = String(raw ?? '').replace(/\u00a0/g, ' ').trim();
   if (!value) return null;
   const normalized = value.replace(/\s/g, '').replace(/₽/g, '').replace(/руб(?:\.|лей|ля)?$/i, '').replace(',', '.');
   if (!/^\d+(?:\.\d+)?$/.test(normalized)) return NaN;
   const number = Number(normalized);
-  return Number.isFinite(number) && number > 0 ? Math.round(number * 100) / 100 : NaN;
+  return Number.isFinite(number) && (allowZero ? number >= 0 : number > 0) ? Math.round(number * 100) / 100 : NaN;
 }
 function accountCostInputValue(value) {
   const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? String(number).replace('.', ',') : '';
+  return Number.isFinite(number) && number >= 0 ? String(number).replace('.', ',') : '';
 }
 function updateAccountCostSummary() {
-  const total = parseAccountCostRaw(document.getElementById('accountCostTotal').value);
+  const total = parseAccountCostRaw(document.getElementById('accountCostTotal').value, true);
   const inputs = [...document.querySelectorAll('#accountCostGames [data-account-cost-game]')];
   let sum = 0, filled = 0, invalid = 0;
   inputs.forEach(input => {
@@ -190,7 +190,7 @@ function openAccountCostDialog(accountName) {
   accountCostsAccountKey = key;
   const data = state.accountCosts?.[key] || {};
   document.getElementById('accountCostSubtitle').textContent = 'Аккаунт: ' + canonical;
-  document.getElementById('accountCostTotal').value = data.accountCost ? accountCostInputValue(data.accountCost) : '';
+  document.getElementById('accountCostTotal').value = data.accountCost === null || data.accountCost === undefined ? '' : accountCostInputValue(data.accountCost);
   document.getElementById('accountCostGamesMeta').textContent = 'Только игры из сессий аккаунта: ' + games.length + '.';
   document.getElementById('accountCostGames').innerHTML = games.map((game, index) => {
     const id = 'accountCostGame' + index;
@@ -209,8 +209,8 @@ function openAccountCostDialog(accountName) {
 function saveAccountCostDialog() {
   if (!accountCostsAccountKey) return;
   const errors = [];
-  const total = parseAccountCostRaw(document.getElementById('accountCostTotal').value);
-  if (Number.isNaN(total)) errors.push('Общая стоимость аккаунта: введите число больше нуля или оставьте поле пустым.');
+  const total = parseAccountCostRaw(document.getElementById('accountCostTotal').value, true);
+  if (Number.isNaN(total)) errors.push('Общая стоимость аккаунта: введите число 0 или больше либо оставьте поле пустым.');
   const games = {};
   document.querySelectorAll('#accountCostGames [data-account-cost-game]').forEach(input => {
     const cost = parseAccountCostRaw(input.value);

@@ -436,7 +436,7 @@
       const entry = { accountCost: null, games: {} };
       if (raw.accountCost !== undefined && raw.accountCost !== null && raw.accountCost !== '') {
         const n = Number(raw.accountCost);
-        if (!Number.isFinite(n) || n <= 0) errors.push('Стоимость игр, аккаунт «' + account + '»: общая стоимость должна быть положительным числом.');
+        if (!Number.isFinite(n) || n < 0) errors.push('Стоимость игр, аккаунт «' + account + '»: общая стоимость должна быть числом не меньше нуля.');
         else entry.accountCost = Math.round(n * 100) / 100;
       }
       if (raw.games !== undefined) {

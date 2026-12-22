@@ -54,14 +54,15 @@ export function buildAccountPayback(allGames, costData = {}) {
   });
   const gameCostTotal = games.reduce((sum, game) => sum + (game.cost ?? 0), 0);
   const covered = games.filter(game => game.cost !== null).length;
-  const accountCostNumber = Number(costData?.accountCost);
-  const accountCost = Number.isFinite(accountCostNumber) && accountCostNumber > 0 ? accountCostNumber : null;
+  const rawAccountCost = costData?.accountCost;
+  const accountCostNumber = rawAccountCost === null || rawAccountCost === undefined || rawAccountCost === '' ? NaN : Number(rawAccountCost);
+  const accountCost = Number.isFinite(accountCostNumber) && accountCostNumber >= 0 ? accountCostNumber : null;
   const costSource = accountCost !== null ? 'account' : (gameCostTotal > 0 ? 'games' : null);
   const counted = costSource === 'account' ? games : games.filter(game => game.cost !== null);
   const earned = counted.reduce((sum, game) => sum + game.income, 0);
   const allEarned = games.reduce((sum, game) => sum + game.income, 0);
   const cost = costSource === 'account' ? accountCost : (costSource === 'games' ? gameCostTotal : null);
-  const percent = cost === null ? null : earned / cost * 100;
+  const percent = cost === null || cost === 0 ? null : earned / cost * 100;
   return {
     games, accountCost, gameCostTotal, cost, costSource, earned, allEarned, percent,
     remaining: cost === null ? null : Math.max(cost - earned, 0),

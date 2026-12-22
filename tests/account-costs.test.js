@@ -26,6 +26,18 @@ test('account costs: validateAccountCosts нормализует ключи и �
   assert.equal(bad.ok, false);
 });
 
+test('account costs: нулевая общая стоимость аккаунта разрешена и означает «без вложений»', () => {
+  const check = core.validateAccountCosts({ Demo: { accountCost: 0, games: { 'Dota 2': 100 } } });
+  assert.equal(check.ok, true);
+  assert.equal(check.value.demo.accountCost, 0);
+  const p = buildAccountPayback([{ key: 'dota 2', name: 'Dota 2', income: 100 }], { accountCost: 0, games: { 'dota 2': 100 } });
+  assert.equal(p.costSource, 'account');
+  assert.equal(p.cost, 0);
+  assert.equal(p.earned, 100);
+  assert.equal(p.percent, null);
+  assert.equal(p.fully, true);
+});
+
 test('account costs: buildAccountPayback — общая стоимость аккаунта приоритетнее суммы по играм', () => {
   const games = [
     { key: 'dota 2', name: 'Dota 2', income: 100 },
