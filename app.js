@@ -1,6 +1,6 @@
 // Контроллер приложения: навигация, действия пользователя и оркестрация рендера.
 // Представления не вызывают друг друга; после изменения данных они шлют DATA_CHANGED.
-import core from './core.js?v=2';
+import core from './core.js?v=3';
 import {
   state, loadState, saveSessions, saveFinance,
   replaceFromBackup, setStorageProblemHandler, setStorageConflictHandler,
@@ -9,7 +9,7 @@ import {
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
 import { renderDashboard } from './views/dashboard.js';
-import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=3';
+import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=4';
 import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js';
 import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=2';
 import { renderDiagnostics } from './views/diagnostics.js';

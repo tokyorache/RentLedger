@@ -173,11 +173,13 @@
   function parseBulk(input) {
     const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     const records = [], errors = [];
+    let doubleTimeRows = 0;
     if (!lines.length) return { records, errors: ['Поле пустое. Вставьте данные из истории использований.'] };
+    const doubleTime = value => /^\d+(?:[.,]\d+)?\s*\(\s*\d+(?:[.,]\d+)?\s*\)\s*(?:мин\.?)?$/i.test(String(value ?? '').replace(/\u00a0/g, ' ').trim());
     const delimiters = ['\t', ';', '|', ','];
     const parseDuration = value => {
       const match = String(value ?? '').replace(/\u00a0/g, ' ').trim()
-        .match(/^(\d+(?:[.,]\d+)?)(?:\s*\(\s*\d+(?:[.,]\d+)?\s*\))?\s*(?:мин\.?)?$/i);
+        .match(/^(\d+(?:[.,]\d+)?)\s*(?:мин\.?)?$/i);
       return match ? Number(match[1].replace(',', '.')) : NaN;
     };
     const headerMap = cells => {
@@ -199,7 +201,6 @@
     }
     const delimiter = header ? header.delimiter : delimiters.find(d => parseDelimitedLine(lines[0], d).length >= 4);
     const add = (dateText, durationRaw, account, game, row) => {
-      const duration = parseDuration(durationRaw);
       const m = String(dateText || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})$/);
       if (!m) { errors.push('Строка ' + row + ': неверный формат даты и времени. Ожидается ГГГГ-ММ-ДД ЧЧ:ММ:СС.'); return; }
       const [, yy, mm, dd, hh, mi, ss] = m;
@@ -208,6 +209,8 @@
         errors.push('Строка ' + row + ': дата или время не существуют.');
         return;
       }
+      if (doubleTime(durationRaw)) { doubleTimeRows++; return; }
+      const duration = parseDuration(durationRaw);
       if (!Number.isFinite(duration) || duration <= 0) { errors.push('Строка ' + row + ': длительность должна быть положительным числом.'); return; }
       if (duration > MAX_SESSION_MINUTES) { errors.push('Строка ' + row + ': длительность больше 30 суток — проверьте значение.'); return; }
       const acc = normalizeAccount(account), gm = normalizeGame(game);
@@ -235,13 +238,15 @@
         }
         add(row[col.date], row[col.duration], row[col.account], row[col.game], i + 1);
       }
-      if (!records.length && !errors.length) errors.push('В файле нет строк использований.');
-      return { records, errors };
+      if (!records.length && !errors.length && !doubleTimeRows) errors.push('В файле нет строк использований.');
+      if (doubleTimeRows) errors.unshift('Строк с двойным временем: ' + doubleTimeRows + '. Отчёт неполный — он разрезает сессии. Сформируйте отчёт за период, который включает сессии целиком.');
+      return { records, errors, blocked: doubleTimeRows > 0 };
     }
     const remainder = lines.length % 4;
     if (remainder) errors.push('После удаления пустых строк осталось ' + lines.length + ' строк. В конце неполный блок из ' + remainder + ' строк.');
     for (let i = 0; i < lines.length - remainder; i += 4) add(lines[i], lines[i + 1], lines[i + 2], lines[i + 3], i / 4 + 1);
-    return { records, errors };
+    if (doubleTimeRows) errors.unshift('Строк с двойным временем: ' + doubleTimeRows + '. Отчёт неполный — он разрезает сессии. Сформируйте отчёт за период, который включает сессии целиком.');
+    return { records, errors, blocked: doubleTimeRows > 0 };
   }
 
   function parseDateTime(value) {
