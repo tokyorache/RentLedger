@@ -1094,3 +1094,14 @@ main{padding-left:calc(clamp(20px,3vw,44px) + var(--safe-left));padding-right:ca
 @media(max-width:365px){
  .mobile-tabbar{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
 }
+
+/* v63: import cards use an explicit action grid instead of flush inline buttons. */
+#bulkImportCard .import-controls,#financeImportCard .import-controls{display:grid;gap:8px;align-items:stretch}
+#bulkImportCard .import-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+#financeImportCard .import-controls{grid-template-columns:repeat(4,minmax(0,1fr))}
+#bulkImportCard .import-controls>*,#financeImportCard .import-controls>*{min-width:0}
+#bulkImportCard .import-controls .sub,#financeImportCard .import-controls .sub{grid-column:1/-1;justify-self:start;margin-top:2px}
+#bulkImportCard .import-controls button,#financeImportCard .import-controls button{min-height:44px;padding:10px 8px;white-space:normal}
+@media(max-width:900px){
+ #bulkImportCard .import-controls,#financeImportCard .import-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

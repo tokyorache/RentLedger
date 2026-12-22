@@ -175,9 +175,31 @@
     const records = [], errors = [];
     if (!lines.length) return { records, errors: ['Поле пустое. Вставьте данные из истории использований.'] };
     const delimiters = ['\t', ';', '|', ','];
-    const delimiter = delimiters.find(d => parseDelimitedLine(lines[0], d).length >= 4);
+    const parseDuration = value => {
+      const match = String(value ?? '').replace(/\u00a0/g, ' ').trim()
+        .match(/^(\d+(?:[.,]\d+)?)(?:\s*\(\s*\d+(?:[.,]\d+)?\s*\))?\s*(?:мин\.?)?$/i);
+      return match ? Number(match[1].replace(',', '.')) : NaN;
+    };
+    const headerMap = cells => {
+      const low = cells.map(x => x.toLocaleLowerCase('ru-RU'));
+      const date = low.findIndex(x => /дата|date|start/.test(x));
+      const duration = low.findIndex((x, i) => i !== date && /мин|длит|duration|minutes|время/.test(x));
+      const account = low.findIndex(x => /аккаунт|логин|account|login/.test(x));
+      const game = low.findIndex(x => /игр|game/.test(x));
+      return date >= 0 && duration >= 0 && account >= 0 && game >= 0 ? { date, duration, account, game } : null;
+    };
+    let header = null, headerIndex = -1;
+    for (let i = 0; i < lines.length && !header; i++) {
+      for (const delimiter of delimiters) {
+        const cells = parseDelimitedLine(lines[i], delimiter);
+        if (cells.length < 4) continue;
+        const ix = headerMap(cells);
+        if (ix) { header = { delimiter, ix }; headerIndex = i; break; }
+      }
+    }
+    const delimiter = header ? header.delimiter : delimiters.find(d => parseDelimitedLine(lines[0], d).length >= 4);
     const add = (dateText, durationRaw, account, game, row) => {
-      const duration = Number(String(durationRaw || '').replace(',', '.'));
+      const duration = parseDuration(durationRaw);
       const m = String(dateText || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})$/);
       if (!m) { errors.push('Строка ' + row + ': неверный формат даты и времени. Ожидается ГГГГ-ММ-ДД ЧЧ:ММ:СС.'); return; }
       const [, yy, mm, dd, hh, mi, ss] = m;
@@ -202,23 +224,17 @@
     };
     if (delimiter) {
       const rows = lines.map(x => parseDelimitedLine(x, delimiter));
-      const head = rows[0].map(x => x.toLocaleLowerCase('ru-RU'));
-      const ix = {
-        date: head.findIndex(x => /дата|время|date|start/.test(x)),
-        duration: head.findIndex(x => /мин|длит|duration|minutes/.test(x)),
-        account: head.findIndex(x => /аккаунт|логин|account|login/.test(x)),
-        game: head.findIndex(x => /игр|game/.test(x))
-      };
-      const hasHeader = Object.values(ix).every(x => x >= 0);
-      const col = hasHeader ? ix : { date: 0, duration: 1, account: 2, game: 3 };
-      rows.slice(hasHeader ? 1 : 0).forEach((row, i) => {
-        const n = i + (hasHeader ? 2 : 1);
+      const col = header ? header.ix : { date: 0, duration: 1, account: 2, game: 3 };
+      for (let i = header ? headerIndex + 1 : 0; i < lines.length; i++) {
+        const row = rows[i];
+        // A copied detailed report may include title/footnote lines around the table.
+        if (header && !/\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4}/.test(row[col.date] || '')) continue;
         if (Math.max(col.date, col.duration, col.account, col.game) >= row.length) {
-          errors.push('Строка ' + n + ': не хватает колонок. Нужны дата, длительность, аккаунт и игра.');
-          return;
+          errors.push('Строка ' + (i + 1) + ': не хватает колонок. Нужны дата, длительность, аккаунт и игра.');
+          continue;
         }
-        add(row[col.date], row[col.duration], row[col.account], row[col.game], n);
-      });
+        add(row[col.date], row[col.duration], row[col.account], row[col.game], i + 1);
+      }
       if (!records.length && !errors.length) errors.push('В файле нет строк использований.');
       return { records, errors };
     }

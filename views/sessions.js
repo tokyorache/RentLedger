@@ -1,4 +1,4 @@
-import core from '../core.js';
+import core from '../core.js?v=2';
 import { state, saveSessions, recordImport, recordChange } from '../store.js';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { emitDataChanged } from '../events.js';
