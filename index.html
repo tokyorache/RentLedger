@@ -64,7 +64,7 @@
 
 <main id="mainContent" tabindex="-1">
 <section id="dashboard" class="section active">
-<div class="heading"><div><h1>Обзор</h1><div class="sub">Сводка по начислениям и выплатам за выбранный период. Начисления — после комиссии 10% за перенос на основной счёт; вывод на карту не учитывается.</div></div></div>
+<div class="heading"><div><h1>Обзор</h1><div class="sub">Сводка по начислениям и выплатам за выбранный период. Начисления — доля владельца 50% от стоимости аренды. 10% комиссия при переносе возвращается при выводе на карту.</div></div></div>
 <div class="card dashboard-onboarding" id="dashboardOnboarding" hidden>
  <div class="dashboard-onboarding-copy">
   <div class="eyebrow">Старт</div>
@@ -77,7 +77,7 @@
  </div>
 </div>
 <div class="grid dashboard-kpis">
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Начислено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span></div><div class="metric">— ₽</div><div class="hint">После комиссии 10% за перенос · вывод на карту не учитывается</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Начислено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span></div><div class="metric">— ₽</div><div class="hint">10% комиссия при переносе возвращается при выводе на карту</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Выплачено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-payout"></use></svg></span></div><div class="metric">Нет данных</div><div class="hint">Заявка обработана + пополнения аккаунтов ($) за период</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Минуты</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="minutesDelta">—</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Сессии</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-list"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="sessionsDelta">—</div></div>
@@ -90,12 +90,12 @@
 
 <section id="sessions" class="section">
   <div class="heading">
-    <div><h1>Сессии</h1><div class="sub">Импорт сессий из RentalGames и журнал записей. Начисления — после комиссии 10% за перенос на основной счёт; вывод на карту не учитывается.</div></div>
+    <div><h1>Сессии</h1><div class="sub">Импорт сессий из RentalGames и журнал записей. Начисления — доля владельца 50% от стоимости аренды. 10% комиссия при переносе возвращается при выводе на карту.</div></div>
   </div>
   <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <div class="card"><div class="metric-label">Сессий</div><div class="metric" id="sessionCount">0</div></div>
     <div class="card"><div class="metric-label">Минут</div><div class="metric" id="sessionMinutes">0</div></div>
-    <div class="card"><div class="metric-label">Начислено</div><div class="metric" id="sessionIncome">0,00 ₽</div><div class="hint">После комиссии 10% за перенос · вывод на карту не учитывается</div></div>
+    <div class="card"><div class="metric-label">Начислено</div><div class="metric" id="sessionIncome">0,00 ₽</div><div class="hint">10% комиссия при переносе возвращается при выводе на карту</div></div>
   </div>
   <div class="card import-card" id="bulkImportCard" style="margin-top:16px">
     <div class="import-card-head"><h2>Импорт сессий</h2><button class="button button-quiet import-toggle" id="bulkImportToggle" type="button" aria-expanded="true" aria-controls="bulkImportCard">Свернуть</button></div>
@@ -129,7 +129,7 @@
 </section>
 
 <section id="accounts" class="section">
-  <div class="heading"><div><h1>Аккаунты</h1><div class="sub">Начисления, сессии и минуты — за выбранный период. Начисления — после комиссии 10% за перенос на основной счёт; вывод на карту не учитывается.</div></div></div>
+  <div class="heading"><div><h1>Аккаунты</h1><div class="sub">Начисления, сессии и минуты — за выбранный период. Начисления — доля владельца 50% от стоимости аренды. 10% комиссия при переносе возвращается при выводе на карту.</div></div></div>
   <div id="accountsContent"></div>
 </section>
 <section id="finance" class="section">
@@ -202,7 +202,7 @@
   </div>
  </div>
 </dialog>
-<script type="module" src="./app.js?v=11"></script>
+<script type="module" src="./app.js?v=12"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

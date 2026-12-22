@@ -1,5 +1,5 @@
 // Производные данные и агрегации. Никакого DOM и записи состояния.
-import core from './core.js?v=6';
+import core from './core.js?v=7';
 
 const { RUB_PER_MINUTE, accountKey, gameKey, normalizeAccount, financeKey } = core;
 
