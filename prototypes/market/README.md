@@ -57,7 +57,7 @@ python3 prototypes/market/collect.py
 
 ### GitHub Actions — общий сбор для сайта
 
-Файл `.github/workflows/market-collect.yml` запускается ежедневно в 08:45 UTC (12:45 Астрахань) и вручную через `workflow_dispatch`.
+Файл `.github/workflows/market-collect.yml` запускается ежедневно в 08:45 UTC (12:45 Астрахань), вручную через `workflow_dispatch`, а также после изменения самого workflow или `collect.py` в `main` (это позволяет сразу проверить сбор).
 
 Workflow: запускает `collect.py` → если `market.json` изменился, создаёт ветку `automation/market-…`, коммит и PR `chore(market): update daily snapshot YYYY-MM-DD` → ждёт обязательные проверки `core-tests` и `pr-title` → вливает PR squash-мержем. Ноутбук в этом не участвует; после merge GitHub Pages отдаёт всем устройствам один и тот же файл.
 
