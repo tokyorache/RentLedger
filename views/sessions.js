@@ -1,4 +1,4 @@
-import core from '../core.js?v=2';
+import core from '../core.js?v=3';
 import { state, saveSessions, recordImport, recordChange } from '../store.js';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { emitDataChanged } from '../events.js';
@@ -183,6 +183,14 @@ export function checkBulk() {
   const newCount=cls.newCount, duplicateCount=cls.duplicateCount, duplicateFlags=cls.duplicateFlags;
   const preview = document.getElementById('bulkPreview');
   const status = document.getElementById('bulkStatus');
+  if (result.blocked) {
+    parsedBatch = []; checkedBulkText = null;
+    status.textContent = 'Отчёт неполный — импорт остановлен';
+    preview.innerHTML = importNotice('error','Отчёт неполный','<p>В отчёте есть двойное время: он захватил только часть сессии. Сформируйте отчёт за период, который включает сессии целиком — тогда в колонке «Время» будет просто полное число минут.</p><ul>' + result.errors.map(error => '<li>' + escapeHtml(error) + '</li>').join('') + '</ul>');
+    preview.style.display = 'block';
+    preview.scrollIntoView?.({block:'nearest'});
+    return;
+  }
   status.textContent = importStatsText({recognized:parsedBatch.length,fresh:newCount,duplicates:duplicateCount,errors:result.errors.length});
   let output = '';
   if (result.errors.length) output += importNotice('error','Ошибки проверки','<ul>' + result.errors.map(error => `<li>${escapeHtml(error)}</li>`).join('') + '</ul>');

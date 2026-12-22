@@ -7,15 +7,16 @@ const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
 test('import UX: пример сессий не содержит данных пользователя', () => {
   assert.ok(!html.includes('yaroslavdem'));
-  assert.match(html, /<textarea id="bulkInput"[^>]*placeholder="Подробный отчет/);
-  assert.match(html, /demo_account/);
-  assert.match(html, /20 \(27\)/);
+  assert.match(html, /<textarea id="bulkInput"[^>]*placeholder="2026-01-26 14:09:28&#10;1&#10;demo_account/);
+  assert.match(html, /demo@example\.com/);
+  assert.match(html, /Grand Theft Auto V \(Epic\)/);
 });
 
 test('import UX: подсказка объясняет вставку «Подробного отчета» и двойное время', () => {
-  assert.match(html, /Вставьте «Подробный отчет» из RentalGames целиком/);
-  assert.match(html, /24 \(30\)/);
-  assert.match(html, /первое значение/);
+  assert.match(html, /Скопируйте «Подробный отчет» из RentalGames целиком/);
+  assert.match(html, /20 \(30\)/);
+  assert.match(html, /не импортируется/);
+  assert.match(html, /включающий сессии целиком/);
 });
 
 test('import UX: кнопки импорта финансов и сессий разложены по сетке с gap', () => {

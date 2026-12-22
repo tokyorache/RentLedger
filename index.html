@@ -99,9 +99,9 @@
   </div>
   <div class="card import-card" id="bulkImportCard" style="margin-top:16px">
     <div class="import-card-head"><h2>Импорт сессий</h2><button class="button button-quiet import-toggle" id="bulkImportToggle" type="button" aria-expanded="true" aria-controls="bulkImportCard">Свернуть</button></div>
-    <div class="sub">Вставьте «Подробный отчет» из RentalGames целиком: заголовок, колонку «Пользователь» и примечания можно не убирать. Из колонки «Время» берётся первое значение: <code>24 (30)</code> — это 24 минуты, попавшие в отчёт. Можно также загрузить CSV/TSV или вставить четыре строки на запись без заголовка.</div>
+    <div class="sub">Скопируйте «Подробный отчет» из RentalGames целиком — он вставляется как есть, по 4 строки на сессию: дата и время, минуты, логин или email, игра. Двойное время вида <code>20 (30)</code> означает, что отчёт захватил только часть сессии: такой отчёт не импортируется. Сформируйте отчёт за период, включающий сессии целиком. Можно также загрузить CSV/TSV.</div>
     <ol class="import-steps" aria-label="Порядок импорта"><li><span aria-hidden="true">1</span>Вставьте данные</li><li><span aria-hidden="true">2</span>Проверьте ошибки и дубликаты</li><li><span aria-hidden="true">3</span>Импортируйте корректные записи</li></ol>
-    <textarea id="bulkInput" rows="12" placeholder="Подробный отчет&#10;Дата&#9;Время&#9;Аккаунт&#9;Игра&#9;Пользователь&#10;2026-01-15 12:10:05&#9;40&#9;demo_account&#9;Dota 2&#9;demo_user&#10;2026-01-15 13:02:44&#9;20 (27)&#9;demo_account&#9;Stardew Valley&#9;" style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted);color:var(--color-text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:var(--font-md);line-height:1.5;resize:vertical"></textarea>
+    <textarea id="bulkInput" rows="12" placeholder="2026-01-26 14:09:28&#10;1&#10;demo_account&#10;LEGO Batman The Videogame&#10;2026-01-27 14:48:11&#10;33&#10;demo@example.com&#10;Grand Theft Auto V (Epic)&#10;2026-01-27 17:18:48&#10;67&#10;demo@example.com&#10;Grand Theft Auto V (Epic)" style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted);color:var(--color-text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:var(--font-md);line-height:1.5;resize:vertical"></textarea>
     <div class="import-controls">
       <input id="sessionImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="sessionFileButton" type="button">Загрузить CSV/TSV</button>
       <button class="period button-primary" id="checkBulk" type="button">Проверить данные</button>
@@ -174,7 +174,7 @@
  <div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал изменений</h2><div class="sub">Импорт, удаление и восстановление записей в этом браузере.</div><div id="importLogContent" class="empty"><span class="empty-title">Изменений пока нет</span></div></div></section>
 </main>
 </div></div><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<script type="module" src="./app.js?v=5"></script>
+<script type="module" src="./app.js?v=6"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

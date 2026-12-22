@@ -166,7 +166,7 @@ test('parseBulk: таблица с заголовком и разделител�
   assert.equal(records[1].startedAt, '2026-12-01 16:00:00');
 });
 
-test('parseBulk: скопированный «Подробный отчет» целиком — преамбула, «Пользователь» и двойное время', () => {
+test('parseBulk: скопированный «Подробный отчет» с преамбулой, заголовком и «Пользователем»', () => {
   const text = [
     'Отчет использования аккаунтов',
     'Подробный отчет',
@@ -175,7 +175,7 @@ test('parseBulk: скопированный «Подробный отчет» ц
     'yy - общее время игровой сессии',
     'Дата\tВремя\tАккаунт\tИгра\tПользователь',
     '2026-12-22 15:57:36\t24\tdemo_account\tDead by Daylight\t',
-    '2026-12-22 16:10:00\t20 (30)\tdemo_account\tBattlefield 2042\tdemo_user',
+    '2026-12-22 16:10:00\t20\tdemo_account\tBattlefield 2042\tdemo_user',
     'Всего: 2',
   ].join('\n');
   const { records, errors } = core.parseBulk(text);
@@ -186,6 +186,33 @@ test('parseBulk: скопированный «Подробный отчет» ц
   assert.equal(records[1].game, 'Battlefield 2042');
   assert.equal(records[1].account, 'demo_account');
   assert.equal(records[1].sourceRow, 8);
+});
+
+test('parseBulk: 4-строчный формат с email и Epic-игрой', () => {
+  const text = [
+    '2026-01-26 14:09:28', '1', 'demo_account', 'LEGO Batman The Videogame',
+    '2026-01-27 14:48:11', '33', 'demo@example.com', 'Grand Theft Auto V (Epic)',
+    '2026-01-27 17:18:48', '67', 'demo@example.com', 'Grand Theft Auto V (Epic)'
+  ].join('\n');
+  const { records, errors, blocked } = core.parseBulk(text);
+  assert.equal(blocked, false);
+  assert.equal(errors.length, 0);
+  assert.equal(records.length, 3);
+  assert.equal(records[1].account, 'demo@example.com');
+  assert.equal(records[2].duration, 67);
+});
+
+test('parseBulk: двойное время — неполный отчёт, импорт блокируется', () => {
+  const text = [
+    '2026-01-26 14:09:28', '1', 'demo_account', 'LEGO Batman The Videogame',
+    '2026-01-27 14:48:11', '33 (180)', 'demo@example.com', 'Grand Theft Auto V (Epic)',
+    '2026-01-27 17:18:48', '67', 'demo@example.com', 'Grand Theft Auto V (Epic)'
+  ].join('\n');
+  const result = core.parseBulk(text);
+  assert.equal(result.blocked, true);
+  assert.ok(result.errors.some(error => /двойным временем/i.test(error)));
+  assert.ok(result.errors.some(error => /включает сессии целиком/i.test(error)));
+  assert.equal(result.records.length, 2);
 });
 
 test('parseBulk: отчёт об ошибках с номером строки, а не общий сбой', () => {
