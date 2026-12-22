@@ -9,3 +9,6 @@ supabase/.temp/
 *.p12
 *.pfx
 *.key
+
+# Local prototype caches
+prototypes/market/__pycache__/
