@@ -1,5 +1,5 @@
 import { escapeHtml, emptyState, money, pluralRu } from '../../ui.js';
-import { buildPurchaseView, steamRubValue } from './purchase-math.js?v=2';
+import { buildPurchaseView, steamRubValue } from './payback-math.js?v=2';
 
 const STORAGE_KEY = 'rg-market-purchase-v1';
 const $ = id => document.getElementById(id);
@@ -169,7 +169,8 @@ function setupChrome() {
   }
   document.querySelectorAll('[data-go]').forEach(button => button.addEventListener('click', () => {
     const target = button.dataset.go;
-    if (target === 'market') { window.location.href = './'; return; }
+    if (target === 'market') { window.location.href = '../market/'; return; }
+    if (target === 'payback') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     try { localStorage.setItem('rg-analytics-active-page', target); } catch (error) {}
     window.location.href = '../../index.html';
   }));
@@ -202,9 +203,9 @@ function setupChrome() {
 async function boot() {
   try {
     const [market, tariffs, steam] = await Promise.all([
-      fetch('data/market.json?v=2', { cache: 'no-store' }).then(response => { if (!response.ok) throw new Error('market ' + response.status); return response.json(); }),
-      fetch('data/tariffs.json?v=2', { cache: 'no-store' }).then(response => { if (!response.ok) throw new Error('tariffs ' + response.status); return response.json(); }),
-      fetch('data/steam-prices.json?v=2', { cache: 'no-store' }).then(response => { if (!response.ok) throw new Error('steam ' + response.status); return response.json(); }),
+      fetch('../market/data/market.json?v=2', { cache: 'no-store' }).then(response => { if (!response.ok) throw new Error('market ' + response.status); return response.json(); }),
+      fetch('../market/data/tariffs.json?v=2', { cache: 'no-store' }).then(response => { if (!response.ok) throw new Error('tariffs ' + response.status); return response.json(); }),
+      fetch('../market/data/steam-prices.json?v=2', { cache: 'no-store' }).then(response => { if (!response.ok) throw new Error('steam ' + response.status); return response.json(); }),
     ]);
     const latest = market.days[market.days.length - 1];
     state.catalog = market.games.map((game, i) => ({ ...game, accounts: latest?.counts?.[i] })).filter(game => game.accounts !== null && game.accounts !== undefined);

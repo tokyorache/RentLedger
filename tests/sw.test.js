@@ -65,11 +65,18 @@ test('SW: HTML auth.html не перезаписывает index.html и офл�
   assert.equal((await navigate(SCOPE + 'missing.html')).type, 'error');
 });
 
-test('SW: прототип «Рынка» и его JSON не перехватываются cache-first', async () => {
+test('SW: прототипы «Рынок»/«Окупаемость» и их JSON не перехватываются cache-first', async () => {
   const worker = loadWorker(async request => new Response('NETWORK ' + request.url));
   let responded = false;
   worker.listeners.fetch[0]({
     request: { url: SCOPE + 'prototypes/market/data/steam-prices.json', mode: 'cors', method: 'GET' },
+    respondWith() { responded = true; },
+    waitUntil() {}
+  });
+  assert.equal(responded, false);
+  responded = false;
+  worker.listeners.fetch[0]({
+    request: { url: SCOPE + 'prototypes/payback/data/tariffs.json', mode: 'cors', method: 'GET' },
     respondWith() { responded = true; },
     waitUntil() {}
   });
