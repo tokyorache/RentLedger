@@ -1,6 +1,6 @@
 import core from '../core.js';
 import { state, getQuarantineEntries } from '../store.js';
-import { escapeHtml } from '../ui.js';
+import { escapeHtml, emptyState } from '../ui.js';
 import { APP_VERSION } from '../version.js';
 import { groupBy, countFinanceDuplicates } from '../selectors.js';
 
@@ -30,7 +30,7 @@ function changeLogResult(x){
 
 export function renderImportLog() {
   const holder = document.getElementById('importLogContent'); if (!holder) return;
-  if (!state.importLog.length) { holder.className='empty'; holder.textContent='Изменений пока нет.'; return; }
+  if (!state.importLog.length) { holder.className='empty'; holder.innerHTML=emptyState('Изменений пока нет','Импорт, удаление и восстановление записей появятся здесь.'); return; }
   const changes=state.importLog.map(x=>({
     when:x.importedAt?new Date(x.importedAt).toLocaleString('ru-RU'):'—',
     event:changeLogEvent(x), result:changeLogResult(x), errors:String(x.errors||0)

@@ -1,6 +1,6 @@
 import core from '../core.js';
 import { state } from '../store.js';
-import { money, usdMoney, escapeHtml, pluralRu } from '../ui.js';
+import { money, usdMoney, escapeHtml, pluralRu, emptyState } from '../ui.js';
 import { renderDashboardTrendSvg } from '../charts.js';
 import { groupBy, displayMap } from '../selectors.js';
 
@@ -66,14 +66,14 @@ export function renderDashboard(){
  };
  const priorValues=keys.map((id,i)=>{if(!period.compare)return 0;const pk=previousKeyAt(i);return pk?(priorBuckets.get(pk)||{income:0,minutes:0,sessions:0})[metricMode]:0;});
  const legend=document.getElementById('chartLegend'),chart=document.getElementById('dashboardChart');
- if(chart)chart.innerHTML=(sessions.length||previous.length)?renderDashboardTrendSvg(data,'Динамика: '+title,'dashboardFill',metricMode,period.compare?priorValues:null):'<div class="empty trend-empty">Нет сессий за выбранный период.</div>';
+ if(chart)chart.innerHTML=(sessions.length||previous.length)?renderDashboardTrendSvg(data,'Динамика: '+title,'dashboardFill',metricMode,period.compare?priorValues:null):'<div class="empty trend-empty">'+emptyState('Нет сессий за выбранный период','Измените период или импортируйте сессии.')+'</div>';
  if(chart){const svg=chart.querySelector('svg');if(svg)svg.setAttribute('aria-describedby','chartRangeSummary chartPeakSummary dashboardChartDescription');}
  const chartDescription=document.getElementById('dashboardChartDescription');
  if(chartDescription)chartDescription.textContent=(sessions.length||previous.length)?title+' по '+(dailyMode?'дням':'месяцам')+': '+data.map(d=>d.label+' — '+(metricMode==='income'?money(d.value):d.value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' '+unit)).join('; '):'';
  if(legend)legend.innerHTML=(sessions.length||previous.length)?'<span class="legend-item"><i class="legend-swatch"></i>Текущий период</span>'+(period.compare?'<span class="legend-item"><i class="legend-swatch prior"></i>Предыдущий период</span>':''):'';
  const peak=data.reduce((a,b)=>b.value>a.value?b:a,{value:0});document.getElementById('chartPeakSummary').innerHTML=peak.value?'Пик: <strong>'+escapeHtml(peak.label)+' · '+(metricMode==='income'?money(peak.value):peak.value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' '+unit)+'</strong>':'';
  const rank=(group,field)=>[...group].map(([name,rows])=>({name,value:rows.reduce((s,x)=>s+Number(x.duration||0),0)*(field==='income'?RUB_PER_MINUTE:1)})).sort((a,b)=>b.value-a.value).slice(0,5);
- const draw=(items,field)=>items.length?items.map(x=>'<div class="rank-row"><span class="rank-name" title="'+escapeHtml(x.name)+'">'+escapeHtml(x.name)+'</span><span class="rank-value">'+(field==='income'?money(x.value):x.value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.')+'</span><div class="rank-track"><span style="width:'+Math.max(3,x.value/Math.max(1,items[0].value)*100)+'%"></span></div></div>').join(''):'<div class="empty">Нет данных за этот период.</div>';
+ const draw=(items,field)=>items.length?items.map(x=>'<div class="rank-row"><span class="rank-name" title="'+escapeHtml(x.name)+'">'+escapeHtml(x.name)+'</span><span class="rank-value">'+(field==='income'?money(x.value):x.value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин.')+'</span><div class="rank-track"><span style="width:'+Math.max(3,x.value/Math.max(1,items[0].value)*100)+'%"></span></div></div>').join(''):'<div class="empty">'+emptyState('Нет данных за этот период','Измените период или импортируйте сессии.')+'</div>';
  const topAccountGroups=rank(groupBy(sessions,x=>accountKey(x.account)),'income').map(x=>({...x,name:accountDisplay.get(x.name)||x.name}));
  const topGameGroups=rank(groupBy(sessions,x=>gameKey(x.game)),'minutes').map(x=>({...x,name:gameDisplay.get(x.name)||x.name}));
  document.getElementById('topAccounts').innerHTML=draw(topAccountGroups,'income');document.getElementById('topGames').innerHTML=draw(topGameGroups,'minutes');

@@ -109,8 +109,8 @@
   </div>
   <div class="card" style="margin-top:16px">
     <div><h2>Список сессий</h2><div class="sub">Сессии сгруппированы по месяцам. Поиск и сортировка работают по всей базе.</div></div>
-    <div class="session-toolbar"><input id="sessionSearch" type="search" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по сессиям"><select id="sessionSort" aria-label="Сортировка сессий"><option value="new">Сначала новые</option><option value="duration">По длительности / начислению</option><option value="account">По аккаунту</option><option value="game">По игре</option></select><select id="sessionRange" aria-label="Фильтр по периоду"><option value="all">За всё время</option><option value="30d">Последние 30 дней</option><option value="90d">Последние 90 дней</option></select><button class="button" id="exportSessionsCsv" type="button">Экспорт CSV</button></div><div id="sessionResultsSummary" class="sub"></div>
-    <div id="sessionsTable" class="empty">Пока нет сессий. Импортируйте список сессий из RentalGames.</div>
+    <div class="session-toolbar"><input id="sessionSearch" type="search" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по сессиям"><select id="sessionSort" aria-label="Сортировка сессий"><option value="new">Сначала новые</option><option value="duration">По длительности / начислению</option><option value="account">По аккаунту</option><option value="game">По игре</option></select><select id="sessionRange" aria-label="Фильтр по периоду"><option value="all">За всё время</option><option value="30d">Последние 30 дней</option><option value="90d">Последние 90 дней</option></select><button class="button" id="exportSessionsCsv" type="button">Экспорт CSV</button></div><div id="sessionResultsSummary" class="sub" aria-live="polite"></div>
+    <div id="sessionsTable" class="empty"><span class="empty-title">Пока нет сессий</span><span class="empty-copy">Импортируйте список сессий из RentalGames.</span></div>
     <div class="session-danger-zone">
       <div class="session-danger-copy"><strong>Очистка базы сессий</strong><span class="sub">Удалит все сессии из локальной базы. Сразу после удаления действие можно отменить в уведомлении.</span></div>
       <div class="session-danger-actions">
@@ -159,7 +159,7 @@
     </div>
     <div id="financeActivityTrend"></div>
   </div>
-  <div class="card" style="margin-top:16px"><h2>Журнал операций RG</h2><div id="financeJournal" class="empty">Финансовая история ещё не импортирована.</div></div>
+  <div class="card" style="margin-top:16px"><h2>Журнал операций RG</h2><div id="financeJournal" class="empty"><span class="empty-title">Финансовая история ещё не импортирована</span></div></div>
   <p class="sub" style="margin-top:12px">Важно: остаток минут берётся из поля «баланс после», а не вычисляется сложением. Выплаты в рублях — операции «Заявка обработана»; пополнения аккаунтов в долларах показываются отдельно. Данные пока хранятся локально в этом браузере.</p>
 </section>
 <section id="diagnostics" class="section"><div class="heading"><div><h1>Сервис</h1><div class="sub">Состояние локальных данных, журнал изменений и карантин.</div></div></div>
@@ -168,9 +168,9 @@
   <div class="service-storage-line"><span class="storage-status"><i class="status-dot" id="storageDot"></i><span id="storageStatus">Ожидает импорта</span></span><span class="sub" id="topbarStatus">Локальное хранилище</span></div>
   <p class="sub service-backup-note">Данные хранятся только в этом браузере. Резервная копия — способ перенести их на другое устройство.</p>
  </div>
- <div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал изменений</h2><div class="sub">Импорт, удаление и восстановление записей в этом браузере.</div><div id="importLogContent" class="empty">Изменений пока нет.</div></div></section>
+ <div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал изменений</h2><div class="sub">Импорт, удаление и восстановление записей в этом браузере.</div><div id="importLogContent" class="empty"><span class="empty-title">Изменений пока нет</span></div></div></section>
 </main>
-</div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div></div><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script type="module" src="./app.js"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {

@@ -1,6 +1,6 @@
 import core from '../core.js';
 import { state, saveSessions, recordImport, recordChange } from '../store.js';
-import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice } from '../ui.js';
+import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 
 const { RUB_PER_MINUTE, parseDateTime, formatDateTime, parseBulk, sessionKey, classifyBatch, monthKey } = core;
@@ -39,16 +39,18 @@ let monthGroups = new Map();
 
 const sessionDeleteLabel=x=>'Удалить сессию '+formatDateTime(x.startedAt)+(x.game?', '+x.game:'');
 
+function accountLink(account){ return '<button class="link-button account-link" type="button" data-account-link="'+escapeHtml(account)+'" aria-label="Открыть аккаунт '+escapeHtml(account)+'">'+escapeHtml(account)+'</button>'; }
+
 function sessionRowsHtml(rows){
  const tableRows = rows.map(x=>{
   const minutes = Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1});
   const amount = money(Number(x.duration)*RUB_PER_MINUTE);
-  return '<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+escapeHtml(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+minutes+'</td><td>'+amount+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></td></tr>';
+  return '<tr><td>'+escapeHtml(formatDateTime(x.startedAt))+'</td><td>'+accountLink(x.account)+'</td><td>'+escapeHtml(x.game)+'</td><td>'+minutes+'</td><td>'+amount+'</td><td><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></td></tr>';
  }).join('');
  const cards = rows.map(x=>{
   const minutes = Number(x.duration).toLocaleString('ru-RU',{maximumFractionDigits:1});
   const amount = money(Number(x.duration)*RUB_PER_MINUTE);
-  return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span><strong>'+escapeHtml(x.account)+'</strong></div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+minutes+'</strong></span><span><small>Начислено</small><strong>'+amount+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></div></article>';
+  return '<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.startedAt))+'</div><div class="mobile-record-field"><span>Аккаунт</span>'+accountLink(x.account)+'</div><div class="mobile-record-field"><span>Игра</span><strong>'+escapeHtml(x.game)+'</strong></div><div class="mobile-record-stats"><span><small>Минуты</small><strong>'+minutes+'</strong></span><span><small>Начислено</small><strong>'+amount+'</strong></span><button class="delete-session" data-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(sessionDeleteLabel(x))+'">Удалить</button></div></article>';
  }).join('');
  return '<div class="tablewrap desktop-session-table" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Аккаунт</th><th>Игра</th><th>Минуты</th><th>Начислено</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="mobile-session-cards">'+cards+'</div>';
 }
@@ -87,7 +89,7 @@ function onSessionListClick(event){
  if(!saveSessions()){emitDataChanged();return;}
  recordChange('delete','Сессия',1);
  emitDataChanged();
- showToast('Сессия удалена','Отменить',()=>{state.sessions.push(removed);if(saveSessions()){recordChange('restore','Сессия',1);emitDataChanged();showToast('Сессия восстановлена');}else emitDataChanged();});
+ showToast('Сессия удалена','Отменить',()=>{state.sessions.push(removed);if(saveSessions()){recordChange('restore','Сессия',1);emitDataChanged();showToast('Сессия восстановлена', undefined, undefined, 'success');}else emitDataChanged();});
 }
 
 function onSessionListToggle(event){
@@ -140,7 +142,7 @@ export function renderSessions(){
  }
  if(!rows.length){
   holder.className='empty';
-  holder.textContent=state.sessions.length?'По выбранным условиям сессии не найдены.':'Пока нет сессий. Вставьте список выше и нажмите «Проверить данные».';
+  holder.innerHTML=state.sessions.length?emptyState('Сессии не найдены','Измените условия поиска или выберите другой период.'):emptyState('Пока нет сессий','Вставьте список выше и нажмите «Проверить данные».');
   openMonths.clear();
   return;
  }
@@ -163,11 +165,11 @@ export function csvCell(value) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 export function exportSessionsCsv(){
- const visible=getVisibleSessions();if(!visible.length){showToast('Нет сессий для экспорта');return;}
+ const visible=getVisibleSessions();if(!visible.length){showToast('Нет сессий для экспорта', undefined, undefined, 'warning');return;}
  const q=csvCell;
  const rows=[['Дата и время','Аккаунт','Игра','Минуты','Начислено, ₽'],...visible.map(x=>[x.startedAt,x.account,x.game,x.duration,(Number(x.duration)*RUB_PER_MINUTE).toFixed(2).replace('.',',')])];
  const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='rg-rentals.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('CSV-файл подготовлен');
+ a.href=url;a.download='rg-rentals.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('CSV-файл подготовлен', undefined, undefined, 'success');
 }
 let parsedBatch = [];
 let checkedBulkText=null;
@@ -206,7 +208,7 @@ export function checkBulk() {
     const updateLabel=()=>{const n=checkbox.checked?parsedBatch.length:newCount;confirmButton.disabled=n===0;confirmButton.textContent=n===0?'Новых записей нет':'Импортировать '+n+' '+pluralRu(n,['запись','записи','записей']);};
     checkbox.addEventListener('change',updateLabel);updateLabel();
     confirmButton.addEventListener('click', () => {
-      if(document.getElementById('bulkInput').value!==checkedBulkText){ showToast('Текст изменился после проверки — проверьте данные повторно.'); return; }
+      if(document.getElementById('bulkInput').value!==checkedBulkText){ showToast('Текст изменился после проверки — проверьте данные повторно.', undefined, undefined, 'warning'); return; }
       const includeDuplicates = checkbox.checked;
       const known = new Set(state.sessions.map(sessionKey));
       const batchKeys = new Set();
@@ -224,7 +226,7 @@ export function checkBulk() {
       preview.innerHTML = importNotice('success','Импорт завершён','<p>Добавлено записей: '+toAdd.length+'. Строк с ошибками пропущено: '+result.errors.length+'.</p>');
       document.getElementById('bulkInput').value = '';
       parsedBatch = []; checkedBulkText=null;
-      showToast('Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.');
+      showToast('Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.', undefined, undefined, 'success');
       setImportCollapsed('bulkImportCard',true);
       emitDataChanged();
     });
