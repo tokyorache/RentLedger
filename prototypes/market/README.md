@@ -61,7 +61,7 @@ python3 prototypes/market/collect.py
 
 Workflow: запускает `collect.py` → если `market.json` изменился, создаёт ветку `automation/market-…`, коммит и PR `chore(market): update daily snapshot YYYY-MM-DD` → ждёт обязательные проверки `core-tests` и `pr-title` → вливает PR squash-мержем. Ноутбук в этом не участвует; после merge GitHub Pages отдаёт всем устройствам один и тот же файл.
 
-`main` защищён: прямой push запрещён, поэтому обновление идёт через PR. Workflow использует встроенный `GITHUB_TOKEN` с `contents: write` и `pull-requests: write`. В настройках репозитория должно быть включено **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests** — без этого шаг создания PR падает с ошибкой `GitHub Actions is not permitted to create or approve pull requests`.
+`main` защищён: прямой push запрещён, поэтому обновление идёт через PR. Workflow использует встроенный `GITHUB_TOKEN` с `contents: write` и `pull-requests: write`. В настройках репозитория должно быть включено **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests** — без этого шаг создания PR падает с ошибкой `GitHub Actions is not permitted to create or approve pull requests`. Такой PR, созданный через `GITHUB_TOKEN`, не запускает `pull_request`-workflow, поэтому сборщик сам вызывает `ci.yml` через `workflow_dispatch` на ветке PR с input `pr_title`; это создаёт обязательные проверки `core-tests` и `pr-title`.
 
 ### Локально — для разработки
 

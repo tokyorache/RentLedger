@@ -13,6 +13,9 @@ on:
 permissions:
   contents: write
   pull-requests: write # Requires Settings → Actions → General → Allow GitHub Actions to create and approve pull requests
+  actions: write # dispatch ci.yml for a bot-created PR (GITHUB_TOKEN does not trigger pull_request workflows)
+  checks: read
+  statuses: read
 
 concurrency:
   group: market-snapshot
@@ -58,7 +61,31 @@ jobs:
           git add prototypes/market/data/market.json
           git commit -m "chore(market): update daily snapshot $DATE"
           git push -u origin "$BRANCH"
-          PR_URL=$(gh pr create --base main --head "$BRANCH" --title "chore(market): update daily snapshot $DATE" --body "Автоматическое обновление рыночных снимков из публичной витрины RentalGames. Запуск: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          TITLE="chore(market): update daily snapshot $DATE"
+          PR_URL=$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "Автоматическое обновление рыночных снимков из публичной витрины RentalGames. Запуск: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
           echo "Created $PR_URL"
-          gh pr checks "$PR_URL" --required --watch --interval 10
+          # Events created with GITHUB_TOKEN do not trigger pull_request workflows, so run the
+          # required CI checks explicitly against this PR branch. ci.yml accepts pr_title for this.
+          gh workflow run ci.yml --ref "$BRANCH" -f pr_title="$TITLE"
+          CHECKS_STATUS=1
+          for attempt in $(seq 1 30); do
+            set +e
+            CHECKS_OUTPUT=$(gh pr checks "$PR_URL" --required --watch --interval 10 2>&1)
+            CHECKS_STATUS=$?
+            set -e
+            printf '%s\n' "$CHECKS_OUTPUT"
+            if [ "$CHECKS_STATUS" -eq 0 ]; then
+              break
+            fi
+            if printf '%s' "$CHECKS_OUTPUT" | grep -qi 'no checks reported'; then
+              echo "Required checks have not registered yet; waiting..."
+              sleep 10
+              continue
+            fi
+            exit "$CHECKS_STATUS"
+          done
+          if [ "$CHECKS_STATUS" -ne 0 ]; then
+            echo "Required checks did not complete."
+            exit 1
+          fi
           gh pr merge "$PR_URL" --squash
