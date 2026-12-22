@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '45 8 * * *' # 08:45 UTC = 12:45 Europe/Astrakhan
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/market-collect.yml
+      - prototypes/market/collect.py
 
 permissions:
   contents: write
