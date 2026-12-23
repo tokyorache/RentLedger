@@ -24,7 +24,7 @@ test('repo hygiene: относительные ссылки в HTML указыв
 
 test('repo hygiene: ES-импорты приложения указывают на существующие файлы', () => {
   const missing = [];
-  const queue = ['app.js', 'core.js', 'store.js', 'selectors.js', 'charts.js', 'ui.js', 'events.js', 'analytics.js',
+  const queue = ['app.js', 'core.js', 'store.js', 'selectors.js', 'charts.js', 'ui.js', 'events.js',
     'views/accounts.js', 'views/sessions.js', 'views/finance.js', 'views/dashboard.js', 'views/diagnostics.js'];
   const seen = new Set();
   while (queue.length) {

@@ -2,7 +2,6 @@ import core from '../core.js?v=7';
 import { state, saveAccountCosts } from '../store.js?v=5';
 import { money, escapeHtml, emptyState, showToast } from '../ui.js';
 import { emitDataChanged } from '../events.js';
-import { trackEvent } from '../analytics.js';
 import { renderAccountMonthlyChart } from '../charts.js?v=2';
 import { buildAccountStats, buildAccountPayback } from '../selectors.js?v=5';
 
@@ -228,7 +227,6 @@ function saveAccountCostDialog() {
   if (!saveAccountCosts(next)) { errorNode.textContent = 'Не удалось сохранить стоимость. Попробуйте ещё раз.'; errorNode.hidden = false; return; }
   document.getElementById('accountCostDialog').close();
   showToast(total === null && !Object.keys(games).length ? 'Стоимость игр очищена' : 'Стоимость игр сохранена', undefined, undefined, 'success');
-  trackEvent('account-costs-saved');
   emitDataChanged();
 }
 
