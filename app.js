@@ -8,10 +8,10 @@ import {
 } from './store.js?v=5';
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
-import { renderDashboard } from './views/dashboard.js?v=6';
+import { renderDashboard } from './views/dashboard.js?v=7';
 import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=9';
 import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=7';
-import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=7';
+import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=8';
 import { renderDiagnostics } from './views/diagnostics.js?v=6';
 import { trackEvent } from './analytics.js';
 
