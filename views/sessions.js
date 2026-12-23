@@ -2,7 +2,6 @@ import core from '../core.js?v=7';
 import { state, saveSessions, recordImport, recordChange } from '../store.js?v=5';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { emitDataChanged } from '../events.js';
-import { trackEvent } from '../analytics.js';
 
 const { RUB_PER_MINUTE, parseDateTime, formatDateTime, parseBulk, sessionKey, classifyBatch, monthKey } = core;
 
@@ -230,7 +229,6 @@ export function checkBulk() {
       if(!toAdd.length){ status.textContent='Новых записей нет — импортировать нечего.'; return; }
       toAdd.forEach(item => state.sessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ...item }));
       if(!saveSessions()){ status.textContent='Не удалось сохранить сессии.'; emitDataChanged(); return; }
-      trackEvent('import-sessions');
       if(!recordImport('Сессия',parsedBatch.length+result.errors.length,toAdd.length,duplicateCount,result.errors.length)){ resetSessionsImportState('Сессии сохранены, но журнал изменений записать не удалось. Повторный импорт не нужен.'); emitDataChanged(); return; }
       status.textContent = 'Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.';
       preview.innerHTML = importNotice('success','Импорт завершён','<p>Добавлено записей: '+toAdd.length+'. Строк с ошибками пропущено: '+result.errors.length+'.</p>');
