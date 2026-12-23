@@ -78,7 +78,7 @@
 </div>
 <div class="grid dashboard-kpis">
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Начислено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span></div><div class="metric">— ₽</div><div class="hint">10% комиссия при переносе возвращается при выводе на карту</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Выплачено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-payout"></use></svg></span></div><div class="metric">Нет данных</div><div class="hint">Заявка обработана + пополнения аккаунтов ($) за период</div></div>
+ <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Выведено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-payout"></use></svg></span></div><div class="metric">Нет данных</div><div class="hint">Обработанные заявки в рублях · за период</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Минуты</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="minutesDelta">—</div></div>
  <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Сессии</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-list"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="sessionsDelta">—</div></div>
 </div>
@@ -133,12 +133,13 @@
   <div id="accountsContent"></div>
 </section>
 <section id="finance" class="section">
-  <div class="heading"><div><h1>Финансы</h1><div class="sub">Операции RG: выплаты, остаток минут и журнал.</div></div></div>
+  <div class="heading"><div><h1>Финансы</h1><div class="sub">Итоги за всё время, накоплено сейчас и журнал операций RentalGames.</div></div></div>
   <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-    <div class="card"><div class="metric-label">Остаток минут RG</div><div class="metric" id="financeWallet">Нет данных</div><div class="hint">Последний баланс из выгрузки</div></div>
-    <div class="card"><div class="metric-label">Выплачено всего</div><div class="metric" id="financePayouts">Нет данных</div><div class="hint">Заявка обработана + пополнения аккаунтов ($) за всё время</div></div>
-    <div class="card"><div class="metric-label">Операций всего</div><div class="metric" id="financeCount">0</div><div class="hint">Строки из выгрузки RG</div></div>
+    <div class="card"><div class="metric-label">Заработано за всё время</div><div class="metric" id="financeEarned">Нет данных</div><div class="hint" id="financeEarnedHint">По всем импортированным сессиям</div></div>
+    <div class="card"><div class="metric-label">Выведено на карту</div><div class="metric" id="financeWithdrawn">Нет данных</div><div class="hint" id="financeWithdrawnHint">Обработанные заявки в рублях</div></div>
+    <div class="card"><div class="metric-label">Накоплено сейчас</div><div class="metric" id="financeBalanceNow">Нет данных</div><div class="hint" id="financeBalanceHint">По последнему балансу основного счёта</div></div>
   </div>
+  <div class="sub" id="financeSummaryMeta" style="margin:8px 2px 0"></div>
   <div class="card import-card" style="margin-top:16px" id="financeImportCard"><div class="import-card-head"><h2>Импорт финансовой истории RG</h2><button class="button button-quiet import-toggle" id="financeImportToggle" type="button" aria-expanded="true" aria-controls="financeImportCard">Свернуть</button></div>
     <div class="sub">Вставьте таблицу из RG с шестью колонками: дата и время · описание операции · баланс до · количество · баланс после · сумма. Поддерживаются таблицы с разделителями |, табуляцией, Markdown и строки RG, где колонки разделены пробелами.</div>
     <ol class="import-steps" aria-label="Порядок импорта"><li><span aria-hidden="true">1</span>Вставьте данные</li><li><span aria-hidden="true">2</span>Проверьте ошибки и дубликаты</li><li><span aria-hidden="true">3</span>Импортируйте корректные записи</li></ol>
@@ -162,8 +163,8 @@
     </div>
     <div id="financeActivityTrend"></div>
   </div>
-  <div class="card" style="margin-top:16px"><h2>Журнал операций RG</h2><div id="financeJournal" class="empty"><span class="empty-title">Финансовая история ещё не импортирована</span></div></div>
-  <p class="sub" style="margin-top:12px">Важно: остаток минут берётся из поля «баланс после», а не вычисляется сложением. Выплаты в рублях — операции «Заявка обработана»; пополнения аккаунтов в долларах показываются отдельно. Данные пока хранятся локально в этом браузере.</p>
+  <div class="card" style="margin-top:16px"><h2>Журнал операций RG</h2><div class="sub" id="financeCount">Операций: 0</div><div id="financeJournal" class="empty"><span class="empty-title">Финансовая история ещё не импортирована</span></div></div>
+  <p class="sub" style="margin-top:12px">«Заработано» — сумма по всем сессиям; «Выведено» — обработанные заявки в рублях; «Накоплено» — последний «баланс после» основного счёта (не «заработано − выведено»). Рубли накопленного — с учётом возврата 10% при выводе на карту. Пополнения аккаунтов в долларах показываются отдельно. Данные хранятся локально в этом браузере.</p>
 </section>
 <section id="diagnostics" class="section"><div class="heading"><div><h1>Сервис</h1><div class="sub">Состояние локальных данных, журнал изменений и карантин.</div></div></div>
 <div class="card service-theme-card"><div><h2>Оформление</h2><div class="sub">Тема интерфейса сохраняется в этом браузере.</div></div><div class="theme-choice" role="group" aria-label="Тема интерфейса"><button class="button" type="button" data-theme-choice="dark" aria-pressed="true">Тёмная</button><button class="button" type="button" data-theme-choice="light" aria-pressed="false">Светлая</button></div></div><div class="card service-backup-card">
@@ -202,7 +203,7 @@
   </div>
  </div>
 </dialog>
-<script type="module" src="./app.js?v=12"></script>
+<script type="module" src="./app.js?v=13"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

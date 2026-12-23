@@ -1,7 +1,8 @@
 // Производные данные и агрегации. Никакого DOM и записи состояния.
 import core from './core.js?v=7';
 
-const { RUB_PER_MINUTE, accountKey, gameKey, normalizeAccount, financeKey } = core;
+const { RUB_PER_MINUTE, accountKey, gameKey, normalizeAccount, financeKey, parseDateTime, accountTopupUsd } = core;
+const TRANSFER_FEE = 0.10;
 
 export function groupBy(list, keyFn) {
   const map = new Map();
@@ -69,5 +70,57 @@ export function buildAccountPayback(allGames, costData = {}) {
     covered, total: games.length,
     partial: costSource === 'games' && covered < games.length,
     fully: cost !== null && earned >= cost
+  };
+}
+
+
+/**
+ * All-time finance totals for the Finance page. It is independent from any period filter.
+ * Balance is the last known "balance after" on the main account, in minutes; its ruble
+ * equivalent includes the 10% transfer fee refund that happens at card withdrawal.
+ */
+export function buildFinanceSummary(sessions = [], finance = []) {
+  const sessionRows = Array.isArray(sessions) ? sessions : [];
+  const financeRows = Array.isArray(finance) ? finance : [];
+  const time = value => {
+    const date = parseDateTime(value);
+    return date ? date.getTime() : null;
+  };
+  const byTime = (a, b) => {
+    const at = time(a.timestamp), bt = time(b.timestamp);
+    if (at === null && bt === null) return 0;
+    if (at === null) return -1;
+    if (bt === null) return 1;
+    return at - bt;
+  };
+  const latest = rows => rows.slice().sort(byTime).slice(-1)[0] || null;
+
+  const earnedMinutes = sessionRows.reduce((sum, row) => {
+    const minutes = Number(row?.duration);
+    return sum + (Number.isFinite(minutes) && minutes > 0 ? minutes : 0);
+  }, 0);
+  const withdrawalRows = financeRows.filter(row => {
+    const amount = Number(row?.amount);
+    return /заявка обработана/i.test(String(row?.description || '')) && Number.isFinite(amount) && amount > 0;
+  });
+  const withdrawnRub = withdrawalRows.reduce((sum, row) => sum + Number(row.amount), 0);
+  const lastWithdrawal = latest(withdrawalRows);
+  const balanceRows = financeRows.filter(row => row?.balanceAfter !== null && row?.balanceAfter !== undefined && Number.isFinite(Number(row.balanceAfter)));
+  const lastBalance = latest(balanceRows);
+  const balanceMinutes = lastBalance ? Number(lastBalance.balanceAfter) : null;
+  const topupUsd = financeRows.reduce((sum, row) => sum + (Number(accountTopupUsd(row?.description)) || 0), 0);
+
+  return {
+    earnedMinutes,
+    earnedRub: earnedMinutes * RUB_PER_MINUTE,
+    sessionCount: sessionRows.length,
+    withdrawnRub,
+    withdrawnCount: withdrawalRows.length,
+    lastWithdrawalAt: lastWithdrawal?.timestamp || null,
+    balanceMinutes,
+    balanceRub: balanceMinutes === null ? null : balanceMinutes * RUB_PER_MINUTE / (1 - TRANSFER_FEE),
+    balanceAt: lastBalance?.timestamp || null,
+    topupUsd,
+    operationsCount: financeRows.length,
   };
 }

@@ -1,12 +1,12 @@
 import core from '../core.js?v=7';
 import { state } from '../store.js?v=5';
-import { money, usdMoney, escapeHtml, pluralRu, emptyState } from '../ui.js';
+import { money, escapeHtml, pluralRu, emptyState } from '../ui.js';
 import { renderDashboardTrendSvg } from '../charts.js?v=2';
 import { groupBy, displayMap } from '../selectors.js?v=5';
 
 const {
   RUB_PER_MINUTE, normalizeAccount, accountKey, normalizeGame, gameKey,
-  parseDateTime, getPeriodRange, isInPeriod, isInPreviousPeriod, dayKey, monthKey, accountTopupUsd
+  parseDateTime, getPeriodRange, isInPeriod, isInPreviousPeriod, dayKey, monthKey
 } = core;
 
 export function renderDashboard(){
@@ -29,12 +29,10 @@ export function renderDashboard(){
  const prevMins=previous.reduce((s,x)=>s+Number(x.duration||0),0),prevIncome=prevMins*RUB_PER_MINUTE;
  const currentPayouts=financeData.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0&&isInPeriod(x.timestamp,period));
  const currentPayoutSum=currentPayouts.reduce((s,x)=>s+Number(x.amount||0),0);
- const currentTopupUsd=financeData.filter(x=>isInPeriod(x.timestamp,period)).reduce((s,x)=>s+(accountTopupUsd(x.description)||0),0);
  const k=document.querySelectorAll('#dashboard .dashboard-kpis .metric');
  if(k.length>=4){
   k[0].textContent=money(income);
-  const payoutParts=[];if(currentPayouts.length)payoutParts.push(money(currentPayoutSum));if(currentTopupUsd)payoutParts.push(usdMoney(currentTopupUsd));
-  k[1].textContent=payoutParts.length?payoutParts.join(' + '):(financeData.length?money(0):'Нет данных');
+  k[1].textContent=currentPayouts.length?money(currentPayoutSum):(financeData.length?money(0):'Нет данных');
   k[2].textContent=mins.toLocaleString('ru-RU',{maximumFractionDigits:1});
   k[3].textContent=sessions.length.toLocaleString('ru-RU');
  }

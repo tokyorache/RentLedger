@@ -2,23 +2,17 @@ import core from '../core.js?v=7';
 import { state, saveFinance, recordImport, recordChange } from '../store.js?v=5';
 import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { renderAccountMonthlyChart } from '../charts.js?v=2';
+import { buildFinanceSummary } from '../selectors.js?v=6';
 import { emitDataChanged } from '../events.js';
 import { trackEvent } from '../analytics.js';
 
 const {
-  RUB_PER_MINUTE, financeKey, parseFinance, parseDateTime, formatDateTime,
+  financeKey, parseFinance, parseDateTime, formatDateTime,
   getPeriodRange, isInPeriod, classifyBatch, accountTopupUsd
 } = core;
 
 const financeDeleteLabel=x=>'Удалить финансовую операцию '+formatDateTime(x.timestamp||'')+(x.description?', '+x.description:'');
 const topupUsd = x => accountTopupUsd(x.description) || 0;
-const sumTopupUsd = rows => rows.reduce((sum,x)=>sum+topupUsd(x),0);
-function payoutValue(rub,usd,empty='Нет данных'){
- const parts=[];
- if(rub) parts.push(money(rub));
- if(usd) parts.push(usdMoney(usd));
- return parts.length?parts.join(' + '):empty;
-}
 
 let parsedFinanceBatch=[];
 let checkedFinanceText=null;
@@ -99,18 +93,15 @@ export function renderFinance(){
   const currentRows=mode==='all'?sorted:sorted.filter(x=>isInPeriod(x.timestamp,period));
   const currentPayouts=currentRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0);
 
- const balanceRows=sorted.filter(x=>x.balanceAfter!==null&&x.balanceAfter!==undefined&&Number.isFinite(Number(x.balanceAfter))),latestBalance=balanceRows.length?Number(balanceRows[balanceRows.length-1].balanceAfter):null;
- const payoutRows=sorted.filter(x=>/заявка обработана/i.test(x.description||'')&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0),payouts=payoutRows.reduce((s,x)=>s+Number(x.amount),0),topupTotal=sumTopupUsd(sorted);
- const payoutAmounts=payoutRows.map(x=>Number(x.amount)).filter(Number.isFinite),maxPayout=payoutRows.slice().sort((a,b)=>Number(b.amount)-Number(a.amount))[0],latestPayout=payoutRows.slice().sort((a,b)=>String(b.timestamp||'').localeCompare(String(a.timestamp||'')))[0];
- const setPayoutText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
- setPayoutText('payoutInsightCount',payoutRows.length.toLocaleString('ru-RU'));
- setPayoutText('payoutInsightAverage',payoutAmounts.length?money(payouts/payoutAmounts.length):'Нет данных');
- setPayoutText('payoutInsightMaximum',maxPayout?money(Number(maxPayout.amount)):'Нет данных');
- setPayoutText('payoutInsightMaximumDate',maxPayout?formatDateTime(maxPayout.timestamp||''):'Нет данных');
- setPayoutText('payoutInsightLatest',latestPayout?'Последняя обработанная выплата: '+formatDateTime(latestPayout.timestamp||'')+' · '+money(Number(latestPayout.amount)):'Последняя обработанная выплата: нет данных');
- const walletMetric=document.getElementById('financeWallet');if(walletMetric)walletMetric.textContent=latestBalance===null?'Нет данных':latestBalance.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин.';
- const payoutMetric=document.getElementById('financePayouts');if(payoutMetric)payoutMetric.textContent=(payoutRows.length||topupTotal)?payoutValue(payouts,topupTotal):'Нет данных';
- const countMetric=document.getElementById('financeCount');if(countMetric)countMetric.textContent=state.finance.length.toLocaleString('ru-RU');
+ const summary=buildFinanceSummary(state.sessions,state.finance);
+ const earnedMetric=document.getElementById('financeEarned');if(earnedMetric)earnedMetric.textContent=summary.sessionCount?money(summary.earnedRub):'Нет данных';
+ const earnedHint=document.getElementById('financeEarnedHint');if(earnedHint)earnedHint.textContent=summary.sessionCount?summary.sessionCount.toLocaleString('ru-RU')+' '+pluralRu(summary.sessionCount,['сессия','сессии','сессий'])+' · '+summary.earnedMinutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин':'Нет импортированных сессий';
+ const withdrawnMetric=document.getElementById('financeWithdrawn');if(withdrawnMetric)withdrawnMetric.textContent=summary.operationsCount?money(summary.withdrawnRub):'Нет данных';
+ const withdrawnHint=document.getElementById('financeWithdrawnHint');if(withdrawnHint)withdrawnHint.textContent=summary.withdrawnCount?summary.withdrawnCount.toLocaleString('ru-RU')+' '+pluralRu(summary.withdrawnCount,['выплата','выплаты','выплат'])+' · последняя '+formatDateTime(summary.lastWithdrawalAt||''):(summary.operationsCount?'Обработанных заявок пока нет':'Нет импортированных операций');
+ const balanceMetric=document.getElementById('financeBalanceNow');if(balanceMetric)balanceMetric.textContent=summary.balanceRub===null?'Нет данных':money(summary.balanceRub);
+ const balanceHint=document.getElementById('financeBalanceHint');if(balanceHint)balanceHint.textContent=summary.balanceRub===null?(summary.operationsCount?'Нет строк с «баланс после»':'Нет импортированных операций'):summary.balanceMinutes.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин · возврат 10% учтён · по балансу от '+formatDateTime(summary.balanceAt||'');
+ const summaryMeta=document.getElementById('financeSummaryMeta');if(summaryMeta)summaryMeta.textContent=summary.topupUsd?'Пополнения аккаунтов: '+usdMoney(summary.topupUsd):'';
+ const countMetric=document.getElementById('financeCount');if(countMetric)countMetric.textContent='Операций: '+state.finance.length.toLocaleString('ru-RU');
  const clearFinanceButton=document.getElementById('clearFinanceData');if(clearFinanceButton)clearFinanceButton.disabled=state.finance.length===0;
  const clearFinanceCount=document.getElementById('clearFinanceCount');if(clearFinanceCount)clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
  const table=rows=>{
@@ -131,7 +122,7 @@ export function renderFinance(){
   });
   const series=[...buckets.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).slice(-24);
   trendNode.classList.toggle('is-empty',!series.length);
-  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart',{legendLabel:'Выплачено за месяц',ariaLabel:'Помесячная динамика выплат'}):'<div class="empty finance-trend-empty">'+emptyState('Нет обработанных выплат за выбранный период','Измените период или гранулярность графика.')+'</div>';
+  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart',{legendLabel:'Выведено за месяц',ariaLabel:'Помесячная динамика выплат'}):'<div class="empty finance-trend-empty">'+emptyState('Нет обработанных выплат за выбранный период','Измените период или гранулярность графика.')+'</div>';
  }
 }
 
