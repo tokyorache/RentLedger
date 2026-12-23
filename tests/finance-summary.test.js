@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFinanceSummary } from '../selectors.js';
+import { buildFinanceSummary, steamWithdrawalUsd } from '../selectors.js';
 import core from '../core.js';
 import fs from 'node:fs';
 
@@ -18,12 +18,14 @@ test('finance summary: заработано, выведено и накопле�
   assert.ok(Math.abs(s.earnedRub - 15.75) < 1e-9);
   assert.equal(s.sessionCount, 3);
   assert.equal(s.withdrawnRub, 1500);
-  assert.equal(s.withdrawnCount, 2);
-  assert.equal(s.lastWithdrawalAt, '2026-12-21 12:00:00');
+  assert.equal(s.withdrawnCount, 3);
+  assert.equal(s.withdrawnCardCount, 2);
+  assert.equal(s.withdrawnSteamUsd, 5);
+  assert.equal(s.withdrawnSteamCount, 1);
+  assert.equal(s.lastWithdrawalAt, '2026-12-22 23:00:00');
   assert.equal(s.balanceMinutes, 2597.48);
   assert.ok(Math.abs(s.balanceRub - 2597.48 * core.RUB_PER_MINUTE / 0.9) < 1e-9);
   assert.equal(s.balanceAt, '2026-12-22 22:21:05');
-  assert.equal(s.topupUsd, 5);
   assert.equal(s.operationsCount, 5);
 });
 
@@ -47,7 +49,31 @@ test('finance summary: в разметке три отдельные карто�
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of ['financeEarned', 'financeWithdrawn', 'financeBalanceNow']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(html, /Заработано за всё время/);
-  assert.match(html, /Выведено на карту/);
+  assert.match(html, /Выведено/);
+  assert.match(html, /Steam-баланса в долларах/);
   assert.match(html, /Накоплено сейчас/);
   assert.match(html, /не «заработано − выведено»/);
+});
+
+
+test('steam withdrawal: оба варианта описания и сумма в долларах определяются как вывод', () => {
+  assert.equal(steamWithdrawalUsd({ description: 'Заявка на вывод денег. Пополнение аккаунта: Test (5 $)' }), 5);
+  assert.equal(steamWithdrawalUsd({ description: 'Пополнение Steam', amountRaw: '7,5 $', amount: 7.5 }), 7.5);
+  assert.equal(steamWithdrawalUsd({ description: 'Пополнение баланса Steam: (3 $)' }), 3);
+  assert.equal(steamWithdrawalUsd({ description: 'Пополнение Steam', amountRaw: '2400 руб.', amount: 2400 }), null);
+  assert.equal(steamWithdrawalUsd({ description: 'Пополнение аккаунта: test' }), null);
+});
+
+test('finance summary: оба варианта вывода на Steam-баланс входят в «Выведено» только в долларах', () => {
+  const s = buildFinanceSummary([], [
+    { timestamp: '2026-12-22 23:00:00', description: 'Заявка на вывод денег. Пополнение аккаунта: Test (5 $)', amount: null },
+    { timestamp: '2026-12-23 09:00:00', description: 'Пополнение Steam', amountRaw: '7,5 $', amount: 7.5 },
+    { timestamp: '2026-12-20 10:00:00', description: 'Заявка обработана.', amount: 1000 },
+  ]);
+  assert.equal(s.withdrawnRub, 1000);
+  assert.equal(s.withdrawnCardCount, 1);
+  assert.equal(s.withdrawnSteamUsd, 12.5);
+  assert.equal(s.withdrawnSteamCount, 2);
+  assert.equal(s.withdrawnCount, 3);
+  assert.equal(s.lastWithdrawalAt, '2026-12-23 09:00:00');
 });

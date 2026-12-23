@@ -79,6 +79,22 @@ export function buildAccountPayback(allGames, costData = {}) {
  * Balance is the last known "balance after" on the main account, in minutes; its ruble
  * equivalent includes the 10% transfer fee refund that happens at card withdrawal.
  */
+/** USD paid out to a Steam balance. Both wording variants are withdrawals, not top-ups. */
+export function steamWithdrawalUsd(row) {
+  const description = String(row?.description || '');
+  const fromDescription = accountTopupUsd(description);
+  if (fromDescription) return fromDescription;
+  if (!/пополнение\s+(?:баланса\s+)?steam/i.test(description)) return null;
+  const amounts = [...description.matchAll(/(?:\$\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*\$)/g)]
+    .map(match => Number(String(match[1] || match[2]).replace(',', '.'))).filter(Number.isFinite);
+  if (amounts.length) return amounts.reduce((sum, amount) => sum + amount, 0);
+  if (/\$|usd/i.test(String(row?.amountRaw || ''))) {
+    const amount = Number(row?.amount);
+    if (Number.isFinite(amount) && amount > 0) return amount;
+  }
+  return null;
+}
+
 export function buildFinanceSummary(sessions = [], finance = []) {
   const sessionRows = Array.isArray(sessions) ? sessions : [];
   const financeRows = Array.isArray(finance) ? finance : [];
@@ -104,23 +120,27 @@ export function buildFinanceSummary(sessions = [], finance = []) {
     return /заявка обработана/i.test(String(row?.description || '')) && Number.isFinite(amount) && amount > 0;
   });
   const withdrawnRub = withdrawalRows.reduce((sum, row) => sum + Number(row.amount), 0);
-  const lastWithdrawal = latest(withdrawalRows);
+  const steamRows = financeRows.map(row => ({ row, usd: steamWithdrawalUsd(row) })).filter(item => item.usd !== null && item.usd > 0);
+  const withdrawnSteamUsd = steamRows.reduce((sum, item) => sum + item.usd, 0);
+  const allWithdrawals = withdrawalRows.concat(steamRows.map(item => item.row));
+  const lastWithdrawal = latest(allWithdrawals);
   const balanceRows = financeRows.filter(row => row?.balanceAfter !== null && row?.balanceAfter !== undefined && Number.isFinite(Number(row.balanceAfter)));
   const lastBalance = latest(balanceRows);
   const balanceMinutes = lastBalance ? Number(lastBalance.balanceAfter) : null;
-  const topupUsd = financeRows.reduce((sum, row) => sum + (Number(accountTopupUsd(row?.description)) || 0), 0);
 
   return {
     earnedMinutes,
     earnedRub: earnedMinutes * RUB_PER_MINUTE,
     sessionCount: sessionRows.length,
     withdrawnRub,
-    withdrawnCount: withdrawalRows.length,
+    withdrawnCount: allWithdrawals.length,
+    withdrawnCardCount: withdrawalRows.length,
+    withdrawnSteamUsd,
+    withdrawnSteamCount: steamRows.length,
     lastWithdrawalAt: lastWithdrawal?.timestamp || null,
     balanceMinutes,
     balanceRub: balanceMinutes === null ? null : balanceMinutes * RUB_PER_MINUTE / (1 - TRANSFER_FEE),
     balanceAt: lastBalance?.timestamp || null,
-    topupUsd,
     operationsCount: financeRows.length,
   };
 }

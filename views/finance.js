@@ -2,17 +2,17 @@ import core from '../core.js?v=7';
 import { state, saveFinance, recordImport, recordChange } from '../store.js?v=5';
 import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { renderAccountMonthlyChart } from '../charts.js?v=2';
-import { buildFinanceSummary } from '../selectors.js?v=6';
+import { buildFinanceSummary, steamWithdrawalUsd } from '../selectors.js?v=6';
 import { emitDataChanged } from '../events.js';
 import { trackEvent } from '../analytics.js';
 
 const {
   financeKey, parseFinance, parseDateTime, formatDateTime,
-  getPeriodRange, isInPeriod, classifyBatch, accountTopupUsd
+  getPeriodRange, isInPeriod, classifyBatch
 } = core;
 
 const financeDeleteLabel=x=>'Удалить финансовую операцию '+formatDateTime(x.timestamp||'')+(x.description?', '+x.description:'');
-const topupUsd = x => accountTopupUsd(x.description) || 0;
+const steamUsd = x => steamWithdrawalUsd(x) || 0;
 
 let parsedFinanceBatch=[];
 let checkedFinanceText=null;
@@ -96,18 +96,19 @@ export function renderFinance(){
  const summary=buildFinanceSummary(state.sessions,state.finance);
  const earnedMetric=document.getElementById('financeEarned');if(earnedMetric)earnedMetric.textContent=summary.sessionCount?money(summary.earnedRub):'Нет данных';
  const earnedHint=document.getElementById('financeEarnedHint');if(earnedHint)earnedHint.textContent=summary.sessionCount?summary.sessionCount.toLocaleString('ru-RU')+' '+pluralRu(summary.sessionCount,['сессия','сессии','сессий'])+' · '+summary.earnedMinutes.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мин':'Нет импортированных сессий';
- const withdrawnMetric=document.getElementById('financeWithdrawn');if(withdrawnMetric)withdrawnMetric.textContent=summary.operationsCount?money(summary.withdrawnRub):'Нет данных';
- const withdrawnHint=document.getElementById('financeWithdrawnHint');if(withdrawnHint)withdrawnHint.textContent=summary.withdrawnCount?summary.withdrawnCount.toLocaleString('ru-RU')+' '+pluralRu(summary.withdrawnCount,['выплата','выплаты','выплат'])+' · последняя '+formatDateTime(summary.lastWithdrawalAt||''):(summary.operationsCount?'Обработанных заявок пока нет':'Нет импортированных операций');
+ const withdrawnParts=[];if(summary.withdrawnCardCount)withdrawnParts.push(money(summary.withdrawnRub));if(summary.withdrawnSteamCount)withdrawnParts.push(usdMoney(summary.withdrawnSteamUsd));
+ const withdrawnMetric=document.getElementById('financeWithdrawn');if(withdrawnMetric)withdrawnMetric.textContent=withdrawnParts.length?withdrawnParts.join(' + '):(summary.operationsCount?money(0):'Нет данных');
+ const withdrawnHintParts=[];if(summary.withdrawnCardCount)withdrawnHintParts.push(summary.withdrawnCardCount.toLocaleString('ru-RU')+' '+pluralRu(summary.withdrawnCardCount,['выплата','выплаты','выплат'])+' на карту');if(summary.withdrawnSteamCount)withdrawnHintParts.push(summary.withdrawnSteamCount.toLocaleString('ru-RU')+' '+pluralRu(summary.withdrawnSteamCount,['выплата','выплаты','выплат'])+' на Steam-баланс');
+ const withdrawnHint=document.getElementById('financeWithdrawnHint');if(withdrawnHint)withdrawnHint.textContent=withdrawnHintParts.length?withdrawnHintParts.join(' · ')+(summary.lastWithdrawalAt?' · последняя '+formatDateTime(summary.lastWithdrawalAt):''):(summary.operationsCount?'Обработанных заявок пока нет':'Нет импортированных операций');
  const balanceMetric=document.getElementById('financeBalanceNow');if(balanceMetric)balanceMetric.textContent=summary.balanceRub===null?'Нет данных':money(summary.balanceRub);
  const balanceHint=document.getElementById('financeBalanceHint');if(balanceHint)balanceHint.textContent=summary.balanceRub===null?(summary.operationsCount?'Нет строк с «баланс после»':'Нет импортированных операций'):summary.balanceMinutes.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин · возврат 10% учтён · по балансу от '+formatDateTime(summary.balanceAt||'');
- const summaryMeta=document.getElementById('financeSummaryMeta');if(summaryMeta)summaryMeta.textContent=summary.topupUsd?'Пополнения аккаунтов: '+usdMoney(summary.topupUsd):'';
  const countMetric=document.getElementById('financeCount');if(countMetric)countMetric.textContent='Операций: '+state.finance.length.toLocaleString('ru-RU');
  const clearFinanceButton=document.getElementById('clearFinanceData');if(clearFinanceButton)clearFinanceButton.disabled=state.finance.length===0;
  const clearFinanceCount=document.getElementById('clearFinanceCount');if(clearFinanceCount)clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
  const table=rows=>{
   if(!rows.length)return '<div class="empty">'+emptyState('Финансовая история ещё не импортирована','Вставьте таблицу выше и нажмите «Проверить финансовые данные».')+'</div>';
-  const desktop='<div class="tablewrap finance-journal-desktop" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.timestamp||''))+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw==='-'&&topupUsd(x)?usdMoney(topupUsd(x)):(x.amountRaw||'—'))+'</td><td><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(financeDeleteLabel(x))+'">Удалить</button></td></tr>').join('')+'</tbody></table></div>';
-  const mobile='<div class="finance-journal-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.timestamp||''))+'</div><div class="mobile-record-field"><span>Операция</span><strong>'+escapeHtml(x.description||'')+'</strong></div><div class="mobile-record-stats"><span><small>Баланс до</small><strong>'+escapeHtml(x.balanceBeforeRaw||'—')+'</strong></span><span><small>Количество</small><strong>'+escapeHtml(x.quantityRaw||'—')+'</strong></span></div><div class="mobile-record-stats"><span><small>Баланс после</small><strong>'+escapeHtml(x.balanceAfterRaw||'—')+'</strong></span><span><small>Сумма</small><strong>'+escapeHtml(x.amountRaw==='-'&&topupUsd(x)?usdMoney(topupUsd(x)):(x.amountRaw||'—'))+'</strong></span><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(financeDeleteLabel(x))+'">Удалить</button></div></article>').join('')+'</div>';
+  const desktop='<div class="tablewrap finance-journal-desktop" tabindex="0"><table class="session-table"><thead><tr><th>Дата и время</th><th>Операция</th><th>Баланс до</th><th>Количество</th><th>Баланс после</th><th>Сумма</th><th><span class="sr-only">Действия</span></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(formatDateTime(x.timestamp||''))+'</td><td>'+escapeHtml(x.description||'')+'</td><td>'+escapeHtml(x.balanceBeforeRaw||'—')+'</td><td>'+escapeHtml(x.quantityRaw||'—')+'</td><td>'+escapeHtml(x.balanceAfterRaw||'—')+'</td><td>'+escapeHtml(x.amountRaw==='-'&&steamUsd(x)?usdMoney(steamUsd(x)):(x.amountRaw||'—'))+'</td><td><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(financeDeleteLabel(x))+'">Удалить</button></td></tr>').join('')+'</tbody></table></div>';
+  const mobile='<div class="finance-journal-cards">'+rows.map(x=>'<article class="mobile-record-card"><div class="mobile-record-date">'+escapeHtml(formatDateTime(x.timestamp||''))+'</div><div class="mobile-record-field"><span>Операция</span><strong>'+escapeHtml(x.description||'')+'</strong></div><div class="mobile-record-stats"><span><small>Баланс до</small><strong>'+escapeHtml(x.balanceBeforeRaw||'—')+'</strong></span><span><small>Количество</small><strong>'+escapeHtml(x.quantityRaw||'—')+'</strong></span></div><div class="mobile-record-stats"><span><small>Баланс после</small><strong>'+escapeHtml(x.balanceAfterRaw||'—')+'</strong></span><span><small>Сумма</small><strong>'+escapeHtml(x.amountRaw==='-'&&steamUsd(x)?usdMoney(steamUsd(x)):(x.amountRaw||'—'))+'</strong></span><button class="delete-session" data-finance-delete="'+escapeHtml(x.id)+'" type="button" aria-label="'+escapeHtml(financeDeleteLabel(x))+'">Удалить</button></div></article>').join('')+'</div>';
   return desktop+mobile;
  };
  const journal=document.getElementById('financeJournal');if(journal){journal.className='';journal.innerHTML=table(sorted.slice().reverse());bindFinanceJournalEvents();}
