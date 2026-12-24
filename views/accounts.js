@@ -1,9 +1,9 @@
-import core from '../core.js?v=7';
-import { state, saveAccountCosts } from '../store.js?v=5';
+import core from '../core.js?v=8';
+import { state, saveAccountCosts, withStorageLock } from '../store.js?v=6';
 import { money, escapeHtml, emptyState, showToast } from '../ui.js';
 import { emitDataChanged } from '../events.js';
-import { renderAccountMonthlyChart } from '../charts.js?v=2';
-import { buildAccountStats, buildAccountPayback } from '../selectors.js?v=5';
+import { renderAccountMonthlyChart } from '../charts.js?v=3';
+import { buildAccountStats, buildAccountPayback } from '../selectors.js?v=7';
 
 const {
   RUB_PER_MINUTE, accountKey, normalizeGame, gameKey, parseDateTime, formatDateTime,
@@ -127,6 +127,23 @@ function accountGamesForCosts(accountName) {
   return [...map.values()].sort((a, b) => b.income - a.income || a.name.localeCompare(b.name, 'ru'));
 }
 
+export function mergeStoredGameCosts(sessionGames, savedGames = {}) {
+  const games = (sessionGames || []).slice();
+  const known = new Set(games.map(game => game.key));
+  Object.keys(savedGames || {}).forEach(gameId => {
+    if (!known.has(gameId)) games.push({ key: gameId, name: gameId, income: 0, storedOnly: true });
+  });
+  return games;
+}
+
+export function mergeEditedGameCosts(editedGames, previousGames = {}) {
+  const games = { ...(editedGames || {}) };
+  Object.entries(previousGames || {}).forEach(([gameId, cost]) => {
+    if (!Object.hasOwn(games, gameId)) games[gameId] = cost;
+  });
+  return games;
+}
+
 let accountCostsAccountKey = '';
 let accountCostsDialogReady = false;
 
@@ -187,18 +204,18 @@ function openAccountCostDialog(accountName) {
   if (!dialog) return;
   const key = accountKey(accountName);
   const canonical = state.sessions.find(row => accountKey(row.account) === key)?.account || accountName;
-  const games = accountGamesForCosts(canonical);
+  const data = state.accountCosts?.[key] || {};
+  const games = mergeStoredGameCosts(accountGamesForCosts(canonical), data.games);
   if (!games.length) return;
   accountCostsAccountKey = key;
-  const data = state.accountCosts?.[key] || {};
   document.getElementById('accountCostSubtitle').textContent = 'Аккаунт: ' + canonical;
   document.getElementById('accountCostTotal').value = data.accountCost === null || data.accountCost === undefined ? '' : accountCostInputValue(data.accountCost);
-  document.getElementById('accountCostGamesMeta').textContent = 'Только игры из сессий аккаунта: ' + games.length + '.';
+  document.getElementById('accountCostGamesMeta').textContent = 'Игры и сохранённые стоимости: ' + games.length + '.';
   document.getElementById('accountCostGames').innerHTML = games.map((game, index) => {
     const id = 'accountCostGame' + index;
     const value = data.games?.[game.key];
     return '<div class="account-cost-game">' +
-      '<label class="account-cost-game-label" for="' + id + '">' + escapeHtml(game.name) + '<small>начислено за всё время: ' + money(game.income) + '</small></label>' +
+      '<label class="account-cost-game-label" for="' + id + '">' + escapeHtml(game.name) + '<small>' + (game.storedOnly ? 'сохранённая стоимость · сессий сейчас нет' : 'начислено за всё время: ' + money(game.income)) + '</small></label>' +
       '<span class="account-cost-money"><input class="account-cost-input" id="' + id + '" type="text" inputmode="decimal" autocomplete="off" placeholder="не указана" data-account-cost-game="' + escapeHtml(game.key) + '" data-account-cost-name="' + escapeHtml(game.name) + '" aria-label="Стоимость игры ' + escapeHtml(game.name) + ', рублей" value="' + escapeHtml(accountCostInputValue(value)) + '"><span class="account-cost-currency" aria-hidden="true">₽</span></span>' +
       '</div>';
   }).join('');
@@ -208,7 +225,7 @@ function openAccountCostDialog(accountName) {
   if (!dialog.open) dialog.showModal();
   document.getElementById('accountCostTotal').focus();
 }
-function saveAccountCostDialog() {
+async function saveAccountCostDialog() {
   if (!accountCostsAccountKey) return;
   const errors = [];
   const total = parseAccountCostRaw(document.getElementById('accountCostTotal').value, true);
@@ -221,10 +238,13 @@ function saveAccountCostDialog() {
   });
   const errorNode = document.getElementById('accountCostError');
   if (errors.length) { errorNode.textContent = errors.slice(0, 3).join(' '); errorNode.hidden = false; return; }
+  const previous = state.accountCosts?.[accountCostsAccountKey]?.games || {};
+  const mergedGames = mergeEditedGameCosts(games, previous);
   const next = { ...(state.accountCosts || {}) };
-  if (total === null && !Object.keys(games).length) delete next[accountCostsAccountKey];
-  else next[accountCostsAccountKey] = { accountCost: total, games };
-  if (!saveAccountCosts(next)) { errorNode.textContent = 'Не удалось сохранить стоимость. Попробуйте ещё раз.'; errorNode.hidden = false; return; }
+  if (total === null && !Object.keys(mergedGames).length) delete next[accountCostsAccountKey];
+  else next[accountCostsAccountKey] = { accountCost: total, games: mergedGames };
+  const saved = await withStorageLock(() => saveAccountCosts(next));
+  if (!saved) { errorNode.textContent = 'Не удалось сохранить стоимость. Попробуйте ещё раз.'; errorNode.hidden = false; return; }
   document.getElementById('accountCostDialog').close();
   showToast(total === null && !Object.keys(games).length ? 'Стоимость игр очищена' : 'Стоимость игр сохранена', undefined, undefined, 'success');
   emitDataChanged();

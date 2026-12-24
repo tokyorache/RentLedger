@@ -50,26 +50,39 @@
     return d ? String(d.getTime()) : String(value ?? '');
   }
 
+  function valueUnit(raw) {
+    const text = String(raw ?? '').replace(/\s/g, '').toLowerCase();
+    if (!text || text === '-') return '';
+    if (text.includes('$') || text.includes('usd') || text.includes('долл')) return 'USD';
+    if (text.includes('₽') || text.includes('руб') || text.includes('rub')) return 'RUB';
+    if (text.includes('мин')) return 'MIN';
+    return '';
+  }
+
   function valueKey(numeric, raw) {
     let n = numeric;
     if (n === null || n === undefined || n === '') n = parseAmount(raw);
     if (n === null || n === undefined || n === '') return '';
-    return Number.isFinite(Number(n)) ? String(Number(n)) : String(n);
+    const value = Number.isFinite(Number(n)) ? String(Number(n)) : String(n);
+    const unit = valueUnit(raw);
+    return unit ? value + ' ' + unit : value;
   }
 
   function sessionKey(item) {
-    return [timestampKey(item.startedAt), Number(item.duration), accountKey(item.account), gameKey(item.game)].join('|');
+    return JSON.stringify([
+      timestampKey(item.startedAt), Number(item.duration) || 0, accountKey(item.account), gameKey(item.game)
+    ]);
   }
 
   function financeKey(item) {
-    return [
+    return JSON.stringify([
       timestampKey(item.timestamp),
       textKey(item.description),
       valueKey(item.balanceBefore, item.balanceBeforeRaw),
       valueKey(item.quantity, item.quantityRaw),
       valueKey(item.balanceAfter, item.balanceAfterRaw),
       valueKey(item.amount, item.amountRaw)
-    ].join('|');
+    ]);
   }
 
   function parseAmount(raw) {
@@ -107,11 +120,13 @@
 
   function parseFinance(input) {
     const records = [], errors = [];
+    if (String(input ?? '').includes('\uFFFD')) return { records, errors: ['Текст содержит символ U+FFFD: файл, вероятно, не в UTF-8. Сохраните его в UTF-8 и повторите импорт.'] };
     const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     if (!lines.length) return { records, errors: ['Поле пустое. Вставьте финансовую историю RG.'] };
     const field = String.raw`(?:-|[-+]?\d+(?:[.,]\d+)?\s*(?:мин\.?|руб\.?|₽|\$)?)`;
     const financeDate = String.raw`(?:\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})\s+\d{1,2}:\d{2}(?::\d{2})?`;
     const spacedRow = new RegExp(String.raw`^(${financeDate})\s+(.+?)\s+(${field})\s+(${field})\s+(${field})\s+(${field})$`, 'i');
+    const headerLike = line => /^(?:дата|время|date|timestamp)(?=\s|$)/i.test(String(line).trim());
     lines.forEach((line, index) => {
       if (/^\|?\s*:?-{2,}/.test(line)) return;
       const delimiter = line.includes('|') ? '|' : line.includes('\t') ? '\t' : line.includes(';') ? ';' : (parseDelimitedLine(line, ',').length === 6 ? ',' : null);
@@ -119,12 +134,12 @@
       if (cells[0] === '') cells.shift();
       if (cells[cells.length - 1] === '') cells.pop();
       if (cells.length === 1) {
-        if (/дата|время|операц|баланс|количество|сумма/i.test(line)) return;
+        if (headerLike(line)) return;
         const m = line.match(spacedRow);
         if (m) cells = [m[1], m[2], m[3], m[4], m[5], m[6]];
       }
       if (cells.length !== 6) {
-        if (/дата|время|операц|баланс|количество|сумма/i.test(line)) return;
+        if (headerLike(line)) return;
         errors.push(`Строка ${index + 1}: не удалось выделить 6 колонок. Проверьте формат строки RG.`);
         return;
       }
@@ -175,7 +190,9 @@
   }
 
   function parseBulk(input) {
+    if (String(input ?? '').includes('\uFFFD')) return { records: [], errors: ['Текст содержит символ U+FFFD: файл, вероятно, не в UTF-8. Сохраните его в UTF-8 и повторите импорт.'] };
     const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const guardedCsv = lines.some(line => /RentLedger CSV/i.test(line) && /formula-guard=apostrophe/i.test(line));
     const records = [], errors = [];
     let doubleTimeRows = 0;
     if (!lines.length) return { records, errors: ['Поле пустое. Вставьте данные из истории использований.'] };
@@ -204,6 +221,12 @@
       }
     }
     const delimiter = header ? header.delimiter : delimiters.find(d => parseDelimitedLine(lines[0], d).length >= 4);
+    const decodeCsvText = value => {
+      const text = String(value ?? '');
+      if (!guardedCsv || !text.startsWith("'")) return text;
+      if (text.startsWith("''")) return text.slice(1);
+      return /^'[=+\-@\t\r]/.test(text) ? text.slice(1) : text;
+    };
     const add = (dateText, durationRaw, account, game, row) => {
       const m = String(dateText || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})$/);
       if (!m) { errors.push('Строка ' + row + ': неверный формат даты и времени. Ожидается ГГГГ-ММ-ДД ЧЧ:ММ:СС.'); return; }
@@ -217,7 +240,7 @@
       const duration = parseDuration(durationRaw);
       if (!Number.isFinite(duration) || duration <= 0) { errors.push('Строка ' + row + ': длительность должна быть положительным числом.'); return; }
       if (duration > MAX_SESSION_MINUTES) { errors.push('Строка ' + row + ': длительность больше 30 суток — проверьте значение.'); return; }
-      const acc = normalizeAccount(account), gm = normalizeGame(game);
+      const acc = normalizeAccount(decodeCsvText(account)), gm = normalizeGame(decodeCsvText(game));
       if (!acc) { errors.push('Строка ' + row + ': не указан логин аккаунта.'); return; }
       if (!gm) { errors.push('Строка ' + row + ': не указана игра.'); return; }
       records.push({
@@ -398,6 +421,25 @@
     return null;
   }
 
+  function reconcileFinanceNumbers(x) {
+    const record = { ...x };
+    const pairs = [['balanceBefore', 'balanceBeforeRaw'], ['quantity', 'quantityRaw'], ['balanceAfter', 'balanceAfterRaw'], ['amount', 'amountRaw']];
+    for (const [field, rawField] of pairs) {
+      const parsed = parseAmount(x[rawField]);
+      const present = x[field] !== null && x[field] !== undefined && x[field] !== '';
+      if (present) {
+        if (parsed !== null && Number.isFinite(parsed) && Math.abs(Number(x[field]) - parsed) > 1e-9) {
+          return { error: `поле ${field} противоречит текстовому ${rawField}` };
+        }
+      } else if (parsed !== null && Number.isFinite(parsed)) {
+        record[field] = parsed;
+      } else if (record[field] === undefined) {
+        record[field] = null;
+      }
+    }
+    return { value: record };
+  }
+
   function validateImportLog(entries) {
     if (entries === undefined || entries === null) return { ok: true, value: [], errors: [] };
     if (!Array.isArray(entries)) return { ok: false, value: [], errors: ['Журнал изменений должен быть массивом'] };
@@ -454,6 +496,8 @@
               errors.push('Стоимость игр, аккаунт «' + account + '»: некорректное название игры.');
             } else if (!Number.isFinite(n) || n <= 0) {
               errors.push('Стоимость игры «' + game + '», аккаунт «' + account + '»: значение должно быть положительным числом.');
+            } else if (Object.hasOwn(entry.games, gameId)) {
+              errors.push('Стоимость игры «' + game + '», аккаунт «' + account + '»: после нормализации названия совпали с другой игрой.');
             } else {
               entry.games[gameId] = Math.round(n * 100) / 100;
             }
@@ -485,6 +529,7 @@
         else seen.add(x.id);
       });
     }
+    let finance = [];
     if (Array.isArray(data.finance)) {
       const seen = new Set();
       data.finance.forEach((x, i) => {
@@ -492,6 +537,9 @@
         if (err) { errors.push(`Финансовая операция ${i + 1}: ${err}.`); return; }
         if (seen.has(x.id)) errors.push(`Финансовая операция ${i + 1}: повторяется id «${x.id}».`);
         else seen.add(x.id);
+        const reconciled = reconcileFinanceNumbers(x);
+        if (reconciled.error) { errors.push(`Финансовая операция ${i + 1}: ${reconciled.error}.`); return; }
+        finance.push(reconciled.value);
       });
     }
     const costs = validateAccountCosts(data.accountCosts);
@@ -502,7 +550,7 @@
       errors: [],
       value: {
         sessions: data.sessions.map(x => ({ ...x, duration: Number(x.duration) })),
-        finance: data.finance,
+        finance,
         importLog: log.value,
         accountCosts: costs.value,
         exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null

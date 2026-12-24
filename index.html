@@ -112,6 +112,7 @@
   <div class="card" style="margin-top:16px">
     <div><h2>Список сессий</h2><div class="sub">Сессии сгруппированы по месяцам. Поиск и сортировка работают по всей базе.</div></div>
     <div class="session-toolbar"><input id="sessionSearch" type="search" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по сессиям"><select id="sessionSort" aria-label="Сортировка сессий"><option value="new">Сначала новые</option><option value="duration">По длительности / начислению</option><option value="account">По аккаунту</option><option value="game">По игре</option></select><select id="sessionRange" aria-label="Фильтр по периоду"><option value="all">За всё время</option><option value="30d">Последние 30 дней</option><option value="90d">Последние 90 дней</option></select><button class="button" id="exportSessionsCsv" type="button">Экспорт CSV</button></div><div id="sessionResultsSummary" class="sub" aria-live="polite"></div>
+    <div id="sessionAccountScope" class="sub" hidden></div>
     <div id="sessionsTable" class="empty"><span class="empty-title">Пока нет сессий</span><span class="empty-copy">Импортируйте список сессий из RentalGames.</span></div>
     <div class="session-danger-zone">
       <div class="session-danger-copy"><strong>Очистка базы сессий</strong><span class="sub">Удалит все сессии из локальной базы. Сразу после удаления действие можно отменить в уведомлении.</span></div>
@@ -201,7 +202,7 @@
   </div>
  </div>
 </dialog>
-<script type="module" src="./app.js?v=14"></script>
+<script type="module" src="./app.js?v=15"></script>
 <script>
 if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
