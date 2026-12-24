@@ -21,6 +21,6 @@ test('payback nav: пятая вкладка поддерживается пят
 
 test('payback nav: версии ассетов и SW обновлены для уже установленных клиентов', () => {
   assert.match(html, /href="\.\/styles\.css\?v=7"/);
-  assert.match(html, /src="\.\/app\.js\?v=14"/);
-  assert.match(sw, /rg-analytics-shell-v72-mvp/);
+  assert.match(html, /src="\.\/app\.js\?v=15"/);
+  assert.match(sw, /rg-analytics-shell-v73-mvp/);
 });

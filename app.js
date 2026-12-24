@@ -1,18 +1,19 @@
 // Контроллер приложения: навигация, действия пользователя и оркестрация рендера.
 // Представления не вызывают друг друга; после изменения данных они шлют DATA_CHANGED.
-import core from './core.js?v=7';
+import core from './core.js?v=8';
 import {
   state, loadState, saveSessions, saveFinance,
   replaceFromBackup, setStorageProblemHandler, setStorageConflictHandler,
-  markBackupExported, getLastBackupStamp, ACCOUNT_STORAGE_KEYS, getQuarantineEntries, recordChange
-} from './store.js?v=5';
+  markBackupExported, getLastBackupStamp, ACCOUNT_STORAGE_KEYS, getQuarantineEntries, recordChange,
+  withStorageLock, isStorageBlocked
+} from './store.js?v=6';
 import { pluralRu, showToast, setImportCollapsed, initImportCards } from './ui.js';
 import { DATA_CHANGED, emitDataChanged } from './events.js';
-import { renderDashboard } from './views/dashboard.js?v=7';
-import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState } from './views/sessions.js?v=10';
-import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=8';
-import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=9';
-import { renderDiagnostics } from './views/diagnostics.js?v=6';
+import { renderDashboard } from './views/dashboard.js?v=8';
+import { renderSessions, checkBulk, exportSessionsCsv, resetSessionsImportState, scopeSessionsToAccount } from './views/sessions.js?v=11';
+import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=9';
+import { renderFinance, checkFinance, resetFinanceImportState } from './views/finance.js?v=10';
+import { renderDiagnostics } from './views/diagnostics.js?v=7';
 
 const { validateBackup } = core;
 
@@ -22,7 +23,7 @@ setStorageConflictHandler(() => {
   loadState();
   emitDataChanged();
 });
-const storageWarnings = loadState();
+const storageWarnings = await withStorageLock(() => loadState());
 
 // Навигация между разделами: вкладки в верхней панели (десктоп), нижняя панель (мобильные) и шестерёнка «Сервис».
 const navButtons=document.querySelectorAll('[data-page]');
@@ -65,8 +66,7 @@ document.getElementById('brandHome')?.addEventListener('click',()=>navigateTo('d
 
 // UX-02: account ↔ sessions stays in context: the target filter/account is opened directly.
 function showSessionsForAccount(account){
- const search=document.getElementById('sessionSearch');if(search)search.value=account;
- const range=document.getElementById('sessionRange');if(range)range.value='all';
+ scopeSessionsToAccount(account);
  renderSessions();navigateTo('sessions',false,true);
 }
 function showAccountFromSessions(account){
@@ -111,7 +111,13 @@ function updateShellStatus(){
  if(top)top.textContent=yes?state.sessions.length+' '+pluralRu(state.sessions.length,['сессия','сессии','сессий'])+' · '+state.finance.length+' '+pluralRu(state.finance.length,['операция','операции','операций']):'Локальное хранилище';
 }
 
+async function readUtf8File(file) {
+  const bytes=await file.arrayBuffer();
+  try { return new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+  catch(error) { throw new Error('Файл не в кодировке UTF-8. Сохраните его в UTF-8 и попробуйте снова.'); }
+}
 function downloadBackup() {
+  if (isStorageBlocked()) { showToast('Резервная копия не создана: данные из хранилища прочитаны не полностью. Перезагрузите страницу.', undefined, undefined, 'error'); return; }
   const data = { format:'rg-analytics-backup', version:1, exportedAt:new Date().toISOString(), sessions:state.sessions, finance:state.finance, importLog:state.importLog, accountCosts:state.accountCosts };
   const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
   const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='rg-analytics-backup.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -124,13 +130,13 @@ document.getElementById('importBackupFile').addEventListener('change', async e=>
   try{
     if(file.size > 20*1024*1024) throw new Error('Файл больше 20 МБ — это не похоже на резервную копию приложения.');
     let data;
-    try { data=JSON.parse(await file.text()); }
+    try { data=JSON.parse(await readUtf8File(file)); }
     catch(error) { throw new Error('Файл не является корректным JSON.'); }
     const check=validateBackup(data);
     if(!check.ok) throw new Error('Проверка не пройдена: '+check.errors.slice(0,5).join(' '));
     const next=check.value;
     if(!confirm('Восстановить '+next.sessions.length+' сессий и '+next.finance.length+' финансовых операций? Текущие данные будут заменены.'))return;
-    replaceFromBackup(next, next.exportedAt);
+    await withStorageLock(() => { replaceFromBackup(next, next.exportedAt); });
     resetSessionsImportState(); resetFinanceImportState(); clearExpandedAccounts();
     setImportCollapsed('bulkImportCard',next.sessions.length>0); setImportCollapsed('financeImportCard',next.finance.length>0);
     renderAll(); showToast('Резервная копия восстановлена', undefined, undefined, 'success');
@@ -148,8 +154,8 @@ window.addEventListener('storage', event => {
   if (!event || event.storageArea !== localStorage) return;
   if (event.key !== null && !ACCOUNT_STORAGE_KEYS.includes(event.key)) return;
   clearTimeout(storageRefreshTimer);
-  storageRefreshTimer = setTimeout(() => {
-    loadState();
+  storageRefreshTimer = setTimeout(async () => {
+    await withStorageLock(() => loadState());
     renderAll();
     showToast('Данные обновлены из другой вкладки.');
   }, 80);
@@ -192,18 +198,26 @@ clearFinanceButton.addEventListener('click',()=>{
   clearFinanceCancel.focus();
 });
 clearFinanceCancel.addEventListener('click',()=>{hideClearFinanceConfirm();clearFinanceButton.focus();});
-clearFinanceYes.addEventListener('click',()=>{
+clearFinanceYes.addEventListener('click',async()=>{
   const previous=state.finance.slice();
-  state.finance=[];
-  if(!saveFinance()){emitDataChanged();hideClearFinanceConfirm();return;}
-  recordChange('delete','Финансы',previous.length);
+  const saved=await withStorageLock(()=>{
+    state.finance=[];
+    if(!saveFinance())return false;
+    recordChange('delete','Финансы',previous.length);
+    return true;
+  });
+  if(!saved){emitDataChanged();hideClearFinanceConfirm();return;}
   hideClearFinanceConfirm();
   emitDataChanged();
   resetFinanceImportState('Финансовые данные удалены.');
-  showToast('Финансовые данные удалены','Отменить',()=>{
-    state.finance=previous;
-    if(saveFinance()){
+  showToast('Финансовые данные удалены','Отменить',async()=>{
+    const restored=await withStorageLock(()=>{
+      state.finance=previous;
+      if(!saveFinance())return false;
       recordChange('restore','Финансы',previous.length);
+      return true;
+    });
+    if(restored){
       emitDataChanged();
       document.getElementById('financeStatus').textContent='Финансовые данные восстановлены.';
       showToast('Финансовые данные восстановлены', undefined, undefined, 'success');
@@ -238,14 +252,26 @@ document.addEventListener('keydown',event=>{
   if(!clearSessionsConfirm.hidden){hideClearSessionsConfirm();clearSessionsButton.focus();}
   else if(!clearFinanceConfirm.hidden){hideClearFinanceConfirm();clearFinanceButton.focus();}
 });
-clearSessionsYes.addEventListener('click',()=>{
+clearSessionsYes.addEventListener('click',async()=>{
   const previous=state.sessions.slice();
-  state.sessions=[];
-  if(!saveSessions()){emitDataChanged();hideClearSessionsConfirm();return;}
-  recordChange('delete','Сессия',previous.length);
+  const saved=await withStorageLock(()=>{
+    state.sessions=[];
+    if(!saveSessions())return false;
+    recordChange('delete','Сессия',previous.length);
+    return true;
+  });
+  if(!saved){emitDataChanged();hideClearSessionsConfirm();return;}
   hideClearSessionsConfirm();
   emitDataChanged();
-  showToast('Все сессии удалены','Отменить',()=>{state.sessions=previous;if(saveSessions()){recordChange('restore','Сессия',previous.length);emitDataChanged();showToast('Сессии восстановлены', undefined, undefined, 'success');}else emitDataChanged();});
+  showToast('Все сессии удалены','Отменить',async()=>{
+    const restored=await withStorageLock(()=>{
+      state.sessions=previous;
+      if(!saveSessions())return false;
+      recordChange('restore','Сессия',previous.length);
+      return true;
+    });
+    if(restored){emitDataChanged();showToast('Сессии восстановлены', undefined, undefined, 'success');}else emitDataChanged();
+  });
 });
 document.getElementById('financeTrendGranularity')?.addEventListener('change',renderFinance);
 const globalPeriodControl=document.getElementById('globalPeriod');
@@ -258,7 +284,7 @@ if(dashboardMetricControl)dashboardMetricControl.addEventListener('change',rende
 document.getElementById('exportSessionsCsv')?.addEventListener('click',exportSessionsCsv);
 function bindImportFile(buttonId,inputId,textareaId){
  document.getElementById(buttonId).addEventListener('click',()=>document.getElementById(inputId).click());
- document.getElementById(inputId).addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const area=document.getElementById(textareaId);area.value=await file.text();area.dispatchEvent(new Event('input',{bubbles:true}));showToast('Файл загружен: '+file.name, undefined, undefined, 'success');}catch(err){showToast('Не удалось прочитать файл', undefined, undefined, 'error');}finally{e.target.value='';}});
+ document.getElementById(inputId).addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const area=document.getElementById(textareaId);area.value=await readUtf8File(file);area.dispatchEvent(new Event('input',{bubbles:true}));showToast('Файл загружен: '+file.name, undefined, undefined, 'success');}catch(err){showToast(err.message||'Не удалось прочитать файл', undefined, undefined, 'error');}finally{e.target.value='';}});
 }
 bindImportFile('sessionFileButton','sessionImportFile','bulkInput');
 bindImportFile('financeFileButton','financeImportFile','financeInput');

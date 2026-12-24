@@ -30,6 +30,10 @@ let savedSessionsSnapshot = '[]';
 let savedFinanceSnapshot = '[]';
 let reportStorageProblem = message => console.error(message);
 let reportStorageConflict = null;
+const readFailureKeys = new Set();
+let storageBlocked = false;
+let localLockQueue = Promise.resolve();
+const LOCK_KEY = 'rg-analytics-storage-lock';
 // Если карантин не записался (например, из-за квоты), исходник храним в памяти
 // и блокируем перезапись этого вида данных до успешного сохранения карантина.
 const pendingQuarantine = new Map();
@@ -37,9 +41,56 @@ const pendingQuarantine = new Map();
 export function setStorageProblemHandler(handler) { reportStorageProblem = handler; }
 export function setStorageConflictHandler(handler) { reportStorageConflict = handler; }
 
+/**
+ * Сериализует изменяющие операции между вкладками. Web Locks доступен во всех
+ * современных браузерах; в Node/старом окружении остаётся очередью этого модуля.
+ */
+function pause(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function withLocalStorageLease(task) {
+  const owner = Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+  for (;;) {
+    let current = null;
+    try { current = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); } catch (error) {}
+    if (!current || !Number.isFinite(Number(current.expires)) || Number(current.expires) < Date.now()) {
+      try { localStorage.setItem(LOCK_KEY, JSON.stringify({ owner, expires: Date.now() + 5000 })); } catch (error) {}
+      await pause(12 + Math.random() * 15);
+      let confirmed = null;
+      try { confirmed = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); } catch (error) {}
+      if (confirmed && confirmed.owner === owner) {
+        try { return await task(); }
+        finally {
+          try {
+            const latestLease = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null');
+            if (latestLease && latestLease.owner === owner) localStorage.removeItem(LOCK_KEY);
+          } catch (error) {}
+        }
+      }
+    }
+    await pause(20 + Math.random() * 25);
+  }
+}
+
+export function withStorageLock(task) {
+  if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
+    return navigator.locks.request('rg-analytics-storage', task);
+  }
+  if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
+    return withLocalStorageLease(task);
+  }
+  const run = localLockQueue.then(task, task);
+  localLockQueue = run.catch(() => {});
+  return run;
+}
+
+/** После ошибки чтения нельзя сохранять или экспортировать неполную картину. */
+export function hasStorageReadErrors() { return readFailureKeys.size > 0; }
+export function isStorageBlocked() { return storageBlocked || readFailureKeys.size > 0; }
+
 function safeGet(key, warnings) {
   try { return localStorage.getItem(key); }
   catch (error) {
+    readFailureKeys.add(key);
     const message = 'Нет доступа к локальному хранилищу: ' + (error.message || error);
     if (Array.isArray(warnings)) { if (!warnings.includes(message)) warnings.push(message); }
     else reportStorageProblem(message);
@@ -163,104 +214,154 @@ function restoreAll(previous) {
     restoreValue(ACCOUNT_COSTS_KEY, previous.accountCosts ?? null),
     restoreValue(LAST_BACKUP_KEY, previous.backup)
   ];
+  if (Object.hasOwn(previous, 'revision')) results.push(restoreValue(REVISION_KEY, previous.revision));
   return results.every(Boolean);
+}
+
+function validRestoreJournal(journal) {
+  if (!journal || typeof journal !== 'object' || typeof journal.committed !== 'boolean') return false;
+  if (journal.committed === true) return true;
+  const previous = journal.previous;
+  if (!previous || typeof previous !== 'object') return false;
+  for (const field of ['sessions', 'finance', 'log', 'backup']) {
+    if (!(previous[field] === null || typeof previous[field] === 'string')) return false;
+  }
+  for (const field of ['accountCosts', 'revision']) {
+    if (previous[field] !== undefined && previous[field] !== null && typeof previous[field] !== 'string') return false;
+  }
+  return true;
 }
 
 /** Завершает или откатывает восстановление, прерванное в другой вкладке/при сбое. */
 function recoverInterruptedRestore(warnings) {
   const raw = safeGet(RESTORE_JOURNAL_KEY, warnings);
-  if (!raw) return;
+  if (!raw) return readFailureKeys.has(RESTORE_JOURNAL_KEY) ? 'blocked' : 'ok';
   let journal;
-  try { journal = JSON.parse(raw); } catch (error) { warnings.push('Найден повреждённый журнал восстановления — проверьте данные'); return; }
-  if (!journal || (journal.committed !== true && !journal.previous)) { warnings.push('Найден повреждённый журнал восстановления — проверьте данные'); return; }
+  try { journal = JSON.parse(raw); } catch (error) { warnings.push('Найден повреждённый журнал восстановления — проверьте данные'); return 'blocked'; }
+  if (!validRestoreJournal(journal)) { warnings.push('Найден повреждённый журнал восстановления — проверьте данные'); return 'blocked'; }
   if (journal.committed === true) {
-    try { localStorage.removeItem(RESTORE_JOURNAL_KEY); } catch (error) {}
+    try { localStorage.removeItem(RESTORE_JOURNAL_KEY); } catch (error) {
+      warnings.push('Не удалось очистить журнал восстановления — изменение данных остановлено до перезагрузки');
+      return 'blocked';
+    }
     warnings.push('Восстановление из копии было завершено, журнал очищен');
-    return;
+    return 'ok';
   }
   if (restoreAll(journal.previous)) {
-    try { localStorage.removeItem(RESTORE_JOURNAL_KEY); } catch (error) {}
+    try { localStorage.removeItem(RESTORE_JOURNAL_KEY); } catch (error) {
+      warnings.push('Не удалось очистить журнал отката — изменение данных остановлено до перезагрузки');
+      return 'blocked';
+    }
     warnings.push('Обнаружено прерванное восстановление — данные возвращены к предыдущему состоянию');
+    return 'ok';
   } else {
     warnings.push('Не удалось автоматически откатить прерванное восстановление — проверьте данные');
+    return 'blocked';
   }
 }
 
 /** Читает всё состояние из localStorage. Вызывается при старте и при событиях storage из других вкладок. */
 export function loadState() {
   const warnings = [];
-  recoverInterruptedRestore(warnings);
+  readFailureKeys.clear();
+  storageBlocked = false;
+  pendingQuarantine.clear();
+  const restoreStatus = recoverInterruptedRestore(warnings);
   state.importLog = loadStoredImportLog(warnings);
   state.accountCosts = loadStoredAccountCosts(warnings);
   let finance = loadStoredArray(FINANCE_STORAGE_KEY, 'Финансовые операции', financeRecordError, warnings, 'finance');
   let sessions = loadStoredArray(STORAGE_KEY, 'Сессии', sessionRecordError, warnings, 'sessions');
-  finance = dedupeById(finance, 'Финансовые операции', warnings, safeGet(FINANCE_STORAGE_KEY, warnings), 'finance');
-  sessions = dedupeById(sessions, 'Сессии', warnings, safeGet(STORAGE_KEY, warnings), 'sessions');
+  if (!readFailureKeys.has(FINANCE_STORAGE_KEY)) finance = dedupeById(finance, 'Финансовые операции', warnings, safeGet(FINANCE_STORAGE_KEY, warnings), 'finance');
+  if (!readFailureKeys.has(STORAGE_KEY)) sessions = dedupeById(sessions, 'Сессии', warnings, safeGet(STORAGE_KEY, warnings), 'sessions');
   state.finance = finance;
   state.sessions = sessions;
+  const revision = safeGet(REVISION_KEY, warnings);
+  if (revision !== null) state.revision = revision;
+  const blocked = restoreStatus === 'blocked' || readFailureKeys.size > 0;
+  storageBlocked = blocked;
+  if (!blocked) {
+    state.revision = revision || '0';
+    savedSessionsSnapshot = JSON.stringify(state.sessions);
+    savedFinanceSnapshot = JSON.stringify(state.finance);
+  } else {
+    warnings.push('Локальные данные прочитаны не полностью. Сохранение и экспорт остановлены до успешной перезагрузки.');
+  }
   state.storageWarnings = warnings;
-  state.revision = safeGet(REVISION_KEY, warnings) || '0';
-  savedSessionsSnapshot = JSON.stringify(state.sessions);
-  savedFinanceSnapshot = JSON.stringify(state.finance);
   return warnings;
 }
 
 function currentRevision() {
   try { return localStorage.getItem(REVISION_KEY) || '0'; }
-  catch (error) { return state.revision; }
+  catch (error) {
+    reportStorageProblem('Не удалось проверить ревизию локальных данных: ' + (error.message || error));
+    return null;
+  }
 }
 function bumpRevision() {
-  state.revision = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  try { localStorage.setItem(REVISION_KEY, state.revision); } catch (error) {}
+  const next = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  try { localStorage.setItem(REVISION_KEY, next); state.revision = next; return true; }
+  catch (error) {
+    reportStorageProblem('Не удалось сохранить ревизию локальных данных: ' + (error.message || error));
+    return false;
+  }
 }
 function checkRevision() {
-  if (state.revision === currentRevision()) return true;
+  const current = currentRevision();
+  if (current !== null && state.revision === current) return true;
   if (reportStorageConflict) reportStorageConflict();
   else reportStorageProblem('Данные изменены в другой вкладке — обновите страницу.');
   return false;
 }
 
 export function saveSessions() {
-  if (!flushPendingQuarantine('sessions')) return false;
-  if (!checkRevision()) return false;
+  const restore = () => { try { state.sessions = JSON.parse(savedSessionsSnapshot); } catch (error) {} };
+  if (isStorageBlocked()) { reportStorageProblem('Сохранение сессий остановлено: локальные данные прочитаны не полностью — перезагрузите страницу.'); restore(); return false; }
+  if (!flushPendingQuarantine('sessions')) { restore(); return false; }
+  if (!checkRevision()) { restore(); return false; }
+  if (!bumpRevision()) { restore(); return false; }
   const json = JSON.stringify(state.sessions);
-  try { localStorage.setItem(STORAGE_KEY, json); savedSessionsSnapshot = json; bumpRevision(); return true; }
+  try { localStorage.setItem(STORAGE_KEY, json); savedSessionsSnapshot = json; return true; }
   catch (error) {
     reportStorageProblem('Не удалось сохранить сессии: ' + (error.message || error));
-    try { state.sessions = JSON.parse(savedSessionsSnapshot); } catch (e) {}
+    restore();
     return false;
   }
 }
 
 export function saveFinance() {
-  if (!flushPendingQuarantine('finance')) return false;
-  if (!checkRevision()) return false;
+  const restore = () => { try { state.finance = JSON.parse(savedFinanceSnapshot); } catch (error) {} };
+  if (isStorageBlocked()) { reportStorageProblem('Сохранение финансов остановлено: локальные данные прочитаны не полностью — перезагрузите страницу.'); restore(); return false; }
+  if (!flushPendingQuarantine('finance')) { restore(); return false; }
+  if (!checkRevision()) { restore(); return false; }
+  if (!bumpRevision()) { restore(); return false; }
   const json = JSON.stringify(state.finance);
-  try { localStorage.setItem(FINANCE_STORAGE_KEY, json); savedFinanceSnapshot = json; bumpRevision(); return true; }
+  try { localStorage.setItem(FINANCE_STORAGE_KEY, json); savedFinanceSnapshot = json; return true; }
   catch (error) {
     reportStorageProblem('Не удалось сохранить финансовые операции: ' + (error.message || error));
-    try { state.finance = JSON.parse(savedFinanceSnapshot); } catch (e) {}
+    restore();
     return false;
   }
 }
 
 export function saveAccountCosts(next) {
+  if (isStorageBlocked()) { reportStorageProblem('Сохранение стоимости остановлено: локальные данные прочитаны не полностью — перезагрузите страницу.'); return false; }
+  if (!flushPendingQuarantine('account-costs')) return false;
   if (!checkRevision()) return false;
-  const previous = state.accountCosts;
   const json = JSON.stringify(next);
-  if (!writeRaw(ACCOUNT_COSTS_KEY, json)) { state.accountCosts = previous; return false; }
+  if (!bumpRevision()) return false;
+  if (!writeRaw(ACCOUNT_COSTS_KEY, json)) return false;
   state.accountCosts = next;
-  bumpRevision();
   return true;
 }
 
 function appendLogEntry(entry) {
+  if (isStorageBlocked()) { reportStorageProblem('Сохранение журнала изменений остановлено: локальные данные прочитаны не полностью — перезагрузите страницу.'); return false; }
   if (!flushPendingQuarantine('import-log')) return false;
   if (!checkRevision()) return false;
-  const previousLog = state.importLog;
-  state.importLog = [entry, ...state.importLog].slice(0, 100);
-  if (!writeRaw(IMPORT_LOG_KEY, JSON.stringify(state.importLog))) { state.importLog = previousLog; return false; }
-  bumpRevision();
+  const nextLog = [entry, ...state.importLog].slice(0, 100);
+  if (!bumpRevision()) return false;
+  if (!writeRaw(IMPORT_LOG_KEY, JSON.stringify(nextLog))) return false;
+  state.importLog = nextLog;
   return true;
 }
 
@@ -286,6 +387,7 @@ export function recordChange(action, type, count = 1) {
  * Использует журнал транзакции: при обрыве или ошибке загрузки данные откатываются.
  */
 export function replaceFromBackup(next, exportedAt) {
+  if (isStorageBlocked()) throw new Error('Локальные данные прочитаны не полностью — восстановление отменено. Перезагрузите страницу.');
   for (const kind of QUARANTINE_KINDS) {
     if (!flushPendingQuarantine(kind)) throw new Error('Не удалось сохранить карантин исходных данных — восстановление отменено.');
   }
@@ -296,9 +398,11 @@ export function replaceFromBackup(next, exportedAt) {
       finance: localStorage.getItem(FINANCE_STORAGE_KEY),
       log: localStorage.getItem(IMPORT_LOG_KEY),
       accountCosts: localStorage.getItem(ACCOUNT_COSTS_KEY),
-      backup: localStorage.getItem(LAST_BACKUP_KEY)
+      backup: localStorage.getItem(LAST_BACKUP_KEY),
+      revision: localStorage.getItem(REVISION_KEY)
     };
   } catch (error) { throw new Error('Нет доступа к локальному хранилищу: ' + (error.message || error)); }
+  if (!checkRevision()) throw new Error('Данные изменены в другой вкладке — восстановление отменено.');
   try {
     localStorage.setItem(RESTORE_JOURNAL_KEY, JSON.stringify({ previous, committed: false }));
   } catch (error) {
@@ -310,6 +414,7 @@ export function replaceFromBackup(next, exportedAt) {
     localStorage.setItem(IMPORT_LOG_KEY, JSON.stringify(next.importLog));
     localStorage.setItem(ACCOUNT_COSTS_KEY, JSON.stringify(next.accountCosts || {}));
     localStorage.setItem(LAST_BACKUP_KEY, exportedAt || new Date().toISOString());
+    if (!bumpRevision()) throw new Error('Не удалось сохранить ревизию восстановленных данных.');
     localStorage.setItem(RESTORE_JOURNAL_KEY, JSON.stringify({ previous, committed: true }));
     try { localStorage.removeItem(RESTORE_JOURNAL_KEY); } catch (error) {}
   } catch (error) {
@@ -325,7 +430,6 @@ export function replaceFromBackup(next, exportedAt) {
   state.accountCosts = next.accountCosts || {};
   savedSessionsSnapshot = JSON.stringify(state.sessions);
   savedFinanceSnapshot = JSON.stringify(state.finance);
-  bumpRevision();
 }
 
 export function getLastBackupStamp() {

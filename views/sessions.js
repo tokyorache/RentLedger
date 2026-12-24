@@ -1,9 +1,9 @@
-import core from '../core.js?v=7';
-import { state, saveSessions, recordImport, recordChange } from '../store.js?v=5';
+import core from '../core.js?v=8';
+import { state, saveSessions, recordImport, recordChange, withStorageLock, isStorageBlocked } from '../store.js?v=6';
 import { money, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
 import { emitDataChanged } from '../events.js';
 
-const { RUB_PER_MINUTE, parseDateTime, formatDateTime, parseBulk, sessionKey, classifyBatch, monthKey } = core;
+const { RUB_PER_MINUTE, accountKey, parseDateTime, formatDateTime, parseBulk, sessionKey, classifyBatch, monthKey } = core;
 
 const MONTH_NAMES = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 
@@ -36,6 +36,8 @@ function monthPageSize(){return typeof window!=='undefined'&&window.matchMedia('
 const openMonths = new Set();
 const monthLimits = new Map();
 let monthGroups = new Map();
+let accountScope=null;
+let accountScopeName='';
 
 const sessionDeleteLabel=x=>'Удалить сессию '+formatDateTime(x.startedAt)+(x.game?', '+x.game:'');
 
@@ -68,7 +70,7 @@ function renderMonthBody(details,group){
  if(body&&group) body.innerHTML=monthBodyHtml(group);
 }
 
-function onSessionListClick(event){
+async function onSessionListClick(event){
  const target = event.target;
  if(!(target instanceof Element)) return;
  const more = target.closest('[data-month-more]');
@@ -83,13 +85,18 @@ function onSessionListClick(event){
  }
  const btn=target.closest('[data-delete]');
  if(!btn) return;
- const removed=state.sessions.find(x=>String(x.id)===btn.dataset.delete);
- if(!removed)return;
- state.sessions=state.sessions.filter(x=>String(x.id)!==btn.dataset.delete);
- if(!saveSessions()){emitDataChanged();return;}
- recordChange('delete','Сессия',1);
+ const removedIndex=state.sessions.findIndex(x=>String(x.id)===btn.dataset.delete);
+ if(removedIndex<0)return;
+ const removed=state.sessions[removedIndex];
+ const saved=await withStorageLock(()=>{
+  state.sessions=state.sessions.filter(x=>String(x.id)!==btn.dataset.delete);
+  if(!saveSessions())return false;
+  recordChange('delete','Сессия',1);
+  return true;
+ });
+ if(!saved){emitDataChanged();return;}
  emitDataChanged();
- showToast('Сессия удалена','Отменить',()=>{state.sessions.push(removed);if(saveSessions()){recordChange('restore','Сессия',1);emitDataChanged();showToast('Сессия восстановлена', undefined, undefined, 'success');}else emitDataChanged();});
+ showToast('Сессия удалена','Отменить',async()=>{const restored=await withStorageLock(()=>{state.sessions.splice(Math.min(removedIndex,state.sessions.length),0,removed);if(!saveSessions())return false;recordChange('restore','Сессия',1);return true;});if(restored){emitDataChanged();showToast('Сессия восстановлена', undefined, undefined, 'success');}else emitDataChanged();});
 }
 
 function onSessionListToggle(event){
@@ -113,16 +120,27 @@ function bindSessionListEvents(holder){
 }
 
 
+export function sessionsForExactAccount(rows, account) {
+ const key=accountKey(account);
+ return (rows||[]).filter(row=>accountKey(row.account)===key);
+}
 function getVisibleSessions(){
  const query=(document.getElementById('sessionSearch')?.value||'').trim().toLocaleLowerCase('ru-RU'),range=document.getElementById('sessionRange')?.value||'all',sort=document.getElementById('sessionSort')?.value||'new',now=new Date();
  const floor=range==='30d'?new Date(now.getFullYear(),now.getMonth(),now.getDate()-29):range==='90d'?new Date(now.getFullYear(),now.getMonth(),now.getDate()-89):null;
- return state.sessions.filter(x=>{const hay=[x.account,x.game].join(' ').toLocaleLowerCase('ru-RU'),d=parseDateTime(x.startedAt);return(!query||hay.includes(query))&&(!floor||(d&&d>=floor));}).sort((a,b)=>{
+ const source=accountScope?sessionsForExactAccount(state.sessions,accountScope):state.sessions;
+ return source.filter(x=>{const hay=[x.account,x.game].join(' ').toLocaleLowerCase('ru-RU'),d=parseDateTime(x.startedAt);return(!query||hay.includes(query))&&(!floor||(d&&d>=floor));}).sort((a,b)=>{
   if(sort==='duration')return Number(b.duration)-Number(a.duration);
   if(sort==='account')return String(a.account).localeCompare(String(b.account),'ru');
   if(sort==='game')return String(a.game).localeCompare(String(b.game),'ru');
   return String(b.startedAt||'').localeCompare(String(a.startedAt||''));
  });
 }
+export function scopeSessionsToAccount(account){
+ accountScope=accountKey(account);accountScopeName=String(account||accountScope);
+ const search=document.getElementById('sessionSearch');if(search)search.value='';
+ const range=document.getElementById('sessionRange');if(range)range.value='all';
+}
+export function clearAccountScope(){accountScope=null;accountScopeName='';}
 export function renderSessions(){
  const rows=getVisibleSessions();
  const minutes=rows.reduce((s,x)=>s+Number(x.duration||0),0);
@@ -137,8 +155,13 @@ export function renderSessions(){
  const groups=groupSessionsByMonth(rows);
  monthGroups=new Map(groups.map(group=>[group.key,group]));
  if(summary){
-  const base=query||range!=='all'?'Показано '+rows.length.toLocaleString('ru-RU')+' из '+state.sessions.length.toLocaleString('ru-RU')+' сессий':state.sessions.length.toLocaleString('ru-RU')+' сессий';
+  const base=query||range!=='all'||accountScope?'Показано '+rows.length.toLocaleString('ru-RU')+' из '+state.sessions.length.toLocaleString('ru-RU')+' сессий':state.sessions.length.toLocaleString('ru-RU')+' сессий';
   summary.textContent=base+(groups.length?' · '+groups.length+' '+pluralRu(groups.length,['месяц','месяца','месяцев']):'');
+ }
+ const scopeNode=document.getElementById('sessionAccountScope');
+ if(scopeNode){
+  scopeNode.hidden=!accountScope;scopeNode.innerHTML=accountScope?'Точный фильтр по аккаунту: '+escapeHtml(accountScopeName)+' · <button class="link-button" type="button" data-clear-account-scope>Сбросить</button>':'';
+  if(accountScope)scopeNode.onclick=event=>{if(event.target.closest('[data-clear-account-scope]')){clearAccountScope();renderSessions();}};
  }
  if(!rows.length){
   holder.className='empty';
@@ -161,14 +184,19 @@ export function renderSessions(){
 }
 export function csvCell(value) {
   let text = String(value ?? '');
+  if (/^\s*'/.test(text)) text = "'" + text;
   if (/^\s*[=+\-@]/.test(text) || /^[\t\r]/.test(text)) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
+export function buildSessionsCsv(rows) {
+  const q = csvCell;
+  const table = [['RentLedger CSV','version=1','formula-guard=apostrophe'],['Дата и время','Аккаунт','Игра','Минуты','Начислено, ₽'], ...rows.map(x => [x.startedAt, x.account, x.game, x.duration, (Number(x.duration) * RUB_PER_MINUTE).toFixed(2).replace('.', ',')])];
+  return '\uFEFF' + table.map(row => row.map(q).join(';')).join('\r\n');
+}
 export function exportSessionsCsv(){
+ if(isStorageBlocked()){showToast('CSV не создан: данные из хранилища прочитаны не полностью. Перезагрузите страницу.', undefined, undefined, 'error');return;}
  const visible=getVisibleSessions();if(!visible.length){showToast('Нет сессий для экспорта', undefined, undefined, 'warning');return;}
- const q=csvCell;
- const rows=[['Дата и время','Аккаунт','Игра','Минуты','Начислено, ₽'],...visible.map(x=>[x.startedAt,x.account,x.game,x.duration,(Number(x.duration)*RUB_PER_MINUTE).toFixed(2).replace('.',',')])];
- const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ const blob=new Blob([buildSessionsCsv(visible)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='rg-rentals.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('CSV-файл подготовлен', undefined, undefined, 'success');
 }
 let parsedBatch = [];
@@ -215,7 +243,7 @@ export function checkBulk() {
     const checkbox=document.getElementById('includeDuplicates');
     const updateLabel=()=>{const n=checkbox.checked?parsedBatch.length:newCount;confirmButton.disabled=n===0;confirmButton.textContent=n===0?'Новых записей нет':'Импортировать '+n+' '+pluralRu(n,['запись','записи','записей']);};
     checkbox.addEventListener('change',updateLabel);updateLabel();
-    confirmButton.addEventListener('click', () => {
+    confirmButton.addEventListener('click', () => withStorageLock(() => {
       if(document.getElementById('bulkInput').value!==checkedBulkText){ showToast('Текст изменился после проверки — проверьте данные повторно.', undefined, undefined, 'warning'); return; }
       const includeDuplicates = checkbox.checked;
       const known = new Set(state.sessions.map(sessionKey));
@@ -237,7 +265,7 @@ export function checkBulk() {
       showToast('Импорт завершён: добавлено '+toAdd.length+'; строк с ошибками пропущено: '+result.errors.length+'.', undefined, undefined, 'success');
       setImportCollapsed('bulkImportCard',true);
       emitDataChanged();
-    });
+    }));
   }
 }
 

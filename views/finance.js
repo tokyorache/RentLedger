@@ -1,8 +1,8 @@
-import core from '../core.js?v=7';
-import { state, saveFinance, recordImport, recordChange } from '../store.js?v=5';
+import core from '../core.js?v=8';
+import { state, saveFinance, recordImport, recordChange, withStorageLock } from '../store.js?v=6';
 import { money, usdMoney, escapeHtml, pluralRu, showToast, setImportCollapsed, importStatsText, importNotice, emptyState } from '../ui.js';
-import { renderAccountMonthlyChart } from '../charts.js?v=2';
-import { buildFinanceSummary, steamWithdrawalUsd } from '../selectors.js?v=6';
+import { renderAccountMonthlyChart } from '../charts.js?v=3';
+import { buildFinanceSummary, steamWithdrawalUsd, classifyFinanceOperation } from '../selectors.js?v=7';
 import { emitDataChanged } from '../events.js';
 
 const {
@@ -44,7 +44,7 @@ export function checkFinance() {
     const checkbox=document.getElementById('includeFinanceDuplicates');
     const updateLabel=()=>{const n=checkbox.checked?parsedFinanceBatch.length:newCount;btn.disabled=n===0;btn.textContent=n===0?'Новых записей нет':'Импортировать '+n+' '+pluralRu(n,['запись','записи','записей']);};
     checkbox.addEventListener('change',updateLabel);updateLabel();
-    btn.addEventListener('click',()=>{
+    btn.addEventListener('click',()=>withStorageLock(()=>{
       if(document.getElementById('financeInput').value!==checkedFinanceText){ showToast('Текст изменился после проверки — проверьте данные повторно.', undefined, undefined, 'warning'); return; }
       const include=checkbox.checked, existing=new Set(state.finance.map(financeKey)), batch=new Set();
       const add=parsedFinanceBatch.filter(x=>{const k=financeKey(x), d=existing.has(k)||batch.has(k);batch.add(k);return include||!d;});
@@ -59,23 +59,23 @@ export function checkFinance() {
       showToast('Импорт завершён: добавлено '+add.length+'; строк с ошибками пропущено: '+result.errors.length+'.', undefined, undefined, 'success');
       setImportCollapsed('financeImportCard',true);
       emitDataChanged();
-    });
+    }));
   }
 }
 let financeJournalBound=false;
-function onFinanceJournalClick(event){
+async function onFinanceJournalClick(event){
  const target=event.target;
  if(!(target instanceof Element)) return;
  const btn=target.closest('[data-finance-delete]');
  if(!btn) return;
  const id=btn.dataset.financeDelete;
- const removed=state.finance.find(x=>String(x.id)===id);
- if(!removed)return;
- state.finance=state.finance.filter(x=>String(x.id)!==id);
- if(!saveFinance()){emitDataChanged();return;}
- recordChange('delete','Финансы',1);
+ const removedIndex=state.finance.findIndex(x=>String(x.id)===id);
+ if(removedIndex<0)return;
+ const removed=state.finance[removedIndex];
+ const saved=await withStorageLock(()=>{state.finance=state.finance.filter(x=>String(x.id)!==id);if(!saveFinance())return false;recordChange('delete','Финансы',1);return true;});
+ if(!saved){emitDataChanged();return;}
  emitDataChanged();
- showToast('Операция удалена','Отменить',()=>{state.finance.push(removed);if(saveFinance()){recordChange('restore','Финансы',1);emitDataChanged();showToast('Операция восстановлена', undefined, undefined, 'success');}else emitDataChanged();});
+ showToast('Операция удалена','Отменить',async()=>{const restored=await withStorageLock(()=>{state.finance.splice(Math.min(removedIndex,state.finance.length),0,removed);if(!saveFinance())return false;recordChange('restore','Финансы',1);return true;});if(restored){emitDataChanged();showToast('Операция восстановлена', undefined, undefined, 'success');}else emitDataChanged();});
 }
 function bindFinanceJournalEvents(){
  const holder=document.getElementById('financeJournal');
@@ -84,12 +84,31 @@ function bindFinanceJournalEvents(){
  holder.addEventListener('click',onFinanceJournalClick);
 }
 
+export function buildFinanceTrend(rows,granularity='month'){
+ const buckets=new Map();
+ rows.forEach(row=>{const d=parseDateTime(row.timestamp);if(!d)return;let key,label;
+  if(granularity==='day'){key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');label=d.toLocaleDateString('ru-RU',{day:'2-digit',month:'short'});}
+  else if(granularity==='week'){const day=(d.getDay()+6)%7,weekStart=new Date(d.getFullYear(),d.getMonth(),d.getDate()-day);key=weekStart.getFullYear()+'-'+String(weekStart.getMonth()+1).padStart(2,'0')+'-'+String(weekStart.getDate()).padStart(2,'0');label='Нед. '+weekStart.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});}
+  else{key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');label=d.toLocaleDateString('ru-RU',{month:'short',year:'2-digit'});}
+  const cur=buckets.get(key)||{label,value:0};cur.value+=Number(row.amount)||0;buckets.set(key,cur);
+ });
+ const allSeries=[...buckets.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]);
+ const series=allSeries.slice(-24);
+ const grain=granularity==='day'?{legend:'Выведено за день',aria:'Динамика выплат по дням',avg:'В среднем за день',best:'Лучший день',words:['день','дня','дней']}:granularity==='week'?{legend:'Выведено за неделю',aria:'Динамика выплат по неделям',avg:'В среднем за неделю',best:'Лучшая неделя',words:['неделя','недели','недель']}:{legend:'Выведено за месяц',aria:'Динамика выплат по месяцам',avg:'В среднем за месяц',best:'Лучший месяц',words:['месяц','месяца','месяцев']};
+ const total=allSeries.reduce((sum,item)=>sum+item.value,0);
+ const best=allSeries.reduce((top,item)=>item.value>top.value?item:top,{label:'—',value:0});
+ const average=allSeries.length?total/allSeries.length:0;
+ const note=series.length<allSeries.length?'На графике — последние 24 группы. Сводка — за весь выбранный период.':'';
+ const options={legendLabel:grain.legend,ariaLabel:grain.aria,averageLabel:grain.avg,bestLabel:grain.best,periodLabel:allSeries.length.toLocaleString('ru-RU')+' '+pluralRu(allSeries.length,grain.words),total,average,best,note};
+ return {allSeries,series,total,average,best,options};
+}
+
 export function renderFinance(){
  const sorted=state.finance.slice().sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
   const mode=document.getElementById('financePeriod')?.value||'30d',now=new Date();
   const period=getPeriodRange(mode,now);
   const currentRows=mode==='all'?sorted:sorted.filter(x=>isInPeriod(x.timestamp,period));
-  const currentPayouts=currentRows.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0);
+  const currentPayouts=currentRows.filter(x=>classifyFinanceOperation(x).kind==='card');
 
  const summary=buildFinanceSummary(state.sessions,state.finance);
  const earnedMetric=document.getElementById('financeEarned');if(earnedMetric)earnedMetric.textContent=summary.sessionCount?money(summary.earnedRub):'Нет данных';
@@ -100,7 +119,7 @@ export function renderFinance(){
  const withdrawnHint=document.getElementById('financeWithdrawnHint');if(withdrawnHint)withdrawnHint.textContent=withdrawnHintParts.length?withdrawnHintParts.join(' · ')+(summary.lastWithdrawalAt?' · последняя '+formatDateTime(summary.lastWithdrawalAt):''):(summary.operationsCount?'Обработанных заявок пока нет':'Нет импортированных операций');
  const balanceMetric=document.getElementById('financeBalanceNow');if(balanceMetric)balanceMetric.textContent=summary.balanceRub===null?'Нет данных':money(summary.balanceRub);
  const balanceHint=document.getElementById('financeBalanceHint');if(balanceHint)balanceHint.textContent=summary.balanceRub===null?(summary.operationsCount?'Нет строк с «баланс после»':'Нет импортированных операций'):summary.balanceMinutes.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мин · возврат 10% учтён · по балансу от '+formatDateTime(summary.balanceAt||'');
- const countMetric=document.getElementById('financeCount');if(countMetric)countMetric.textContent='Операций: '+state.finance.length.toLocaleString('ru-RU');
+ const countMetric=document.getElementById('financeCount');if(countMetric)countMetric.textContent='Операций: '+state.finance.length.toLocaleString('ru-RU')+(summary.ambiguousCount?' · '+summary.ambiguousCount+' требуют проверки':'');
  const clearFinanceButton=document.getElementById('clearFinanceData');if(clearFinanceButton)clearFinanceButton.disabled=state.finance.length===0;
  const clearFinanceCount=document.getElementById('clearFinanceCount');if(clearFinanceCount)clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
  const table=rows=>{
@@ -112,16 +131,9 @@ export function renderFinance(){
  const journal=document.getElementById('financeJournal');if(journal){journal.className='';journal.innerHTML=table(sorted.slice().reverse());bindFinanceJournalEvents();}
  const trendNode=document.getElementById('financeActivityTrend'),granularity=document.getElementById('financeTrendGranularity')?.value||'month';
  if(trendNode){
-  const buckets=new Map();
-  currentPayouts.forEach(row=>{const d=parseDateTime(row.timestamp);if(!d)return;let key,label;
-   if(granularity==='day'){key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');label=d.toLocaleDateString('ru-RU',{day:'2-digit',month:'short'});}
-   else if(granularity==='week'){const day=(d.getDay()+6)%7,weekStart=new Date(d.getFullYear(),d.getMonth(),d.getDate()-day);key=weekStart.getFullYear()+'-'+String(weekStart.getMonth()+1).padStart(2,'0')+'-'+String(weekStart.getDate()).padStart(2,'0');label='Нед. '+weekStart.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});}
-   else{key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');label=d.toLocaleDateString('ru-RU',{month:'short',year:'2-digit'});}
-   const cur=buckets.get(key)||{label,value:0};cur.value+=Number(row.amount)||0;buckets.set(key,cur);
-  });
-  const series=[...buckets.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).slice(-24);
-  trendNode.classList.toggle('is-empty',!series.length);
-  trendNode.innerHTML=series.length?renderAccountMonthlyChart(series,'financeActivityTrendChart',{legendLabel:'Выведено за месяц',ariaLabel:'Помесячная динамика выплат'}):'<div class="empty finance-trend-empty">'+emptyState('Нет обработанных выплат за выбранный период','Измените период или гранулярность графика.')+'</div>';
+  const trend=buildFinanceTrend(currentPayouts,granularity);
+  trendNode.classList.toggle('is-empty',!trend.series.length);
+  trendNode.innerHTML=trend.series.length?renderAccountMonthlyChart(trend.series,'financeActivityTrendChart',trend.options):'<div class="empty finance-trend-empty">'+emptyState('Нет обработанных выплат за выбранный период','Измените период или гранулярность графика.')+'</div>';
  }
 }
 

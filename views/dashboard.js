@@ -1,8 +1,8 @@
-import core from '../core.js?v=7';
-import { state } from '../store.js?v=5';
+import core from '../core.js?v=8';
+import { state } from '../store.js?v=6';
 import { money, usdMoney, escapeHtml, pluralRu, emptyState } from '../ui.js';
-import { renderDashboardTrendSvg } from '../charts.js?v=2';
-import { groupBy, displayMap, steamWithdrawalUsd } from '../selectors.js?v=6';
+import { renderDashboardTrendSvg } from '../charts.js?v=3';
+import { groupBy, displayMap, classifyFinanceOperation } from '../selectors.js?v=7';
 
 const {
   RUB_PER_MINUTE, normalizeAccount, accountKey, normalizeGame, gameKey,
@@ -27,9 +27,10 @@ export function renderDashboard(){
  const previous=period.compare?sessionsData.filter(x=>isInPreviousPeriod(x.startedAt,period)):[];
  const mins=sessions.reduce((s,x)=>s+Number(x.duration||0),0),income=mins*RUB_PER_MINUTE;
  const prevMins=previous.reduce((s,x)=>s+Number(x.duration||0),0),prevIncome=prevMins*RUB_PER_MINUTE;
- const currentPayouts=financeData.filter(x=>/заявка обработана/i.test(x.description||'')&&Number(x.amount)>0&&isInPeriod(x.timestamp,period));
+ const periodFinance=financeData.filter(x=>isInPeriod(x.timestamp,period));
+ const currentPayouts=periodFinance.filter(x=>classifyFinanceOperation(x).kind==='card');
  const currentPayoutSum=currentPayouts.reduce((s,x)=>s+Number(x.amount||0),0);
- const currentSteamUsd=financeData.filter(x=>isInPeriod(x.timestamp,period)).reduce((s,x)=>s+(steamWithdrawalUsd(x)||0),0);
+ const currentSteamUsd=periodFinance.reduce((s,x)=>{const operation=classifyFinanceOperation(x);return operation.kind==='steam'?s+operation.amount:s;},0);
  const k=document.querySelectorAll('#dashboard .dashboard-kpis .metric');
  if(k.length>=4){
   k[0].textContent=money(income);
