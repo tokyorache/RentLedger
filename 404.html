@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Страница не найдена — RentLedger</title>
+<meta name="description" content="Запрошенная страница RentLedger не найдена. Вернитесь на главную или откройте один из разделов приложения.">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#0a1118">
+<script>
+(function(){
+ try{var theme=localStorage.getItem('rg-analytics-theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch(e){}
+ if(document.documentElement.dataset.theme==='light')document.querySelector('meta[name="theme-color"]').setAttribute('content','#f1f7f3');
+ var inProject=location.pathname==='/RentLedger'||location.pathname.indexOf('/RentLedger/')===0;
+ var base=document.createElement('base');
+ base.href=inProject?'/RentLedger/':(location.protocol==='file:'?'./':'/');
+ document.head.appendChild(base);
+})();
+</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RentLedger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="preload" href="./fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./styles.css?v=7">
+<style>
+.not-found-body{min-height:100dvh}
+.not-found-body .topbar-brand{text-decoration:none}
+.not-found-main{max-width:1120px;min-height:calc(100dvh - 68px);padding-top:clamp(32px,5.5vw,76px);padding-bottom:clamp(42px,6vw,82px);display:flex;flex-direction:column;justify-content:center;gap:20px}
+.not-found-card{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);overflow:hidden;border:1px solid var(--color-border);border-radius:28px;background:color-mix(in srgb,var(--color-surface) 86%,transparent);box-shadow:var(--shadow-card);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}
+.not-found-art{position:relative;overflow:hidden;min-height:440px;padding:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid var(--color-border);background:radial-gradient(90% 80% at 50% 45%,color-mix(in srgb,var(--color-accent) 20%,transparent),transparent 70%),linear-gradient(140deg,color-mix(in srgb,var(--color-surface-muted) 80%,transparent),transparent 75%)}
+.not-found-grid{position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--color-accent) 26%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--color-accent) 26%,transparent) 1px,transparent 1px);background-size:32px 32px;opacity:.35;-webkit-mask-image:radial-gradient(ellipse at center,#000 0%,transparent 72%);mask-image:radial-gradient(ellipse at center,#000 0%,transparent 72%)}
+.not-found-orbit{position:absolute;border:1px solid color-mix(in srgb,var(--color-accent) 42%,var(--color-border));border-radius:50%;pointer-events:none}
+.not-found-orbit-a{width:min(92%,500px);aspect-ratio:1.9;transform:rotate(-19deg)}
+.not-found-orbit-b{width:min(72%,390px);aspect-ratio:1.9;transform:rotate(22deg);opacity:.7}
+.not-found-orbit::after{content:"";position:absolute;top:7%;left:20%;width:8px;height:8px;border-radius:50%;background:var(--color-accent-solid);box-shadow:0 0 0 5px color-mix(in srgb,var(--color-accent-solid) 15%,transparent),0 0 22px var(--color-accent-solid);animation:notFoundPulse 3.4s ease-in-out infinite}
+.not-found-orbit-b::after{top:auto;bottom:12%;left:67%;width:5px;height:5px;animation-delay:1.2s}
+@keyframes notFoundPulse{0%,100%{opacity:.65}50%{opacity:1}}
+.not-found-code{position:relative;z-index:1;color:color-mix(in srgb,var(--color-accent) 8%,transparent);-webkit-text-stroke:1.5px color-mix(in srgb,var(--color-accent) 76%,var(--color-text));font-size:clamp(136px,18vw,232px);font-weight:800;line-height:.78;letter-spacing:-.09em;font-variant-numeric:tabular-nums;text-shadow:0 24px 80px color-mix(in srgb,var(--color-accent) 26%,transparent)}
+.not-found-art-caption{position:relative;z-index:1;margin-top:20px;display:inline-flex;align-items:center;gap:8px;color:var(--color-text-muted);font-size:var(--font-xs);font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.not-found-art-caption::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--color-accent)}
+.not-found-copy{min-width:0;padding:clamp(30px,5vw,58px);display:flex;flex-direction:column;justify-content:center}
+.not-found-eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px;color:var(--color-accent);font-size:var(--font-xs);font-weight:700;letter-spacing:.15em;text-transform:uppercase}
+.not-found-eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--color-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--color-accent) 16%,transparent)}
+.not-found-preview{padding:3px 7px;border:1px solid color-mix(in srgb,var(--color-accent) 40%,var(--color-border));border-radius:999px;background:var(--color-accent-soft);color:var(--color-text);font-size:var(--font-2xs)}
+.not-found-copy h1{margin:0 0 14px;font-size:clamp(34px,4.5vw,58px);line-height:1.04;letter-spacing:-.055em;font-weight:780;text-wrap:balance}
+.not-found-lead{margin:0 0 10px;max-width:48ch;color:var(--color-text-muted);font-size:var(--font-xl);line-height:1.45}
+.not-found-safe{margin:0 0 22px;max-width:48ch;color:var(--color-text-muted);font-size:var(--font-md)}
+.not-found-address{display:flex;flex-direction:column;gap:5px;max-width:100%;padding:11px 13px;border:1px solid var(--color-border);border-radius:12px;background:color-mix(in srgb,var(--color-surface-muted) 76%,transparent)}
+.not-found-address-label{color:var(--color-text-muted);font-size:var(--font-2xs);font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.not-found-address code{color:var(--color-text);font:var(--font-md)/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.not-found-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px}
+.not-found-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 17px;text-decoration:none}
+.not-found-cta span{font-size:var(--font-lg);line-height:1;transition:transform .18s ease}
+.not-found-cta:hover span{transform:translateX(3px)}
+.not-found-back{min-height:44px;padding:10px 16px}
+.not-found-shortcuts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 4px}
+.not-found-shortcuts-label{color:var(--color-text-muted);font-size:var(--font-xs);font-weight:650}
+.not-found-shortcut-list{display:flex;flex-wrap:wrap;gap:7px}
+.not-found-shortcut-list a{display:inline-flex;align-items:center;min-height:36px;padding:7px 12px;border:1px solid var(--color-border);border-radius:999px;background:color-mix(in srgb,var(--color-surface) 72%,transparent);color:var(--color-text-muted);font-size:var(--font-sm);font-weight:650;text-decoration:none;transition:border-color .18s,color .18s,background .18s}
+.not-found-shortcut-list a:hover{border-color:var(--color-accent);color:var(--color-text);background:var(--color-surface)}
+.not-found-footer{margin:0;text-align:center;color:var(--color-text-muted);font-size:var(--font-2xs);letter-spacing:.09em;text-transform:uppercase}
+@media(max-width:820px){
+ .not-found-card{grid-template-columns:1fr}
+ .not-found-art{min-height:245px;padding:25px 20px 18px;border-right:0;border-bottom:1px solid var(--color-border)}
+ .not-found-code{font-size:clamp(120px,27vw,185px)}
+ .not-found-art-caption{margin-top:13px}
+ .not-found-orbit-a{width:min(100%,490px)}
+}
+@media(max-width:680px){
+ .not-found-main{min-height:calc(100dvh - 58px);padding-top:20px;padding-bottom:36px;gap:16px}
+ .not-found-card{border-radius:20px}
+ .not-found-art{min-height:210px;padding-top:20px}
+ .not-found-copy{padding:24px 21px 25px}
+ .not-found-copy h1{font-size:clamp(32px,10vw,46px)}
+ .not-found-lead{font-size:var(--font-lg)}
+ .not-found-actions{margin-top:18px}
+ .not-found-shortcuts{align-items:flex-start}
+ .not-found-shortcuts-label{width:100%}
+ .not-found-back{flex:1 1 auto}
+ .not-found-cta{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){.not-found-orbit::after{animation:none}}
+</style>
+</head>
+<body class="not-found-body">
+<a class="skip-link" href="#mainContent">Перейти к содержимому</a>
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a7 7 0 1 0 11 11Z"/></symbol>
+</svg>
+<div class="app-shell">
+<div class="workspace">
+<header class="topbar">
+ <div class="topbar-left">
+  <a class="brand topbar-brand" href="./index.html" aria-label="RentLedger — на обзор" data-section-link="dashboard">
+   <span class="logo">RL</span><span class="brand-name">RentLedger<small>Локальный учёт</small></span>
+  </a>
+ </div>
+ <div class="topbar-actions">
+  <button class="service-button theme-toggle" id="notFoundTheme" type="button" aria-label="Включить светлую тему" title="Включить светлую тему"><svg class="icon" aria-hidden="true"><use id="notFoundThemeIcon" href="#i-sun"></use></svg></button>
+ </div>
+</header>
+<main id="mainContent" class="not-found-main">
+ <div class="not-found-card">
+  <div class="not-found-art" aria-hidden="true">
+   <span class="not-found-grid"></span>
+   <span class="not-found-orbit not-found-orbit-a"></span>
+   <span class="not-found-orbit not-found-orbit-b"></span>
+   <div class="not-found-code">404</div>
+   <div class="not-found-art-caption">Маршрут не найден</div>
+  </div>
+  <div class="not-found-copy">
+   <div class="not-found-eyebrow">Ошибка 404 <span class="not-found-preview" id="notFoundPreview" hidden>Предпросмотр</span></div>
+   <h1 id="notFoundTitle">Страница не найдена</h1>
+   <p class="not-found-lead">Такого адреса нет — возможно, ссылка устарела или в ней опечатка.</p>
+   <p class="not-found-safe">Данные RentLedger на месте: они хранятся только в этом браузере.</p>
+   <div class="not-found-address">
+    <span class="not-found-address-label" id="notFoundPathLabel">Запрошенный адрес</span>
+    <code id="missingPath">—</code>
+   </div>
+   <div class="not-found-actions">
+    <a class="button button-primary not-found-cta" href="./index.html" data-section-link="dashboard">На главную <span aria-hidden="true">→</span></a>
+    <button class="button not-found-back" id="notFoundBack" type="button" hidden>Вернуться назад</button>
+   </div>
+  </div>
+ </div>
+ <nav class="not-found-shortcuts" aria-label="Перейти в раздел">
+  <span class="not-found-shortcuts-label">Можно сразу перейти:</span>
+  <div class="not-found-shortcut-list">
+   <a href="./index.html" data-section-link="accounts">Аккаунты</a>
+   <a href="./index.html" data-section-link="sessions">Сессии</a>
+   <a href="./index.html" data-section-link="finance">Финансы</a>
+   <a href="./index.html" data-section-link="diagnostics">Сервис</a>
+   <a href="./prototypes/payback/">Окупаемость</a>
+  </div>
+ </nav>
+ <p class="not-found-footer">RentLedger · локальный учёт</p>
+</main>
+</div>
+</div>
+<script>
+(function(){
+ var root=document.documentElement;
+ var themeButton=document.getElementById('notFoundTheme');
+ var themeIcon=document.getElementById('notFoundThemeIcon');
+ function syncTheme(){
+  var light=root.dataset.theme==='light';
+  if(themeIcon)themeIcon.setAttribute('href',light?'#i-moon':'#i-sun');
+  if(themeButton){var label=light?'Включить тёмную тему':'Включить светлую тему';themeButton.setAttribute('aria-label',label);themeButton.setAttribute('title',label);}
+  var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',light?'#f1f7f3':'#0a1118');
+ }
+ syncTheme();
+ themeButton?.addEventListener('click',function(){root.dataset.theme=root.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('rg-analytics-theme',root.dataset.theme);}catch(e){}syncTheme();});
+ var preview=/\/404\.html$/.test(location.pathname);
+ if(preview){document.getElementById('notFoundPreview').hidden=false;document.getElementById('notFoundPathLabel').textContent='Предпросмотр';document.getElementById('missingPath').textContent='404.html';}
+ else{try{document.getElementById('missingPath').textContent=decodeURI(location.pathname)||'/';}catch(e){document.getElementById('missingPath').textContent=location.pathname;}}
+ var back=document.getElementById('notFoundBack');
+ if(back&&history.length>1){back.hidden=false;back.addEventListener('click',function(){history.back();});}
+ document.querySelectorAll('[data-section-link]').forEach(function(link){link.addEventListener('click',function(){try{localStorage.setItem('rg-analytics-active-page',link.dataset.sectionLink);}catch(e){}});});
+})();
+</script>
+</body>
+</html>
