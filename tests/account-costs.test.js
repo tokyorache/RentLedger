@@ -114,10 +114,13 @@ test('account costs: сохранение, загрузка и восстано�
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-test('account costs: в интерфейсе есть необязательный диалог и общая стоимость аккаунта', () => {
-  assert.match(html, /<dialog id="accountCostDialog"/);
-  assert.match(html, /id="accountCostTotal"/);
-  assert.match(html, /id="accountCostGames"/);
+test('account costs: Graphite uses the native investment form, not the retired dialog', () => {
+  const accounts = fs.readFileSync(new URL('../views/graphite-accounts.js', import.meta.url), 'utf8');
+  assert.match(accounts, /Общая стоимость аккаунта/);
+  assert.match(accounts, /<form class="card gac-panel gac-form">/);
+  assert.match(accounts, /aria-label="Стоимость, ₽"/);
+  assert.match(accounts, /editOneAccountCost\(state\.accountCosts,account,target,raw\)/);
+  assert.doesNotMatch(html, /id="accountCostDialog"/);
 });
 
 test('account costs: история игр и окупаемость не зависят от выбранного периода', async () => {

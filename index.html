@@ -1,120 +1,54 @@
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" data-theme="dark" data-graphite="">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6LUVUSI3Vo6ojAKpe6VM4mpFiv2rbvaJHmzrsKZF05g=' 'sha256-s98kKv67BZkhxif/eWSFs9BBQomD6UtYvrkozVMwHBw=' 'sha256-nho1cVrKIIfhff7GAeGT0fapICkMiKgIAg0s6t8M+e0='; script-src-attr 'none'; style-src 'self' 'sha256-b8g5HVCaEKbvF6FvSauThZ9Rbni8A0+qBMbGmz/G2KE='; img-src 'self' data:; font-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; frame-src 'none'; style-src-attr 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RentLedger</title>
-<link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#0a1118">
-<script>try{var savedTheme=localStorage.getItem("rg-analytics-theme");if(savedTheme==="light"||savedTheme==="dark")document.documentElement.dataset.theme=savedTheme;if(document.documentElement.dataset.theme==="light")document.querySelector("meta[name=theme-color]").setAttribute("content","#f1f7f3");}catch(e){}</script>
+<link rel="manifest" href="./manifest.webmanifest?v=131">
+<meta name="theme-color" content="#101112">
+
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RentLedger">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<script>
+(function(){var theme="dark";try{var saved=localStorage.getItem("rg-analytics-theme");if(saved==="system")theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";else if(saved==="light"||saved==="dark")theme=saved;}catch(e){}
+document.documentElement.dataset.theme=theme;
+document.querySelector("meta[name=theme-color]").setAttribute("content",theme==="light"?"#f3f4f6":"#101112");
+document.querySelector("meta[name=apple-mobile-web-app-status-bar-style]").setAttribute("content",theme==="light"?"default":"black-translucent");
+})();
+</script>
+<style>
+html[data-graphite],html[data-graphite] body{background-color:#101112;color:#f6f7f8;color-scheme:dark}
+html[data-graphite][data-theme=light],html[data-graphite][data-theme=light] body{background-color:#f3f4f6;color:#17191c;color-scheme:light}
+</style>
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=131">
+<link rel="icon" type="image/x-icon" href="./favicon.ico?v=131">
+<link rel="icon" type="image/svg+xml" href="./icon.svg?v=131">
 <link rel="preload" href="./fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./styles.css?v=7">
+<link rel="stylesheet" href="./styles.css?v=8">
+<link rel="stylesheet" href="./graphite.css?v=31">
 </head>
 <body>
 <a class="skip-link" href="#mainContent">Перейти к содержимому</a>
-<svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
- <symbol id="i-overview" viewBox="0 0 24 24"><path d="M3.5 10.8 12 3.5l8.5 7.3"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h3.5v-5.5h4V21h3.5a1 1 0 0 0 1-1V9.5"/></symbol>
- <symbol id="i-accounts" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
- <symbol id="i-sessions" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
- <symbol id="i-finance" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h4"/></symbol>
- <symbol id="i-service" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
- <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
- <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a7 7 0 1 0 11 11Z"/></symbol>
- <symbol id="i-income" viewBox="0 0 24 24"><path d="M3 17.5 9 11.5l4 4 8-8"/><path d="M15 7.5h6v6"/></symbol>
- <symbol id="i-payout" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
- <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
- <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
- <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
- <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/></symbol>
- <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></symbol>
-</svg>
 <div class="app-shell">
-<div class="workspace"><header class="topbar">
- <div class="topbar-left">
-  <button class="brand topbar-brand" id="brandHome" type="button" aria-label="RentLedger — на обзор">
-   <span class="logo">RL</span><span class="brand-name">RentLedger<small>Локальный учёт</small></span>
-  </button>
-  <nav class="top-nav" id="nav" aria-label="Основная навигация">
-   <button type="button" class="active" data-page="dashboard"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-overview"></use></svg></span>Обзор</button>
-   <button type="button" data-page="accounts"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span>Аккаунты</button>
-   <button type="button" data-page="sessions"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span>Сессии</button>
-   <button type="button" data-page="finance"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span>Финансы</button>
-   <button type="button" data-href="./prototypes/payback/"><span class="nav-symbol" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span>Окупаемость</button>
-  </nav>
- </div>
- <div class="topbar-actions">
-  <select class="period global-period topbar-period-select" id="globalPeriod" aria-label="Период статистики"><option value="month">Текущий месяц</option><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select>
-  <button class="service-button theme-toggle" id="themeToggle" type="button" aria-label="Включить светлую тему" title="Включить светлую тему"><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg></button>
-  <button class="service-button" id="serviceButton" type="button" data-page="diagnostics" aria-label="Сервис" title="Сервис"><svg class="icon" aria-hidden="true"><use href="#i-service"></use></svg></button>
- </div>
-</header>
-<nav class="mobile-tabbar" id="mobileTabbar" aria-label="Основная навигация">
- <button type="button" data-page="dashboard" class="active" aria-current="page"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-overview"></use></svg></span><span>Обзор</span></button>
- <button type="button" data-page="accounts"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-accounts"></use></svg></span><span>Аккаунты</span></button>
- <button type="button" data-page="sessions"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span><span>Сессии</span></button>
- <button type="button" data-page="finance"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-finance"></use></svg></span><span>Финансы</span></button>
- <button type="button" data-href="./prototypes/payback/"><span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span><span>Окупаемость</span></button>
-</nav>
-
+<aside class="g-side"><button type="button" class="g-brand" data-open-page="dashboard" aria-label="RentLedger — Главная"><svg aria-hidden="true" viewBox="0 0 64 64" fill="currentColor"><path d="M7.6118087 5 H56.3881913 A3.2 3.2 0 0 1 59.0181299 10.0230257 L53.4188912 18.100616 22.49134 35.2825889 4.9818701 10.0230257 A3.2 3.2 0 0 1 7.6118087 5 Z"/><path d="M7.6118087 5 H56.3881913 A3.2 3.2 0 0 1 59.0181299 10.0230257 L53.4188912 18.100616 22.49134 35.2825889 4.9818701 10.0230257 A3.2 3.2 0 0 1 7.6118087 5 Z" transform="rotate(180 32 32)"/></svg><svg class="g-wordmark" aria-hidden="true" focusable="false" viewBox="0 0 295.173387 64" fill="currentColor"><path d="M2.093 12.403L21.744 12.403Q33.175 12.403 33.175 23.399L33.175 25.740Q33.175 33.579 27.133 35.538L33.774 51.597L22.397 51.597L17.008 38.260L12.544 39.077L12.544 51.597L2.093 51.597ZM12.544 21.004L12.544 30.802L18.587 29.659Q22.724 28.843 22.724 25.359L22.724 24.542Q22.724 21.004 18.587 21.004ZM37.040 32.218Q37.040 21.929 48.690 21.929L53.044 21.929Q64.149 21.929 64.149 31.292L64.149 38.369L46.240 40.710L46.240 42.506Q46.240 45.990 50.867 45.990Q55.222 45.990 55.222 43.050L55.222 42.179L64.149 41.308L64.149 42.778Q64.149 51.869 53.044 51.869L47.873 51.869Q37.040 51.869 37.040 41.581ZM46.240 35.157L54.950 33.960L54.950 31.619Q54.950 27.808 50.595 27.808Q46.240 27.808 46.240 31.619ZM67.415 22.202L76.016 22.202L76.560 25.141Q80.153 21.929 85.706 21.929Q95.177 21.929 95.177 31.619L95.177 51.597L85.706 51.597L85.706 33.688Q85.706 29.278 82.385 29.278Q76.833 29.278 76.833 34.831L76.833 51.597L67.415 51.597ZM98.444 22.202L102.036 22.202L102.036 15.942L111.345 13.601L111.345 22.202L118.258 22.202L116.897 29.659L111.345 29.659L111.345 41.036Q111.345 44.520 114.284 44.520L118.258 44.520L116.298 51.597L110.909 51.597Q102.036 51.597 102.036 42.560L102.036 29.659L98.444 29.659ZM121.524 12.403L131.976 12.403L131.976 41.417L148.361 41.417L145.421 51.597L121.524 51.597ZM151.627 32.218Q151.627 21.929 163.276 21.929L167.631 21.929Q178.736 21.929 178.736 31.292L178.736 38.369L160.827 40.710L160.827 42.506Q160.827 45.990 165.454 45.990Q169.808 45.990 169.808 43.050L169.808 42.179L178.736 41.308L178.736 42.778Q178.736 51.869 167.631 51.869L162.460 51.869Q151.627 51.869 151.627 41.581ZM160.827 35.157L169.536 33.960L169.536 31.619Q169.536 27.808 165.181 27.808Q160.827 27.808 160.827 31.619ZM209.764 12.403L209.764 51.597L201.435 51.597L200.565 49.256Q197.516 51.978 191.692 51.978Q182.002 51.978 182.002 41.798L182.002 31.619Q182.002 21.821 191.692 21.821Q196.700 21.821 200.292 24.542L200.292 12.403ZM200.292 33.960Q200.292 29.278 194.740 29.278Q191.147 29.278 191.147 33.198L191.147 38.260Q191.147 42.179 194.740 42.996L200.292 44.139ZM213.030 32.381Q213.030 21.821 222.720 21.821Q228.272 21.821 231.593 24.542L232.464 22.202L240.792 22.202L240.792 50.399Q240.792 61.776 229.143 61.776L224.407 61.776Q213.030 61.776 213.030 52.794L222.175 51.597Q222.720 55.516 226.911 55.516Q231.321 55.516 231.321 51.216L231.321 46.915Q227.728 49.637 222.720 49.637Q213.030 49.637 213.030 39.839ZM222.448 33.579L222.448 39.077Q222.448 42.996 226.095 42.996Q231.321 42.996 231.321 38.260L231.321 28.843L225.768 30.040Q222.448 30.802 222.448 33.579ZM244.058 32.218Q244.058 21.929 255.708 21.929L260.062 21.929Q271.167 21.929 271.167 31.292L271.167 38.369L253.258 40.710L253.258 42.506Q253.258 45.990 257.885 45.990Q262.240 45.990 262.240 43.050L262.240 42.179L271.167 41.308L271.167 42.778Q271.167 51.869 260.062 51.869L254.891 51.869Q244.058 51.869 244.058 41.581ZM253.258 35.157L261.968 33.960L261.968 31.619Q261.968 27.808 257.613 27.808Q253.258 27.808 253.258 31.619ZM274.433 22.202L282.925 22.202L283.579 26.339Q286.464 21.603 295.173 22.202L295.173 31.619Q283.742 30.748 283.742 38.641L283.742 51.597L274.433 51.597Z"/></svg></button><button type="button" data-g-action="panel" aria-label="Свернуть меню" title="Свернуть меню"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3Zm7 0v16"/></svg><span>Свернуть меню</span></button><nav aria-label="Основное меню"><div><small>Основное</small><button type="button" class="active" aria-current="page" data-page="dashboard" aria-label="Главная" title="Главная"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10H15v-7H9v7H3Z"/></svg><span>Главная</span></button><button type="button" data-page="analytics" aria-label="Аналитика" title="Аналитика"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V5m0 15h18M6 15l5-6 4 3 6-8M16 4h5v5"/></svg><span>Аналитика</span></button><button type="button" data-page="accounts" aria-label="Аккаунты" title="Аккаунты"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg><span>Аккаунты</span></button><button type="button" data-page="finance" aria-label="Финансы" title="Финансы"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 6h-5v4h5"/></svg><span>Финансы</span></button></div><div><small>Данные</small><button type="button" data-page="sessions" aria-label="Сессии" title="Сессии"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></svg><span>Сессии</span></button><button type="button" data-page="history" aria-label="История" title="История"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.4 6M3 5v7h6m3-5v6l4 2"/></svg><span>История</span></button></div></nav><div class="g-tools"><button type="button" data-page="settings" aria-label="Настройки" title="Настройки"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4l.6 2.5 2 .9 2.3-1.1 2 3.5-2 1.8v2.8l2 1.8-2 3.5-2.3-1.1-2 .9L14 21h-4l-.6-2.5-2-.9-2.3 1.1-2-3.5 2-1.8v-2.8l-2-1.8 2-3.5 2.3 1.1 2-.9ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg><span>Настройки</span></button><button type="button" data-g-action="help" aria-label="Помощь" title="Помощь"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2.2m0 3h.01"/></svg><span>Помощь</span></button><a class="g-link" data-support-link href="https://yoomoney.ru/fundraise/1ME8QDJ4L19.261227" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="Поддержать автора" title="Поддержать автора"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 4 13C-2 6 6 0 12 6c6-6 14 0 8 7Z"/></svg><span>Поддержать автора</span></a></div></aside>
+<div class="workspace">
+<header class="g-head"><button type="button" class="g-brand" data-open-page="dashboard" aria-label="RentLedger — Главная"><svg aria-hidden="true" viewBox="0 0 64 64" fill="currentColor"><path d="M7.6118087 5 H56.3881913 A3.2 3.2 0 0 1 59.0181299 10.0230257 L53.4188912 18.100616 22.49134 35.2825889 4.9818701 10.0230257 A3.2 3.2 0 0 1 7.6118087 5 Z"/><path d="M7.6118087 5 H56.3881913 A3.2 3.2 0 0 1 59.0181299 10.0230257 L53.4188912 18.100616 22.49134 35.2825889 4.9818701 10.0230257 A3.2 3.2 0 0 1 7.6118087 5 Z" transform="rotate(180 32 32)"/></svg><svg class="g-wordmark" aria-hidden="true" focusable="false" viewBox="0 0 295.173387 64" fill="currentColor"><path d="M2.093 12.403L21.744 12.403Q33.175 12.403 33.175 23.399L33.175 25.740Q33.175 33.579 27.133 35.538L33.774 51.597L22.397 51.597L17.008 38.260L12.544 39.077L12.544 51.597L2.093 51.597ZM12.544 21.004L12.544 30.802L18.587 29.659Q22.724 28.843 22.724 25.359L22.724 24.542Q22.724 21.004 18.587 21.004ZM37.040 32.218Q37.040 21.929 48.690 21.929L53.044 21.929Q64.149 21.929 64.149 31.292L64.149 38.369L46.240 40.710L46.240 42.506Q46.240 45.990 50.867 45.990Q55.222 45.990 55.222 43.050L55.222 42.179L64.149 41.308L64.149 42.778Q64.149 51.869 53.044 51.869L47.873 51.869Q37.040 51.869 37.040 41.581ZM46.240 35.157L54.950 33.960L54.950 31.619Q54.950 27.808 50.595 27.808Q46.240 27.808 46.240 31.619ZM67.415 22.202L76.016 22.202L76.560 25.141Q80.153 21.929 85.706 21.929Q95.177 21.929 95.177 31.619L95.177 51.597L85.706 51.597L85.706 33.688Q85.706 29.278 82.385 29.278Q76.833 29.278 76.833 34.831L76.833 51.597L67.415 51.597ZM98.444 22.202L102.036 22.202L102.036 15.942L111.345 13.601L111.345 22.202L118.258 22.202L116.897 29.659L111.345 29.659L111.345 41.036Q111.345 44.520 114.284 44.520L118.258 44.520L116.298 51.597L110.909 51.597Q102.036 51.597 102.036 42.560L102.036 29.659L98.444 29.659ZM121.524 12.403L131.976 12.403L131.976 41.417L148.361 41.417L145.421 51.597L121.524 51.597ZM151.627 32.218Q151.627 21.929 163.276 21.929L167.631 21.929Q178.736 21.929 178.736 31.292L178.736 38.369L160.827 40.710L160.827 42.506Q160.827 45.990 165.454 45.990Q169.808 45.990 169.808 43.050L169.808 42.179L178.736 41.308L178.736 42.778Q178.736 51.869 167.631 51.869L162.460 51.869Q151.627 51.869 151.627 41.581ZM160.827 35.157L169.536 33.960L169.536 31.619Q169.536 27.808 165.181 27.808Q160.827 27.808 160.827 31.619ZM209.764 12.403L209.764 51.597L201.435 51.597L200.565 49.256Q197.516 51.978 191.692 51.978Q182.002 51.978 182.002 41.798L182.002 31.619Q182.002 21.821 191.692 21.821Q196.700 21.821 200.292 24.542L200.292 12.403ZM200.292 33.960Q200.292 29.278 194.740 29.278Q191.147 29.278 191.147 33.198L191.147 38.260Q191.147 42.179 194.740 42.996L200.292 44.139ZM213.030 32.381Q213.030 21.821 222.720 21.821Q228.272 21.821 231.593 24.542L232.464 22.202L240.792 22.202L240.792 50.399Q240.792 61.776 229.143 61.776L224.407 61.776Q213.030 61.776 213.030 52.794L222.175 51.597Q222.720 55.516 226.911 55.516Q231.321 55.516 231.321 51.216L231.321 46.915Q227.728 49.637 222.720 49.637Q213.030 49.637 213.030 39.839ZM222.448 33.579L222.448 39.077Q222.448 42.996 226.095 42.996Q231.321 42.996 231.321 38.260L231.321 28.843L225.768 30.040Q222.448 30.802 222.448 33.579ZM244.058 32.218Q244.058 21.929 255.708 21.929L260.062 21.929Q271.167 21.929 271.167 31.292L271.167 38.369L253.258 40.710L253.258 42.506Q253.258 45.990 257.885 45.990Q262.240 45.990 262.240 43.050L262.240 42.179L271.167 41.308L271.167 42.778Q271.167 51.869 260.062 51.869L254.891 51.869Q244.058 51.869 244.058 41.581ZM253.258 35.157L261.968 33.960L261.968 31.619Q261.968 27.808 257.613 27.808Q253.258 27.808 253.258 31.619ZM274.433 22.202L282.925 22.202L283.579 26.339Q286.464 21.603 295.173 22.202L295.173 31.619Q283.742 30.748 283.742 38.641L283.742 51.597L274.433 51.597Z"/></svg></button><h1 id="g-title" tabindex="-1" data-home>Главная</h1><div class="g-actions"><button type="button" data-g-action="mask" aria-label="Скрыть финансовые показатели" title="Скрыть финансовые показатели"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg><span>Скрыть финансовые показатели</span></button><button type="button" data-g-action="import" aria-label="Импорт" title="Импорт"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg><span>Импорт</span></button></div></header>
+<nav class="g-bottom" aria-label="Нижнее меню"><button type="button" class="active" aria-current="page" data-page="dashboard" aria-label="Главная" title="Главная"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10H15v-7H9v7H3Z"/></svg><span>Главная</span></button><button type="button" data-page="analytics" aria-label="Аналитика" title="Аналитика"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V5m0 15h18M6 15l5-6 4 3 6-8M16 4h5v5"/></svg><span>Аналитика</span></button><button type="button" data-page="accounts" aria-label="Аккаунты" title="Аккаунты"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg><span>Аккаунты</span></button><button type="button" data-page="finance" aria-label="Финансы" title="Финансы"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 6h-5v4h5"/></svg><span>Финансы</span></button><button type="button" data-g-action="more" aria-label="Ещё" title="Ещё"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h.1m6.9 0h.1m6.9 0h.1"/></svg><span>Ещё</span></button></nav>
+<div class="g-period" role="group" aria-label="Период статистики" hidden><div class="g-choices"><button type="button" data-range="today" aria-pressed="false">Сегодня</button><button type="button" data-range="7d" aria-pressed="false">7 дней</button><button type="button" data-range="30d" aria-pressed="false">30 дней</button><button type="button" data-range="month" aria-pressed="true">Месяц</button><button type="button" data-range="all" aria-pressed="false">Всё</button></div><div class="g-range"><span></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><select class="g-select" id="globalPeriod" aria-label="Период статистики"><option value="today">Сегодня</option><option value="7d">7 дней</option><option value="30d">30 дней</option><option value="month" selected>Текущий месяц</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select></div></div>
 <main id="mainContent" tabindex="-1">
-<section id="dashboard" class="section active">
-<div class="heading"><div><h1>Обзор</h1><div class="sub">Сводка по начислениям и выплатам за выбранный период. Начисления — доля владельца 50% от стоимости аренды. 10% комиссия при переносе возвращается при выводе на карту.</div></div></div>
-<div class="card dashboard-onboarding" id="dashboardOnboarding" hidden>
- <div class="dashboard-onboarding-copy">
-  <div class="eyebrow">Старт</div>
-  <h2>Пока нет данных для обзора</h2>
-  <p class="sub">Импортируйте историю из RentalGames — она останется в этом браузере. После этого здесь появятся начисления, сессии и динамика.</p>
- </div>
- <div class="dashboard-onboarding-actions">
-  <button class="button button-primary" type="button" data-open-page="sessions" data-focus-import="true">Импортировать сессии</button>
-  <button class="button" type="button" data-open-page="finance" data-focus-import="true">Импортировать финансы</button>
- </div>
-</div>
-<div class="grid dashboard-kpis">
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Начислено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-income"></use></svg></span></div><div class="metric">— ₽</div><div class="hint">10% комиссия при переносе возвращается при выводе на карту</div><div class="delta" id="incomeDelta">Сравнение с предыдущим периодом</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Выведено</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-payout"></use></svg></span></div><div class="metric">Нет данных</div><div class="hint">Карта и Steam-баланс · за период</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Минуты</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-sessions"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="minutesDelta">—</div></div>
- <div class="card kpi-card"><div class="kpi-top"><span class="metric-label">Сессии</span><span class="kpi-icon" aria-hidden="true"><svg class="icon"><use href="#i-list"></use></svg></span></div><div class="metric">—</div><div class="hint">За выбранный период</div><div class="delta" id="sessionsDelta">—</div></div>
-</div>
-<div class="content">
- <div class="card chart-card"><div class="chart-head"><div><h2>Динамика</h2><div class="sub" id="chartSubtitle">Начислено по дням · ₽</div></div><select class="period" id="dashboardMetric" aria-label="Показатель на графике"><option value="income">Начислено</option><option value="minutes">Минуты</option><option value="sessions">Сессии</option></select></div><div class="chart-meta"><span class="chart-summary" id="chartRangeSummary">За выбранный период</span><span class="chart-summary" id="chartPeakSummary"></span></div><div class="chart-legend" id="chartLegend"></div><div id="dashboardChart" aria-live="polite"></div><p id="dashboardChartDescription" class="sr-only"></p></div>
-</div>
-<div class="lower"><div class="card"><h2>Топ аккаунтов</h2><div class="sub">По начислению за период</div><div class="rank-list" id="topAccounts"></div></div><div class="card"><h2>Топ игр</h2><div class="sub">По минутам за период</div><div class="rank-list" id="topGames"></div></div></div>
-</section>
-
-<section id="sessions" class="section">
-  <div class="heading">
-    <div><h1>Сессии</h1><div class="sub">Импорт сессий из RentalGames и журнал записей. Начисления — доля владельца 50% от стоимости аренды. 10% комиссия при переносе возвращается при выводе на карту.</div></div>
-  </div>
-  <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-    <div class="card"><div class="metric-label">Сессий</div><div class="metric" id="sessionCount">0</div></div>
-    <div class="card"><div class="metric-label">Минут</div><div class="metric" id="sessionMinutes">0</div></div>
-    <div class="card"><div class="metric-label">Начислено</div><div class="metric" id="sessionIncome">0,00 ₽</div><div class="hint">10% комиссия при переносе возвращается при выводе на карту</div></div>
-  </div>
-  <div class="card import-card" id="bulkImportCard" style="margin-top:16px">
-    <div class="import-card-head"><h2>Импорт сессий</h2><button class="button button-quiet import-toggle" id="bulkImportToggle" type="button" aria-expanded="true" aria-controls="bulkImportCard">Свернуть</button></div>
-    <div class="sub">Скопируйте «Подробный отчет» из RentalGames целиком — он вставляется как есть, по 4 строки на сессию: дата и время, минуты, логин или email, игра. Двойное время вида <code>20 (30)</code> означает, что отчёт захватил только часть сессии: такой отчёт не импортируется. Сформируйте отчёт за период, включающий сессии целиком. Можно также загрузить CSV/TSV.</div>
-    <ol class="import-steps" aria-label="Порядок импорта"><li><span aria-hidden="true">1</span>Вставьте данные</li><li><span aria-hidden="true">2</span>Проверьте ошибки и дубликаты</li><li><span aria-hidden="true">3</span>Импортируйте корректные записи</li></ol>
-    <textarea id="bulkInput" rows="12" placeholder="2026-01-26 14:09:28&#10;1&#10;demo_account&#10;LEGO Batman The Videogame&#10;2026-01-27 14:48:11&#10;33&#10;demo@example.com&#10;Grand Theft Auto V (Epic)&#10;2026-01-27 17:18:48&#10;67&#10;demo@example.com&#10;Grand Theft Auto V (Epic)" style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted);color:var(--color-text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:var(--font-md);line-height:1.5;resize:vertical"></textarea>
-    <div class="import-controls">
-      <input id="sessionImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="sessionFileButton" type="button">Загрузить CSV/TSV</button>
-      <button class="period button-primary" id="checkBulk" type="button">Проверить данные</button>
-      <button class="period" id="clearBulk" type="button">Очистить поле</button>
-      <span class="sub" id="bulkStatus" aria-live="polite">Данные пока не проверены</span>
-    </div>
-    <div id="bulkPreview" style="display:none;margin-top:16px"></div>
-  </div>
-  <div class="card" style="margin-top:16px">
-    <div><h2>Список сессий</h2><div class="sub">Сессии сгруппированы по месяцам. Поиск и сортировка работают по всей базе.</div></div>
-    <div class="session-toolbar"><input id="sessionSearch" type="search" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по сессиям"><select id="sessionSort" aria-label="Сортировка сессий"><option value="new">Сначала новые</option><option value="duration">По длительности / начислению</option><option value="account">По аккаунту</option><option value="game">По игре</option></select><select id="sessionRange" aria-label="Фильтр по периоду"><option value="all">За всё время</option><option value="30d">Последние 30 дней</option><option value="90d">Последние 90 дней</option></select><button class="button" id="exportSessionsCsv" type="button">Экспорт CSV</button></div><div id="sessionResultsSummary" class="sub" aria-live="polite"></div>
-    <div id="sessionAccountScope" class="sub" hidden></div>
-    <div id="sessionsTable" class="empty"><span class="empty-title">Пока нет сессий</span><span class="empty-copy">Импортируйте список сессий из RentalGames.</span></div>
-    <div class="session-danger-zone">
+<section id="dashboard" class="section active" aria-label="Главная"><p class="g-loading" role="status">Загрузка данных…</p></section>
+<section id="analytics" class="section" aria-label="Аналитика"></section>
+<section id="accounts" class="section" aria-label="Аккаунты"><div id="accountsContent"></div></section>
+<section id="finance" class="section" aria-label="Финансы"><button class="period destructive-action" id="clearFinanceData" type="button" aria-controls="clearFinanceConfirm" aria-expanded="false" disabled>Удалить финансовые данные</button><div class="session-danger-confirm finance-danger-confirm" id="clearFinanceConfirm" role="group" aria-label="Подтверждение удаления всех финансовых операций" hidden>
+      <span class="session-danger-question">Удалить все финансовые операции (<strong id="clearFinanceCount">0</strong>)?</span>
+      <button class="button destructive-confirm" id="clearFinanceYes" type="button">Да, удалить все</button>
+      <button class="button" id="clearFinanceCancel" type="button">Отмена</button>
+    </div></section>
+<section id="sessions" class="section" aria-label="Сессии"><div class="session-danger-zone">
       <div class="session-danger-copy"><strong>Очистка базы сессий</strong><span class="sub">Удалит все сессии из локальной базы. Сразу после удаления действие можно отменить в уведомлении.</span></div>
       <div class="session-danger-actions">
         <button class="button button-quiet destructive-action" id="clearSessions" type="button" aria-controls="clearSessionsConfirm" aria-expanded="false" disabled>Удалить все сессии</button>
@@ -124,88 +58,26 @@
           <button class="button" id="clearSessionsCancel" type="button">Отмена</button>
         </div>
       </div>
-    </div>
-  </div>
-</section>
-
-<section id="accounts" class="section">
-  <div class="heading"><div><h1>Аккаунты</h1><div class="sub">Начисления, сессии и минуты — за выбранный период. Начисления — доля владельца 50% от стоимости аренды. 10% комиссия при переносе возвращается при выводе на карту.</div></div></div>
-  <div id="accountsContent"></div>
-</section>
-<section id="finance" class="section">
-  <div class="heading"><div><h1>Финансы</h1><div class="sub">Итоги за всё время, накоплено сейчас и журнал операций RentalGames.</div></div></div>
-  <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-    <div class="card"><div class="metric-label">Заработано за всё время</div><div class="metric" id="financeEarned">Нет данных</div><div class="hint" id="financeEarnedHint">По всем импортированным сессиям</div></div>
-    <div class="card"><div class="metric-label">Выведено</div><div class="metric" id="financeWithdrawn">Нет данных</div><div class="hint" id="financeWithdrawnHint">Карта и Steam-баланс</div></div>
-    <div class="card"><div class="metric-label">Накоплено сейчас</div><div class="metric" id="financeBalanceNow">Нет данных</div><div class="hint" id="financeBalanceHint">По последнему балансу основного счёта</div></div>
-  </div>
-  <div class="card import-card" style="margin-top:16px" id="financeImportCard"><div class="import-card-head"><h2>Импорт финансовой истории RG</h2><button class="button button-quiet import-toggle" id="financeImportToggle" type="button" aria-expanded="true" aria-controls="financeImportCard">Свернуть</button></div>
-    <div class="sub">Вставьте таблицу из RG с шестью колонками: дата и время · описание операции · баланс до · количество · баланс после · сумма. Поддерживаются таблицы с разделителями |, табуляцией, Markdown и строки RG, где колонки разделены пробелами.</div>
-    <ol class="import-steps" aria-label="Порядок импорта"><li><span aria-hidden="true">1</span>Вставьте данные</li><li><span aria-hidden="true">2</span>Проверьте ошибки и дубликаты</li><li><span aria-hidden="true">3</span>Импортируйте корректные записи</li></ol>
-    <textarea id="financeInput" rows="10" placeholder="2026-05-14 11:37:19 | Заявка обработана. | - | 41295 мин. | - | 2676 руб." style="width:100%;margin-top:14px;padding:13px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted);color:var(--color-text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:var(--font-md);line-height:1.5;resize:vertical"></textarea>
-    <div class="import-controls"><input id="financeImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden><button class="button" id="financeFileButton" type="button">Загрузить CSV/TSV</button><button class="period button-primary" id="checkFinance" type="button">Проверить финансовые данные</button><button class="period" id="clearFinanceInput" type="button">Очистить поле</button><button class="period destructive-action" id="clearFinanceData" type="button" aria-controls="clearFinanceConfirm" aria-expanded="false" disabled>Удалить финансовые данные</button><span class="sub" id="financeStatus" aria-live="polite">Данные пока не проверены</span></div>
-    <div class="session-danger-confirm finance-danger-confirm" id="clearFinanceConfirm" role="group" aria-label="Подтверждение удаления всех финансовых операций" hidden>
-      <span class="session-danger-question">Удалить все финансовые операции (<strong id="clearFinanceCount">0</strong>)?</span>
-      <button class="button destructive-confirm" id="clearFinanceYes" type="button">Да, удалить все</button>
-      <button class="button" id="clearFinanceCancel" type="button">Отмена</button>
-    </div>
-    <div id="financePreview" style="display:none;margin-top:16px"></div>
-  </div>
-
-  <div class="card finance-period-card" style="margin-top:16px">
-    <div class="chart-head finance-trend-head">
-      <div><h2>Динамика выплат</h2><div class="sub">Выплаты в рублях · детализация</div></div>
-      <div class="finance-trend-controls">
-        <label class="chart-control"><span>Период</span><select class="period" id="financePeriod" aria-label="Период графика выплат"><option value="month">Текущий месяц</option><option value="30d">30 дней</option><option value="year">12 месяцев</option><option value="all">За всё время</option></select></label>
-        <label class="chart-control"><span>Детализация</span><select class="period" id="financeTrendGranularity" aria-label="Детализация графика"><option value="day">По дням</option><option value="week">По неделям</option><option value="month" selected>По месяцам</option></select></label>
-      </div>
-    </div>
-    <div id="financeActivityTrend"></div>
-  </div>
-  <div class="card" style="margin-top:16px"><h2>Журнал операций RG</h2><div class="sub" id="financeCount">Операций: 0</div><div id="financeJournal" class="empty"><span class="empty-title">Финансовая история ещё не импортирована</span></div></div>
-  <p class="sub" style="margin-top:12px">«Заработано» — сумма по всем сессиям; «Выведено» — заявки на карту в рублях и пополнения Steam-баланса в долларах; «Накоплено» — последний «баланс после» основного счёта (не «заработано − выведено»). Рубли накопленного — с учётом возврата 10% при выводе на карту. Данные хранятся локально в этом браузере.</p>
-</section>
-<section id="diagnostics" class="section"><div class="heading"><div><h1>Сервис</h1><div class="sub">Состояние локальных данных, журнал изменений и карантин.</div></div></div>
-<div class="card service-theme-card"><div><h2>Оформление</h2><div class="sub">Тема интерфейса сохраняется в этом браузере.</div></div><div class="theme-choice" role="group" aria-label="Тема интерфейса"><button class="button" type="button" data-theme-choice="dark" aria-pressed="true">Тёмная</button><button class="button" type="button" data-theme-choice="light" aria-pressed="false">Светлая</button></div></div><div class="card service-backup-card">
-  <div class="service-backup-top"><div><h2>Резервная копия</h2><div class="sub" id="backupStatus">Резервная копия не создана</div></div><div class="service-backup-actions"><button class="button button-quiet with-icon" id="importBackupButton" type="button"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Восстановить из копии</button><input id="importBackupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary with-icon" id="exportBackup" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Экспорт данных</button></div></div>
-  <div class="service-storage-line"><span class="storage-status"><i class="status-dot" id="storageDot"></i><span id="storageStatus">Ожидает импорта</span></span><span class="sub" id="topbarStatus">Локальное хранилище</span></div>
-  <p class="sub service-backup-note">Данные хранятся только в этом браузере. Резервная копия — способ перенести их на другое устройство.</p>
- </div>
- <div id="diagnosticsContent"></div><div class="card" style="margin-top:16px"><h2>Журнал изменений</h2><div class="sub">Импорт, удаление и восстановление записей в этом браузере.</div><div id="importLogContent" class="empty"><span class="empty-title">Изменений пока нет</span></div></div></section>
+    </div></section>
+<section id="history" class="section" aria-label="История"></section>
+<section id="settings" class="section" aria-label="Настройки"></section>
+<section id="diagnostics" class="section" aria-label="Диагностика"><div id="diagnosticsContent"></div></section>
+<section id="backups" class="section" aria-label="Резервные копии"></section>
 </main>
-</div></div><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<dialog id="accountCostDialog" class="account-cost-dialog" aria-labelledby="accountCostTitle" aria-describedby="accountCostDesc">
- <div class="account-cost-head">
-  <div><h2 id="accountCostTitle">Стоимость игр</h2><div class="sub" id="accountCostSubtitle"></div></div>
-  <button class="account-cost-close" id="accountCostClose" type="button" aria-label="Закрыть окно стоимости">×</button>
- </div>
- <div class="account-cost-body">
-  <p class="sub" id="accountCostDesc">Необязательные данные для расчёта окупаемости. Указывайте ту сумму, которую вы заплатили за игры или аккаунт. Здесь только игры, которые уже встречаются в сессиях этого аккаунта. Всё хранится только в этом браузере.</p>
-  <div class="account-cost-total">
-   <label for="accountCostTotal">Общая стоимость аккаунта, ₽</label>
-   <div class="account-cost-total-line">
-    <input id="accountCostTotal" class="account-cost-input account-cost-total-input" type="text" inputmode="decimal" autocomplete="off" placeholder="Не указана">
-    <span class="sub account-cost-total-hint">Если указана — используется для окупаемости аккаунта. Можно указать 0, если аккаунт достался бесплатно. Если пуста — считаем суммой по играм.</span>
-   </div>
-  </div>
-  <div class="account-cost-games-head">
-   <strong>Стоимость игр</strong>
-   <div class="sub" id="accountCostGamesMeta">Только игры из сессий аккаунта.</div>
-  </div>
-  <div id="accountCostGames"></div>
-  <div class="account-cost-summary" id="accountCostSummary" aria-live="polite"></div>
-  <div class="account-cost-error" id="accountCostError" role="alert" hidden></div>
-  <div class="account-cost-actions">
-   <button class="button button-primary" id="accountCostSave" type="button">Сохранить</button>
-   <button class="button" id="accountCostCancel" type="button">Отмена</button>
-   <button class="link-button account-cost-clear" id="accountCostClear" type="button">Очистить поля</button>
-  </div>
- </div>
-</dialog>
-<script type="module" src="./app.js?v=15"></script>
+<footer class="g-footer"><button type="button" data-g-action="terms" aria-label="Условия использования" title="Условия использования"><span>Условия использования</span></button><button type="button" data-g-action="privacy" aria-label="Конфиденциальность" title="Конфиденциальность"><span>Конфиденциальность</span></button><button type="button" data-g-action="help" aria-label="Помощь" title="Помощь"><span>Помощь</span></button><a class="g-link" href="mailto:rentledger@mail.ru">Обратная связь</a><a class="g-link" data-support-link href="https://yoomoney.ru/fundraise/1ME8QDJ4L19.261227" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="Поддержать автора" title="Поддержать автора"><span>Поддержать автора</span></a><small>© RentLedger</small></footer>
+</div></div>
+<section id="g-consent-banner" class="g-consent" aria-labelledby="g-consent-title" hidden>
+<div class="g-consent-copy"><h2 id="g-consent-title">Аналитика использования</h2><p>Яндекс Метрика: просмотры разделов и технические данные, без логинов и финансовых данных. Выбор можно изменить в настройках. <button class="g-consent-privacy" type="button" data-g-action="privacy">Конфиденциальность</button> · <button class="g-consent-privacy" type="button" data-g-action="consent">Условия согласия</button></p><p class="g-consent-status" role="status"></p></div>
+<div class="g-consent-actions"><button type="button" data-consent-choice="yes">Принять</button><button type="button" data-consent-choice="no">Отклонить</button></div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<input id="importBackupFile" type="file" accept="application/json,.json" hidden>
+<noscript><p>Для запуска RentLedger включите JavaScript.</p></noscript>
+<script type="module" src="./app.bundle.js?v=131" integrity="sha256-nho1cVrKIIfhff7GAeGT0fapICkMiKgIAg0s6t8M+e0=" crossorigin="anonymous"></script>
 <script>
-if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
-  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .catch(error => console.warn('RentLedger: Service Worker registration failed', error));
 }
 </script>
 </body></html>

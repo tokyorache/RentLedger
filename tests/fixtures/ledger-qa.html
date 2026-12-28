@@ -1,0 +1,74 @@
+<!doctype html><meta charset="utf-8"><title>RentLedger RC9 — проверка IndexedDB</title>
+<h1>Изолированная проверка IndexedDB</h1>
+<button id="run">Проверить транзакции и историю</button>
+<pre id="result" role="status">Ожидание</pre>
+<script type="module">
+import {ledgerDatabase,RevisionConflict} from '/ledger-db.js?v=1';
+import * as store from '/store.js?v=13';
+import * as backup from '/views/backup-storage.js?v=3';
+import {applyHistoryAction} from '/views/history-model.js?v=4';
+import {restoreGraphiteBackup} from '/views/backup-model.js?v=3';
+import core from '/core.js?v=12';
+
+const out=document.querySelector('#result'),checks=[];
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function check(ok,name) {
+  if(!ok)throw Error(name);
+  checks.push(name);
+  out.textContent=JSON.stringify({checks},null,2);
+}
+const row=(id,minutes)=>({id,account:'demo',game:'Game',duration:minutes,startedAt:'2026-01-02 12:00:00'});
+const db=ledgerDatabase();
+document.querySelector('#run').onclick=async event=>{
+  event.target.disabled=true;
+  try {
+    if(location.hostname!=='127.0.0.1'||!['8915','8918'].includes(location.port)||localStorage.length||
+       (await indexedDB.databases()).length)throw Error('Requires empty loopback QA origin');
+    const load=()=>store.withStorageLock(()=>store.loadState());
+    const save=(field,next,kind)=>store.withStorageLock(()=>store.saveHistoryChange(field,next,{kind}));
+    const original=[row('a',1200)];
+    localStorage.setItem('rg-analytics-demo-sessions',JSON.stringify(original));
+    await load();
+    check(!store.isStorageBlocked()&&equal(store.state.sessions,original),'legacy migration');
+    const event=await save('sessions',[...original,{...row('b',30),startedAt:'2026-01-03 12:00:00'}],'import');
+    check(event&&event.detail.pending===undefined,'atomic journal');
+    const after=await db.read();
+    const undo=await applyHistoryAction(event.id);
+    check(undo.event&&equal(store.state.sessions,original),'undo import');
+    const restore=await applyHistoryAction(undo.event.id);
+    check(restore.event&&equal(store.state.sessions,after.data.sessions),'restore trash');
+    const f=core.parseFinance('2026-01-05 10:00:00 | Перенос времени. | 0 мин. | 1107 мин. | 1107 мин. | -');
+    check(!!await save('finance',[{...f.records[0],id:'f'}],'import'),'finance');
+    check(!!await save('accountCosts',{demo:{accountCost:123,games:{game:5}}},'cost'),'costs');
+    const before=await db.read(), copy=backup.backupPayload();
+    await load();
+    check(equal((await db.read()).data,before.data)&&store.state.revision===before.head.revision,'reload all four collections');
+    // Abort the real readwrite transaction once a data put has succeeded.
+    const put=IDBObjectStore.prototype.put;
+    let interrupted=false,failed;
+    try {
+      IDBObjectStore.prototype.put=function(value,key){
+        const req=put.call(this,value,key);
+        if(this.name==='current'&&key==='sessions'){
+          req.addEventListener('success',()=>{interrupted=true;this.transaction.abort();});
+        }
+        return req;
+      };
+      failed=await restoreGraphiteBackup({source:{...copy,sessions:original},mode:'replace',expectedRevision:store.state.revision});
+    }finally{IDBObjectStore.prototype.put=put;}
+    check(interrupted&&failed.error&&equal(await db.read(),before)&&equal(store.state.sessions,before.data.sessions)&&store.state.revision===before.head.revision,'abort after successful put, no partial write');
+    check((await backup.listSnapshots())[0].stage==='before-recovery','pre-restore snapshot');
+    const attempts=await Promise.allSettled(['writer-1','writer-2'].map(revision=>
+      db.write(before.head,{...before.head,revision},{...before.data,accountCosts:{demo:{accountCost:revision==='writer-1'?1:2,games:{}}}})));
+    check(attempts.filter(x=>x.status==='fulfilled').length===1&&attempts.some(x=>x.reason instanceof RevisionConflict),'only one concurrent writer commits');
+    store.setStorageConflictHandler(()=>{});
+    check(!await store.verifyRevision()&&!await save('sessions',[],'delete'),'stale writer rejected');
+    await load();
+    check(store.state.revision.startsWith('writer-')&&store.state.sessions.length===2,'reload winning revision');
+    const result=await restoreGraphiteBackup({source:copy,mode:'replace',expectedRevision:store.state.revision});
+    check(result.ok&&equal((await db.read()).data,before.data),'full v1 restore');
+    check(equal(JSON.parse(localStorage.getItem('rg-analytics-demo-sessions')),original)&&!localStorage.getItem('rg-analytics-restore-journal'),'frozen RC8 data');
+    out.textContent=JSON.stringify({checks,pass:checks.length},null,2);
+  }catch(error){out.textContent=JSON.stringify({checks,error:error.stack},null,2);}
+};
+</script>
