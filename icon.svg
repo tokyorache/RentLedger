@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" fill="#0a1118"/>
-<rect x="121" y="121" width="270" height="270" rx="69" fill="#82dcc4"/>
-<text x="256" y="256" text-anchor="middle" dominant-baseline="central" font-family="Arial Rounded MT Bold, Arial Rounded, Arial, Helvetica, sans-serif" font-size="150" font-weight="700" fill="#0a1f1b">RL</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#101112"/><g fill="#f6f7f8" transform="translate(32 32) scale(0.86) translate(-32 -32)"><path d="M7.6118087 5 H56.3881913 A3.2 3.2 0 0 1 59.0181299 10.0230257 L53.4188912 18.100616 22.49134 35.2825889 4.9818701 10.0230257 A3.2 3.2 0 0 1 7.6118087 5 Z"/><path d="M7.6118087 5 H56.3881913 A3.2 3.2 0 0 1 59.0181299 10.0230257 L53.4188912 18.100616 22.49134 35.2825889 4.9818701 10.0230257 A3.2 3.2 0 0 1 7.6118087 5 Z" transform="rotate(180 32 32)"/></g></svg>

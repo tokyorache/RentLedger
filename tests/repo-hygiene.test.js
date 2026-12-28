@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const htmlFiles = ['index.html', 'prototypes/payback/index.html', 'prototypes/market/index.html'];
+const htmlFiles = ['index.html', '404.html'];
 const skip = ref => !ref || ref.startsWith('#') || ref.startsWith('data:') || ref.startsWith('mailto:') || /^[a-z]+:/i.test(ref);
 const localPath = (from, ref) => path.resolve(path.dirname(path.join(ROOT, from)), ref.split('#')[0].split('?')[0]);
 
@@ -45,7 +45,7 @@ test('repo hygiene: ES-импорты приложения указывают н
 
 test('repo hygiene: относительные Markdown-ссылки и id в HTML не сломаны', () => {
   const missing = [];
-  for (const file of [...htmlFiles, ...['README.md', 'CONTRIBUTING.md', 'docs/design-system.md', 'prototypes/payback/README.md', 'prototypes/market/README.md']]) {
+  for (const file of [...htmlFiles, ...['README.md', 'CONTRIBUTING.md', 'docs/design-system.md']]) {
     const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
     if (file.endsWith('.md')) {
       for (const match of source.matchAll(/\]\(([^)]+)\)/g)) {

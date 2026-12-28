@@ -1,0 +1,70 @@
+name: Publish reviewed Graphite package
+
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha256:
+        description: "SHA-256 of the approved runtime ZIP for this main tree"
+        required: true
+        type: string
+      confirm_release:
+        description: "Publish this reviewed main commit after release and legal approval"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run release checks
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check:bundle
+          npm test
+          python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Build and extract only the verified artifact
+        env:
+          REVIEWED_SHA256: ${{ inputs.reviewed_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 scripts/build-release.py --ref "$GITHUB_SHA" --output "$RUNNER_TEMP/rentledger.zip"
+          [[ "$REVIEWED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          echo "$REVIEWED_SHA256  $RUNNER_TEMP/rentledger.zip" | sha256sum --check --strict -
+          mkdir "$RUNNER_TEMP/rentledger-pages"
+          python3 -m zipfile -e "$RUNNER_TEMP/rentledger.zip" "$RUNNER_TEMP/rentledger-pages"
+      - name: Upload public runtime only
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/rentledger-pages
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && inputs.confirm_release
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy reviewed artifact
+        id: deployment
+        uses: actions/deploy-pages@v4

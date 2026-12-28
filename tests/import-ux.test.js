@@ -1,26 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {analyzeImportSource,buildImportReview} from '../views/import-model.js';
 
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../views/graphite-import.js',import.meta.url),'utf8');
+const css=fs.readFileSync(new URL('../graphite.css',import.meta.url),'utf8');
 
-test('import UX: пример сессий не содержит данных пользователя', () => {
-  assert.ok(!html.includes('yaroslavdem'));
-  assert.match(html, /<textarea id="bulkInput"[^>]*placeholder="2026-01-26 14:09:28&#10;1&#10;demo_account/);
-  assert.match(html, /demo@example\.com/);
-  assert.match(html, /Grand Theft Auto V \(Epic\)/);
+test('import UX: Graphite has synthetic examples, not the retired textarea or actual user data',()=>{
+ assert.doesNotMatch(html,/bulkInput|financeInput|yaroslavdem/);
+ assert.match(source,/demo_atlas/);assert.match(source,/demo_nova/);
+ assert.match(source,/Example Game A/);assert.match(source,/Учебный пример/);
+ assert.match(source,/нельзя добавить в рабочую базу/);
 });
-
-test('import UX: подсказка объясняет вставку «Подробного отчета» и двойное время', () => {
-  assert.match(html, /Скопируйте «Подробный отчет» из RentalGames целиком/);
-  assert.match(html, /20 \(30\)/);
-  assert.match(html, /не импортируется/);
-  assert.match(html, /включающий сессии целиком/);
+test('import UX: a report with double time is explicitly blocked, complete RG sessions are accepted',()=>{
+ const partial=analyzeImportSource('2026-12-24 12:45:05\n20 (30)\ndemo_atlas\nExample Game A');
+ assert.equal(partial.blocked,true);assert.match(partial.globalErrors.join(' '),/цел(иком|ые)|часть|двойн/i);
+ const full=analyzeImportSource('2026-12-24 12:45:05\n30\ndemo_atlas\nExample Game A');
+ assert.equal(full.blocked,false);assert.equal(buildImportReview(full).valid.length,1);
 });
-
-test('import UX: кнопки импорта финансов и сессий разложены по сетке с gap', () => {
-  assert.match(css, /#financeImportCard \.import-controls\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)\}/);
-  assert.match(css, /#bulkImportCard \.import-controls\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
-  assert.match(css, /#bulkImportCard \.import-controls,#financeImportCard \.import-controls\{display:grid;gap:8px/);
+test('import UX: Graphite provides a responsive file picker, textarea and confirmation workflow',()=>{
+ assert.match(source,/class="im-file"/);assert.match(source,/id="im-input"/);
+ assert.match(source,/Данные.*Проверка.*Итог/);
+ assert.match(css,/\.im \.im-actions\{position:sticky/);
+ assert.match(css,/\.im \.im-examples\{display:grid;grid-template-columns:1fr 1fr;gap:6px/);
 });

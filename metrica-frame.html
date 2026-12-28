@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zuNT9AEckXiU5kP2m9cZjuY8CLyVLI6OFVg7+vLOZbk=' https://mc.yandex.ru; connect-src https://mc.yandex.ru https://mc.yandex.com; img-src https://mc.yandex.ru https://mc.yandex.com; frame-src 'none'; form-action 'none'; base-uri 'none'"><title>RentLedger</title><script>
+(() => {
+ 'use strict';
+ const titles=Object.freeze({dashboard:'Главная',analytics:'Аналитика',accounts:'Аккаунты',finance:'Финансы',sessions:'Сессии',history:'История',settings:'Настройки',diagnostics:'Диагностика',backups:'Резервные копии'});
+ const counter=115950484, site='https://rentledger.ru', prefix=site+'/virtual/';
+ let started=false,last=null;
+ // Direct navigation never loads the tracker. Only a consent-gated, same-site parent can start it.
+ window.addEventListener('message',event=>{
+  if(window.parent===window||event.source!==window.parent||event.origin!==site)return;
+  const data=event.data;
+  if(!data||Object.keys(data).length!==2||data.channel!=='rl-metrica-v1'||typeof data.page!=='string'||!Object.hasOwn(titles,data.page))return;
+  if(!started){
+   started=true;
+   window.ym=function(){(window.ym.a=window.ym.a||[]).push(arguments);};
+   window.ym.l=Date.now();
+   window.ym(counter,'init',{defer:true,webvisor:false,clickmap:false,trackLinks:false,trackHash:false,accurateTrackBounce:false,ecommerce:false,sendTitle:false,childIframe:false,disableYtm:true});
+   const tag=document.createElement('script');
+   tag.async=true;tag.referrerPolicy='no-referrer';tag.src='https://mc.yandex.ru/metrika/tag.js';
+   document.head.append(tag);
+  }
+  if(last===data.page)return;
+  window.ym(counter,'hit',prefix+data.page,{title:titles[data.page],referer:last?prefix+last:site+'/'});
+  last=data.page;
+ });
+})();
+</script></head><body></body></html>

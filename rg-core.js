@@ -45,9 +45,27 @@
     return normalizeText(value).toLocaleLowerCase('ru-RU');
   }
 
+  const dateTimePattern = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+  // Check calendar components only. UTC getters avoid local DST and skipped
+  // dates. This temporary date is never used as an instant for the report.
+  function validReportTime(yy, mm, dd, hh, mi, ss = '00') {
+    const d = new Date(Date.UTC(+yy, +mm - 1, +dd));
+    return d.getUTCFullYear() === +yy && d.getUTCMonth() === +mm - 1 && d.getUTCDate() === +dd
+      && +hh < 24 && +mi < 60 && +ss < 60;
+  }
+
+  function reportParts(value) {
+    const m = String(value ?? '').trim().match(dateTimePattern);
+    return m && validReportTime(...m.slice(1)) ? m : null;
+  }
+
+  // RG supplies wall-clock labels without an offset. Local DST can map two
+  // different labels to the same instant, so never use an epoch for identity.
   function timestampKey(value) {
-    const d = parseDateTime(value);
-    return d ? String(d.getTime()) : String(value ?? '');
+    const m = reportParts(value);
+    if (!m) return null;
+    const [, yy, mm, dd, hh, mi, ss = '00'] = m;
+    return yy + '-' + mm + '-' + dd + ' ' + hh.padStart(2, '0') + ':' + mi + ':' + ss;
   }
 
   function valueUnit(raw) {
@@ -70,13 +88,13 @@
 
   function sessionKey(item) {
     return JSON.stringify([
-      timestampKey(item.startedAt), Number(item.duration) || 0, accountKey(item.account), gameKey(item.game)
+      timestampKey(item.startedAt) ?? String(item.startedAt ?? ''), Number(item.duration) || 0, accountKey(item.account), gameKey(item.game)
     ]);
   }
 
   function financeKey(item) {
     return JSON.stringify([
-      timestampKey(item.timestamp),
+      timestampKey(item.timestamp) ?? String(item.timestamp ?? ''),
       textKey(item.description),
       valueKey(item.balanceBefore, item.balanceBeforeRaw),
       valueKey(item.quantity, item.quantityRaw),
@@ -86,11 +104,11 @@
   }
 
   function parseAmount(raw) {
-    const value = String(raw || '').trim().replace(/\s/g, '').replace(',', '.');
+    const value = String(raw ?? '').trim();
     if (!value || value === '-') return null;
-    const match = value.match(/^(-?\d+(?:\.\d+)?)(?:мин\.?|руб\.?|₽|\$)?$/i);
+    const match = value.match(/^(-?(?:\d+|\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+)(?:[.,]\d+)?)\s*(?:мин\.?|руб\.?|₽|\$)?$/i);
     if (!match) return NaN;
-    return Number(match[1]);
+    return Number(match[1].replace(/\s/g, '').replace(',', '.'));
   }
 
   function accountTopupUsd(description) {
@@ -103,19 +121,56 @@
   }
 
   function parseDelimitedLine(line, delimiter) {
+    if (!line.includes('"')) return line.split(delimiter).map(cell => cell.trim());
     const cells = [];
     let value = '';
-    let quoted = false;
+    let quoted = false, closed = false;
     for (let i = 0; i < line.length; i++) {
       const ch = line[i];
-      if (ch === '"') {
-        if (quoted && line[i + 1] === '"') { value += '"'; i++; }
-        else quoted = !quoted;
-      } else if (ch === delimiter && !quoted) { cells.push(value.trim()); value = ''; }
-      else value += ch;
+      if (quoted) {
+        if (ch !== '"') value += ch;
+        else if (line[i + 1] === '"') { value += '"'; i++; }
+        else { quoted = false; closed = true; }
+      } else if (ch === delimiter) {
+        cells.push(value.trim());
+        value = '';
+        closed = false;
+      } else if (closed) {
+        if (!/\s/.test(ch)) return [];
+      } else if (ch === '"' && !value.trim()) {
+        quoted = true;
+        value = '';
+      } else value += ch;
     }
+    if (quoted) return [];
     cells.push(value.trim());
     return cells;
+  }
+
+  // Only a unit can anchor a grouped number in a space-separated row.
+  // Never let extra numeric fragments slide into the description.
+  function spacedFinanceCells(timestamp, body) {
+    const parts = [...body.matchAll(/\S+/g)];
+    const number = /^-?\d+(?:[.,]\d+)?$/;
+    const unit = /(?:мин\.?|руб\.?|₽|\$)$/i;
+    const fields = [];
+    let i = parts.length;
+    while (i > 1 && fields.length < 4) {
+      const end = parts[--i];
+      if (unit.test(end[0])) {
+        // Keep the entire digit run for parseAmount to validate, including
+        // malformed groupings. Never reinterpret a fragment as another field.
+        while (i && number.test(parts[i - 1][0])) i--;
+      }
+      fields.unshift(body.slice(parts[i].index, end.index + end[0].length));
+    }
+    if (!i || fields.length !== 4) return [];
+    // Bare adjacent numbers can also be one grouped amount. Require an
+    // explicit separator or unit in that case.
+    if (fields.some((v, j) => j && /^-?\d{1,3}$/.test(fields[j - 1]) && /^\d{3}(?:[.,]\d+)?$/.test(v))) return [];
+    const last = parts[i - 1][0];
+    if (last === '-' || number.test(last) || unit.test(last)) return [];
+    return [timestamp, body.slice(0, parts[i].index).trim(), ...fields];
   }
 
   function parseFinance(input) {
@@ -123,21 +178,19 @@
     if (String(input ?? '').includes('\uFFFD')) return { records, errors: ['Текст содержит символ U+FFFD: файл, вероятно, не в UTF-8. Сохраните его в UTF-8 и повторите импорт.'] };
     const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     if (!lines.length) return { records, errors: ['Поле пустое. Вставьте финансовую историю RG.'] };
-    const field = String.raw`(?:-|[-+]?\d+(?:[.,]\d+)?\s*(?:мин\.?|руб\.?|₽|\$)?)`;
     const financeDate = String.raw`(?:\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})\s+\d{1,2}:\d{2}(?::\d{2})?`;
-    const spacedRow = new RegExp(String.raw`^(${financeDate})\s+(.+?)\s+(${field})\s+(${field})\s+(${field})\s+(${field})$`, 'i');
-    const headerLike = line => /^(?:дата|время|date|timestamp)(?=\s|$)/i.test(String(line).trim());
+    const rowStart = new RegExp('^(' + financeDate + ')(?=\\s|[|;,])');
+    const headerLike = line => /^(?:дата|время|date|timestamp)(?=\s|[|;,]|$)/i.test(line);
     lines.forEach((line, index) => {
       if (/^\|?\s*:?-{2,}/.test(line)) return;
-      const delimiter = line.includes('|') ? '|' : line.includes('\t') ? '\t' : line.includes(';') ? ';' : (parseDelimitedLine(line, ',').length === 6 ? ',' : null);
-      let cells = delimiter ? parseDelimitedLine(line, delimiter) : [line];
-      if (cells[0] === '') cells.shift();
-      if (cells[cells.length - 1] === '') cells.pop();
-      if (cells.length === 1) {
-        if (headerLike(line)) return;
-        const m = line.match(spacedRow);
-        if (m) cells = [m[1], m[2], m[3], m[4], m[5], m[6]];
-      }
+      // The separator follows the timestamp, never infer it from the description.
+      const start = line.match(rowStart);
+      const rest = start ? line.slice(start[0].length).replace(/^ +/, '') : line;
+      const delimiter = rest.match(/^[|;,\t]/)?.[0] || line.match(/^"[^"]+" *([|;,\t])/)?.[1];
+      const cells = delimiter ? parseDelimitedLine(line, delimiter)
+        : start ? spacedFinanceCells(start[1], rest) : [];
+      if (delimiter === '|' && cells[0] === '') cells.shift();
+      if (delimiter === '|' && cells.at(-1) === '') cells.pop();
       if (cells.length !== 6) {
         if (headerLike(line)) return;
         errors.push(`Строка ${index + 1}: не удалось выделить 6 колонок. Проверьте формат строки RG.`);
@@ -154,8 +207,7 @@
         [, dd, mm, yy, hh, mi, ss] = match;
       }
       if (ss === undefined) ss = '00';
-      const date = new Date(Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
-      if (date.getFullYear() !== Number(yy) || date.getMonth() !== Number(mm) - 1 || date.getDate() !== Number(dd) || Number(hh) > 23 || Number(mi) > 59 || Number(ss) > 59) {
+      if (!validReportTime(yy, mm, dd, hh, mi, ss)) {
         errors.push(`Строка ${index + 1}: дата или время не существуют.`);
         return;
       }
@@ -189,7 +241,7 @@
     return { records, errors };
   }
 
-  function parseBulk(input) {
+  function parseBulk(input, { details = false } = {}) {
     if (String(input ?? '').includes('\uFFFD')) return { records: [], errors: ['Текст содержит символ U+FFFD: файл, вероятно, не в UTF-8. Сохраните его в UTF-8 и повторите импорт.'] };
     const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     const guardedCsv = lines.some(line => /RentLedger CSV/i.test(line) && /formula-guard=apostrophe/i.test(line));
@@ -213,6 +265,7 @@
     };
     let header = null, headerIndex = -1;
     for (let i = 0; i < lines.length && !header; i++) {
+      if (!/дата|date|start/i.test(lines[i])) continue;
       for (const delimiter of delimiters) {
         const cells = parseDelimitedLine(lines[i], delimiter);
         if (cells.length < 4) continue;
@@ -220,7 +273,10 @@
         if (ix) { header = { delimiter, ix }; headerIndex = i; break; }
       }
     }
-    const delimiter = header ? header.delimiter : delimiters.find(d => parseDelimitedLine(lines[0], d).length >= 4);
+    // A report label, not a rule for converting user timestamps.
+    const timeNote = /^\*\s+время в отч[её]те UTC[+-](?:[0-9]|1[0-4])$/i;
+    const first = lines.find(line => !timeNote.test(line)) || '';
+    const delimiter = header ? header.delimiter : delimiters.find(d => parseDelimitedLine(first, d).length >= 4);
     const decodeCsvText = value => {
       const text = String(value ?? '');
       if (!guardedCsv || !text.startsWith("'")) return text;
@@ -231,8 +287,7 @@
       const m = String(dateText || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})$/);
       if (!m) { errors.push('Строка ' + row + ': неверный формат даты и времени. Ожидается ГГГГ-ММ-ДД ЧЧ:ММ:СС.'); return; }
       const [, yy, mm, dd, hh, mi, ss] = m;
-      const d = new Date(Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
-      if (d.getFullYear() !== Number(yy) || d.getMonth() !== Number(mm) - 1 || d.getDate() !== Number(dd) || Number(hh) > 23 || Number(mi) > 59 || Number(ss) > 59) {
+      if (!validReportTime(yy, mm, dd, hh, mi, ss)) {
         errors.push('Строка ' + row + ': дата или время не существуют.');
         return;
       }
@@ -255,10 +310,23 @@
     if (delimiter) {
       const rows = lines.map(x => parseDelimitedLine(x, delimiter));
       const col = header ? header.ix : { date: 0, duration: 1, account: 2, game: 3 };
-      for (let i = header ? headerIndex + 1 : 0; i < lines.length; i++) {
+      // Only recognized report metadata may precede the column headings.
+      const preamble = [
+        /^отч[её]т использования аккаунтов$/i, /^подробный отч[её]т$/i,
+        /^\* двойное время xx \(yy\) означает:$/i,
+        /^xx [-–—] время вошедшее в отч[её]т \(играли в выбранный интервал\)$/i,
+        /^yy [-–—] общее время игровой сессии$/i
+      ];
+      for (let i = 0; i < headerIndex; i++) {
+        if (timeNote.test(lines[i]) || preamble.some(pattern => pattern.test(lines[i]))) continue;
+        if (rows[i].length === 3 && rows[i][0] === 'RentLedger CSV' && rows[i][1] === 'version=1' && rows[i][2] === 'formula-guard=apostrophe') continue;
+        errors.push('Строка ' + (i + 1) + ': нераспознанные данные перед заголовком отчёта.');
+      }
+      for (let i = headerIndex + 1; i < lines.length; i++) {
         const row = rows[i];
-        // A copied detailed report may include title/footnote lines around the table.
-        if (header && !/\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4}/.test(row[col.date] || '')) continue;
+        // A broken CSV row is data, even when its date or duration is missing.
+        if (timeNote.test(lines[i])) continue;
+        if (header && row.length === 1 && /^(?:всего|итого)\s*:?\s*\d+\s*$/i.test(row[0])) continue;
         if (Math.max(col.date, col.duration, col.account, col.game) >= row.length) {
           errors.push('Строка ' + (i + 1) + ': не хватает колонок. Нужны дата, длительность, аккаунт и игра.');
           continue;
@@ -267,18 +335,20 @@
       }
       if (!records.length && !errors.length && !doubleTimeRows) errors.push('В файле нет строк использований.');
       if (doubleTimeRows) errors.unshift('Строк с двойным временем: ' + doubleTimeRows + '. Отчёт неполный — он разрезает сессии. Сформируйте отчёт за период, который включает сессии целиком.');
-      return { records, errors, blocked: doubleTimeRows > 0 };
+      return { records, errors, blocked: doubleTimeRows > 0, ...(details ? {layout: 'table', headerIndex} : {}) };
     }
+    if (timeNote.test(lines[0])) lines.shift();
+    if (lines.length % 4 === 1 && timeNote.test(lines.at(-1))) lines.pop();
     const remainder = lines.length % 4;
     if (remainder) errors.push('После удаления пустых строк осталось ' + lines.length + ' строк. В конце неполный блок из ' + remainder + ' строк.');
     for (let i = 0; i < lines.length - remainder; i += 4) add(lines[i], lines[i + 1], lines[i + 2], lines[i + 3], i / 4 + 1);
     if (doubleTimeRows) errors.unshift('Строк с двойным временем: ' + doubleTimeRows + '. Отчёт неполный — он разрезает сессии. Сформируйте отчёт за период, который включает сессии целиком.');
-    return { records, errors, blocked: doubleTimeRows > 0 };
+    return { records, errors, blocked: doubleTimeRows > 0, ...(details ? {layout: 'blocks', headerIndex: -1, blockLines: lines} : {}) };
   }
 
   function parseDateTime(value) {
     if (value instanceof Date) return Number.isFinite(value.getTime()) ? new Date(value.getTime()) : null;
-    const m = String(value ?? '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    const m = String(value ?? '').trim().match(dateTimePattern);
     if (!m) return null;
     const [, yy, mm, dd, hh, mi, ss = '00'] = m;
     const d = new Date(Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
@@ -288,6 +358,12 @@
   }
 
   function formatDateTime(value, withSeconds = false) {
+    if (typeof value === 'string') {
+      const parts = reportParts(value);
+      if (!parts) return value;
+      const [, yy, mm, dd, hh, mi, ss = '00'] = parts;
+      return dd + '.' + mm + '.' + yy + ' ' + hh.padStart(2, '0') + ':' + mi + (withSeconds ? ':' + ss : '');
+    }
     const d = value instanceof Date ? value : parseDateTime(value);
     if (!d || !Number.isFinite(d.getTime())) return String(value ?? '—');
     const options = {
@@ -317,13 +393,15 @@
         compare: true
       };
     }
-    if (mode === '30d') {
+    if (mode === 'today' || mode === '7d' || mode === '30d') {
+      const days = mode === 'today' ? 1 : mode === '7d' ? 7 : 30;
+      // Календарные границы сохраняют местную полночь даже в дни перевода часов.
       return {
-        mode: '30d',
-        start: new Date(y, m, d - 29),
+        mode,
+        start: new Date(y, m, d + 1 - days),
         end: tomorrow,
-        previousStart: new Date(y, m, d - 59),
-        previousEnd: new Date(y, m, d - 29),
+        previousStart: new Date(y, m, d + 1 - days * 2),
+        previousEnd: new Date(y, m, d + 1 - days),
         compare: true
       };
     }
@@ -398,7 +476,7 @@
   function sessionRecordError(x) {
     if (!x || typeof x !== 'object') return 'запись не является объектом';
     if (!isNonEmptyString(x.id)) return 'отсутствует id';
-    if (!parseDateTime(x.startedAt)) return 'некорректная дата начала';
+    if (!reportParts(x.startedAt)) return 'некорректная дата начала';
     const duration = Number(x.duration);
     if (!Number.isFinite(duration) || duration <= 0) return 'некорректная длительность';
     if (duration > MAX_SESSION_MINUTES) return 'неправдоподобная длительность (больше 30 суток)';
@@ -410,7 +488,7 @@
   function financeRecordError(x) {
     if (!x || typeof x !== 'object') return 'запись не является объектом';
     if (!isNonEmptyString(x.id)) return 'отсутствует id';
-    if (!parseDateTime(x.timestamp)) return 'некорректная дата и время';
+    if (!reportParts(x.timestamp)) return 'некорректная дата и время';
     if (!isNonEmptyString(x.description)) return 'пустое описание';
     for (const field of ['balanceBeforeRaw', 'quantityRaw', 'balanceAfterRaw', 'amountRaw']) {
       if (typeof x[field] !== 'string') return 'отсутствует поле ' + field;
@@ -427,11 +505,14 @@
     for (const [field, rawField] of pairs) {
       const parsed = parseAmount(x[rawField]);
       const present = x[field] !== null && x[field] !== undefined && x[field] !== '';
+      if (parsed !== null && !Number.isFinite(parsed)) {
+        return { error: 'некорректное значение в поле ' + rawField };
+      }
       if (present) {
-        if (parsed !== null && Number.isFinite(parsed) && Math.abs(Number(x[field]) - parsed) > 1e-9) {
+        if (parsed === null || Number(x[field]) !== parsed) {
           return { error: `поле ${field} противоречит текстовому ${rawField}` };
         }
-      } else if (parsed !== null && Number.isFinite(parsed)) {
+      } else if (parsed !== null) {
         record[field] = parsed;
       } else if (record[field] === undefined) {
         record[field] = null;
@@ -443,22 +524,67 @@
   function validateImportLog(entries) {
     if (entries === undefined || entries === null) return { ok: true, value: [], errors: [] };
     if (!Array.isArray(entries)) return { ok: false, value: [], errors: ['Журнал изменений должен быть массивом'] };
-    const value = [], errors = [];
-    entries.slice(0, 100).forEach((x, i) => {
+    const value = [], errors = [], richIds = new Set();
+    entries.forEach((x, i) => {
       if (!x || typeof x !== 'object') { errors.push(`Журнал изменений, запись ${i + 1}: не объект`); return; }
       if (!isNonEmptyString(x.type)) { errors.push(`Журнал изменений, запись ${i + 1}: пустой тип`); return; }
       if (!x.importedAt || !Number.isFinite(Date.parse(x.importedAt))) { errors.push(`Журнал изменений, запись ${i + 1}: некорректная дата`); return; }
       const action = x.action === undefined ? 'import' : String(x.action);
-      if (!['import', 'delete', 'restore'].includes(action)) { errors.push(`Журнал изменений, запись ${i + 1}: неизвестное действие`); return; }
+      if (!['import', 'delete', 'restore', 'edit'].includes(action)) { errors.push(`Журнал изменений, запись ${i + 1}: неизвестное действие`); return; }
       const counts = {};
       for (const field of ['total', 'added', 'duplicates', 'errors']) {
         const n = x[field] === undefined ? 0 : Number(x[field]);
         if (!Number.isFinite(n) || n < 0) { errors.push(`Журнал изменений, запись ${i + 1}: некорректное поле ${field}`); return; }
         counts[field] = n;
       }
-      value.push({ id: String(x.id || ''), type: x.type, importedAt: x.importedAt, action, ...counts });
+      const entry = { id: String(x.id || ''), type: x.type, importedAt: x.importedAt, action, ...counts };
+      if (x.detail !== undefined) {
+        const d = x.detail;
+        const fields = ['sessions', 'finance', 'accountCosts'];
+        const kinds = ['import', 'edit', 'delete', 'restore', 'undo', 'rollback', 'cost', 'snap', 'manual'];
+        const object = v => v && typeof v === 'object' && !Array.isArray(v);
+        const sig = v => typeof v === 'string' && /^\d+:[a-f0-9]+:[a-f0-9]+$/.test(v);
+        const id = v => typeof v === 'string' && !!v;
+        const validator = d?.field === 'sessions' ? sessionRecordError : r=>financeRecordError(r)||reconcileFinanceNumbers(r).error;
+        const validRows = rows => Array.isArray(rows) && rows.every(r => !validator(r));
+        const validMarks = rows => Array.isArray(rows) && rows.every(r => object(r) && id(r.id) && sig(r.sig));
+        const validChanges = rows => Array.isArray(rows) && rows.every(r => object(r) && !validator(r.before) && !validator(r.after) && r.before.id === r.after.id && sig(r.sig));
+        const validShape = d => {
+          const a=d.added.length, r=d.removed.length, c=d.changed.length, k=d.costs.length;
+          const expected = ['import','snap','manual'].includes(d.kind)?'import':['delete','rollback'].includes(d.kind)?'delete':d.kind==='restore'?'restore':'edit';
+          if (action!==expected || (d.kind==='cost' && d.field!=='accountCosts') ||
+            (['snap','manual'].includes(d.kind) && d.field!=='finance')) return false;
+          if (['import','snap','manual','restore'].includes(d.kind)) return a>0&&!r&&!c&&!k;
+          if (['delete','rollback'].includes(d.kind)) return (r>0||d.expired)&&!a&&!c&&!k;
+          if (d.kind==='cost') return k>0&&!a&&!r&&!c;
+          return !a&&!r&&(c>0||k>0);
+        };
+        const validCosts = rows => Array.isArray(rows) && rows.every(r => object(r) && id(r.account) &&
+          [r.before, r.after].every(v => v === null || (object(v) && validateAccountCosts({[r.account]:v}).ok)));
+        if (!object(d) || !id(entry.id) || richIds.has(entry.id) || !fields.includes(d.field) || !kinds.includes(d.kind) ||
+            !validMarks(d.added) || !validRows(d.removed) || !validChanges(d.changed) ||
+            !validCosts(d.costs) || (d.field === 'accountCosts' && (d.added.length || d.removed.length || d.changed.length)) ||
+            (d.field !== 'accountCosts' && d.costs.length) ||
+            (d.minutes !== undefined && (!Number.isFinite(d.minutes) || d.minutes<0 || d.field!=='sessions')) ||
+            (d.ref !== undefined && (!id(d.ref)||d.ref===entry.id)) || (d.expired !== undefined && typeof d.expired !== 'boolean') ||
+            (d.expired && (!['delete','rollback'].includes(d.kind)||d.removed.length || d.pending)) ||
+            (d.pending !== undefined && (!object(d.pending) || !sig(d.pending.before) || !sig(d.pending.after) || d.pending.before===d.pending.after)) ||
+            new Set([...d.added.map(r=>r.id),...d.removed.map(r=>r.id),...d.changed.map(r=>r.before.id)]).size!==d.added.length+d.removed.length+d.changed.length ||
+            new Set(d.costs.map(r=>r.account)).size!==d.costs.length || !validShape(d)) {
+          errors.push(`Журнал изменений, запись ${i + 1}: повреждены сведения об изменении`);
+        } else {
+          richIds.add(entry.id);
+          entry.detail = {field:d.field, kind:d.kind, added:d.added, removed:d.removed, changed:d.changed, costs:d.costs,
+            ...(d.minutes===undefined?{}:{minutes:d.minutes}), ...(d.ref ? {ref:d.ref} : {}), ...(d.expired ? {expired:true} : {}), ...(d.pending ? {pending:d.pending} : {})};
+        }
+      }
+      value.push(entry);
     });
     return { ok: errors.length === 0, value, errors };
+  }
+
+  function ownValue(map, key) {
+    return map && Object.hasOwn(map, key) ? map[key] : undefined;
   }
 
   /**
@@ -478,7 +604,7 @@
         errors.push('Стоимость игр: некорректная запись аккаунта «' + account + '».');
         continue;
       }
-      if (value[key]) { errors.push('Стоимость игр: аккаунт «' + account + '» указан повторно.'); continue; }
+      if (Object.hasOwn(value, key)) { errors.push('Стоимость игр: аккаунт «' + account + '» указан повторно.'); continue; }
       const entry = { accountCost: null, games: {} };
       if (raw.accountCost !== undefined && raw.accountCost !== null && raw.accountCost !== '') {
         const n = Number(raw.accountCost);
@@ -492,20 +618,22 @@
           for (const [game, amount] of Object.entries(raw.games)) {
             const gameId = gameKey(game);
             const n = Number(amount);
-            if (!gameId || gameId === '__proto__' || gameId === 'constructor') {
+            if (!gameId) {
               errors.push('Стоимость игр, аккаунт «' + account + '»: некорректное название игры.');
             } else if (!Number.isFinite(n) || n <= 0) {
               errors.push('Стоимость игры «' + game + '», аккаунт «' + account + '»: значение должно быть положительным числом.');
             } else if (Object.hasOwn(entry.games, gameId)) {
               errors.push('Стоимость игры «' + game + '», аккаунт «' + account + '»: после нормализации названия совпали с другой игрой.');
             } else {
-              entry.games[gameId] = Math.round(n * 100) / 100;
+              Object.defineProperty(entry.games, gameId, {
+                value: Math.round(n * 100) / 100, enumerable: true, writable: true, configurable: true
+              });
             }
           }
         }
       }
       if (entry.accountCost === null && !Object.keys(entry.games).length) continue;
-      value[key] = entry;
+      Object.defineProperty(value, key, { value: entry, enumerable: true, writable: true, configurable: true });
     }
     return { ok: errors.length === 0, errors, value };
   }
@@ -520,6 +648,7 @@
     if (!Array.isArray(data.finance)) errors.push('В файле нет массива finance.');
     const log = validateImportLog(data.importLog);
     if (!log.ok) errors.push(...log.errors.slice(0, 3));
+    if (log.value.some(e=>e.detail?.pending)) errors.push('Резервная копия содержит незавершённое изменение.');
     if (Array.isArray(data.sessions)) {
       const seen = new Set();
       data.sessions.forEach((x, i) => {
@@ -570,10 +699,12 @@
     normalizeGame,
     gameKey,
     textKey,
+    timestampKey,
     sessionKey,
     financeKey,
     parseAmount,
     accountTopupUsd,
+    ownValue,
     validateAccountCosts,
     parseDelimitedLine,
     parseFinance,

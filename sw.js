@@ -1,37 +1,42 @@
-const CACHE_NAME = 'rg-analytics-shell-v73-mvp';
+const CACHE_NAME = 'rg-analytics-shell-v131-mvp';
 const SHELL_FILES = [
   './',
   './index.html',
   './styles.css',
-  './rg-core.js',
-  './core.js',
-  './ui.js',
-  './events.js',
-  './selectors.js',
-  './charts.js',
-  './store.js',
-  './views/dashboard.js',
-  './views/accounts.js',
-  './views/finance.js',
-  './views/sessions.js',
-  './views/diagnostics.js',
-  './app.js',
-  './version.js',
+  './graphite.css',
+  './app.bundle.js',
+  './metrica-frame.html',
   './fonts/InterVariable.woff2',
   './fonts/Inter-LICENSE.txt',
+  './THIRD-PARTY-NOTICES.txt',
+  './fonts/Manrope-Regular.ttf',
+  './fonts/Manrope-Medium.ttf',
+  './fonts/Manrope-SemiBold.ttf',
+  './fonts/Manrope-Bold.ttf',
+  './fonts/Manrope-ExtraBold.ttf',
+  './fonts/Manrope-LICENSE.txt',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
+  './icon-maskable-512.png',
+  './favicon.ico',
   './apple-touch-icon.png'
 ];
 
+// Один набор ресурсов на версию. SW не смешивает HTML и JS из разных
+// поколений кеша, в том числе когда запрос содержит ?v=.
+const scopeUrl = new URL('./', self.registration.scope);
+const indexUrl = new URL('./index.html', self.registration.scope);
+const shellPaths = new Set(SHELL_FILES.map(path => new URL(path, scopeUrl).pathname));
+
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(SHELL_FILES.map(path => new URL(path, self.registration.scope))))
-      .then(() => self.skipWaiting())
-  );
+  // Получаем свежую статику, даже если браузер сохранил старые HTTP-ответы.
+  // Не активируем обновление принудительно: старые открытые страницы должны
+  // завершить работу с прежней версией. Первичная установка активируется сама.
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(
+    SHELL_FILES.map(path => new Request(new URL(path, scopeUrl), { cache: 'reload' }))
+  )));
 });
 
 self.addEventListener('activate', event => {
@@ -47,55 +52,43 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Публичные прототипы («Рынок», «Окупаемость») и их JSON обновляются расписанием GitHub Actions.
-  // Не перехватываем их cache-first: иначе первый загруженный снимок остаётся навсегда.
+  // Старые URL отложенных прототипов не подменяем кэшем или оболочкой.
+  // В публичной поставке этих ресурсов нет: сервер возвращает 404.
   if (url.pathname.includes('/prototypes/')) return;
 
-  if (request.mode === 'navigate') {
-    event.respondWith(handleNavigation(request));
+  const isRoot = url.pathname === scopeUrl.pathname || url.pathname === scopeUrl.pathname.replace(/\/$/, '') || url.pathname === indexUrl.pathname;
+  if (request.mode === 'navigate' && isRoot) {
+    event.respondWith(fromShell(indexUrl.href, request));
     return;
   }
-
-  event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    try {
-      const response = await fetch(request);
-      if (response.ok) {
-        const copy = response.clone();
-        await caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
-      }
-      return response;
-    } catch (error) {
-      // После установки свежий SW уже содержит версии без query, а страница
-      // запрашивает модули с ?v=. Офлайн сначала ищем точный URL, затем shell-файл
-      // по тому же пути — иначе первый офлайн-запуск остался без стилей и JS.
-      const shellFallback = await caches.match(request, { ignoreSearch: true });
-      return shellFallback || Response.error();
-    }
-  })());
+  if (shellPaths.has(url.pathname)) {
+    // Query-запросы модулей относятся к текущему поколению. Канонический
+    // URL уже точно входит в атомарный precache; HTTP-ответы не подмешиваем.
+    event.respondWith(fromShell(url.origin + url.pathname, request));
+    return;
+  }
+  if (request.mode === 'navigate') event.respondWith(handleOtherNavigation(request));
 });
 
-// Навигация: сеть → кэш фактического документа. Под index.html попадает только
-// корневая страница приложения, чтобы посторонние HTML-документы не подменяли её.
-async function handleNavigation(request) {
-  const scopeUrl = new URL('./', self.registration.scope);
-  const indexUrl = new URL('./index.html', self.registration.scope);
-  const url = new URL(request.url);
-  const scopePath = scopeUrl.pathname, rootPath = scopePath.replace(/\/$/, '');
-  const isRoot = url.pathname === scopePath || url.pathname === rootPath || url.pathname === indexUrl.pathname;
-  const cacheKey = isRoot ? indexUrl.href : request.url;
+async function fromShell(key, request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(key);
+  // При вытеснении кеша браузером позволяем открыть приложение по сети.
+  // Не записываем этот ответ в кеш поколения и не ищем в старых кешах.
+  if (cached) return cached;
+  try { return await fetch(request); } catch { return Response.error(); }
+}
+
+// Другие документы не подменяют оболочку и не перезаписывают её кеш.
+// Серверный 404 возвращается с исходным статусом и не кешируется.
+// При отсутствии сети неизвестный адрес остаётся сетевой ошибкой (не 404).
+async function handleOtherNavigation(request) {
+  const cache = await caches.open(CACHE_NAME);
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      const copy = response.clone();
-      await caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, copy)).catch(() => {});
-    }
+    if (response.ok) await cache.put(request, response.clone()).catch(() => {});
     return response;
   } catch (error) {
-    const cached = await caches.match(cacheKey);
-    if (cached) return cached;
-    if (isRoot) return (await caches.match(scopeUrl.href)) || (await caches.match(indexUrl.href)) || Response.error();
-    return Response.error();
+    return (await cache.match(request)) || Response.error();
   }
 }

@@ -1,5 +1,6 @@
-// Слой хранения: единственное место, которое знает про localStorage, карантин и снимки состояния.
-import core from './core.js?v=7';
+// Состояние приложения, миграция из localStorage, карантин и запись через IndexedDB.
+import core from './core.js?v=12';
+import {ledgerDatabase, RevisionConflict} from './ledger-db.js?v=1';
 
 const { validateImportLog, validateAccountCosts, sessionRecordError, financeRecordError } = core;
 
@@ -53,7 +54,8 @@ async function withLocalStorageLease(task) {
     let current = null;
     try { current = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); } catch (error) {}
     if (!current || !Number.isFinite(Number(current.expires)) || Number(current.expires) < Date.now()) {
-      try { localStorage.setItem(LOCK_KEY, JSON.stringify({ owner, expires: Date.now() + 5000 })); } catch (error) {}
+      try { localStorage.setItem(LOCK_KEY, JSON.stringify({ owner, expires: Date.now() + 5000 })); }
+      catch { return localQueue(task); }
       await pause(12 + Math.random() * 15);
       let confirmed = null;
       try { confirmed = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); } catch (error) {}
@@ -75,9 +77,13 @@ export function withStorageLock(task) {
   if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
     return navigator.locks.request('rg-analytics-storage', task);
   }
-  if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     return withLocalStorageLease(task);
   }
+  return localQueue(task);
+}
+
+function localQueue(task) {
   const run = localLockQueue.then(task, task);
   localLockQueue = run.catch(() => {});
   return run;
@@ -261,7 +267,7 @@ function recoverInterruptedRestore(warnings) {
 }
 
 /** Читает всё состояние из localStorage. Вызывается при старте и при событиях storage из других вкладок. */
-export function loadState() {
+function loadLegacyState() {
   const warnings = [];
   readFailureKeys.clear();
   storageBlocked = false;
@@ -283,11 +289,156 @@ export function loadState() {
     state.revision = revision || '0';
     savedSessionsSnapshot = JSON.stringify(state.sessions);
     savedFinanceSnapshot = JSON.stringify(state.finance);
+    recoverHistory(warnings);
   } else {
     warnings.push('Локальные данные прочитаны не полностью. Сохранение и экспорт остановлены до успешной перезагрузки.');
   }
   state.storageWarnings = warnings;
   return warnings;
+}
+
+// RC9 uses IndexedDB for live data. The old synchronous writer remains for
+// legacy recovery and compatibility tests. A failed open never enables it.
+let ledger = null;
+let head = null;
+const MIGRATION_KEY = 'rl-ledger-origin-v1';
+const SIGNAL_KEY = 'rl-ledger-change-v1';
+ACCOUNT_STORAGE_KEYS.push(MIGRATION_KEY, SIGNAL_KEY);
+const newRevision = () => globalThis.crypto?.randomUUID?.() ||
+  Date.now().toString(36) + Math.random().toString(36).slice(2);
+const storageMessage = error => error?.name === 'QuotaExceededError'
+  ? 'Недостаточно места в хранилище браузера. Изменения не сохранены.'
+  : (error?.message || 'Ошибка локального хранилища.');
+
+function blockStorage(error) {
+  storageBlocked = true;
+  const message = storageMessage(error) + ' Запись остановлена. В резервных копиях можно проверить IndexedDB и скачать её данные отдельно.';
+  state.storageWarnings = [message];
+  return state.storageWarnings;
+}
+
+function validateLedger(data) {
+  if (!Array.isArray(data.importLog) || !data.accountCosts || Array.isArray(data.accountCosts) || typeof data.accountCosts !== 'object') {
+    throw new Error('Не найдены журнал или данные о затратах.');
+  }
+  const check = core.validateBackup({...data, format:'rg-analytics-backup', version:1});
+  if (!check.ok) throw new Error('Проверка данных не пройдена. ' + check.errors.slice(0, 2).join(' '));
+  // Keep the source text and history intact. Only fill the numeric counterparts
+  // validated by the v1 reader, never substitute normalized costs or sessions.
+  data.finance = check.value.finance;
+}
+
+// Never export the in-memory fallback or combine divergent legacy/IDB sources.
+// A single read transaction captures a complete committed generation.
+export async function readRecoveryLedger() {
+  if (!ledger || !isStorageBlocked()) throw new Error('Аварийный экспорт недоступен.');
+  const record = await ledger.read();
+  if (!record) throw new Error('Сохранённая база IndexedDB не найдена.');
+  validateLedger(record.data);
+  const current = await ledger.revision();
+  if (current.originId !== record.head.originId || current.revision !== record.head.revision) {
+    throw new RevisionConflict();
+  }
+  return record.data;
+}
+
+function legacyUnchanged(meta) {
+  return (localStorage.getItem(REVISION_KEY) || '0') === meta.legacyRevision &&
+    localStorage.getItem(RESTORE_JOURNAL_KEY) === null;
+}
+
+async function loadLedger(factory) {
+  storageBlocked = true;
+  try {
+    ledger = ledgerDatabase(factory);
+    let record = await ledger.read();
+    const marker = localStorage.getItem(MIGRATION_KEY);
+    let warnings = [];
+    if (!record) {
+      // Losing IndexedDB must not silently resurrect an obsolete RC8 copy.
+      if (marker !== null || head) throw new Error('Основная база IndexedDB не найдена. Старая копия не загружена.');
+      warnings = loadLegacyState();
+      if (isStorageBlocked() || pendingQuarantine.size) {
+        return blockStorage(new Error(warnings.join(' ') || 'Не удалось прочитать исходную базу.'));
+      }
+      storageBlocked = true;
+      const {sessions, finance, importLog, accountCosts, revision} = state;
+      const data = {sessions, finance, importLog, accountCosts};
+      validateLedger(data);
+      const initial = {schema:1, originId:newRevision(), legacyRevision:revision, revision};
+      try { await ledger.write(null, initial, data); }
+      catch (error) {
+        if (!(error instanceof RevisionConflict)) throw error;
+        // A second tab may have completed the same migration first.
+      }
+      record = await ledger.read();
+      if (!record) throw new Error('Не удалось проверить перенос в IndexedDB.');
+    }
+    const {head:meta, data} = record;
+    if (marker !== null && marker !== meta.originId) throw new Error('Открыта другая база IndexedDB.');
+    validateLedger(data);
+    if (!legacyUnchanged(meta)) throw new Error('Данные изменены в старой версии RentLedger. Закройте её и проверьте копии обеих версий.');
+    // Only mark a migration after reading its committed contents back.
+    // The source is frozen in place, never used as a fallback on IDB errors.
+    if (marker === null) localStorage.setItem(MIGRATION_KEY, meta.originId);
+    head = meta;
+    readFailureKeys.clear();
+    pendingQuarantine.clear();
+    Object.assign(state, data, {revision:meta.revision, storageWarnings:warnings});
+    savedSessionsSnapshot = savedFinanceSnapshot = '[]';
+    storageBlocked = false;
+    await expireHistory();
+    return state.storageWarnings;
+  } catch (error) { return blockStorage(error); }
+}
+
+export function loadState(factory) {
+  return typeof window !== 'undefined' || factory || ledger ? loadLedger(factory) : loadLegacyState();
+}
+
+function conflict() {
+  if (reportStorageConflict) reportStorageConflict();
+  else reportStorageProblem('Данные изменены в другой вкладке — обновите страницу.');
+  return false;
+}
+
+// Compare the durable head before expensive snapshots/exports. The write
+// transaction repeats this check atomically, including after any await.
+export async function verifyRevision() {
+  if (!checkRevision()) return false;
+  if (!ledger) return true;
+  try {
+    const current = await ledger.revision();
+    return current.originId === head.originId && current.revision === state.revision || conflict();
+  } catch (error) {
+    reportStorageProblem(blockStorage(error)[0]);
+    return false;
+  }
+}
+
+async function commitLedger(changes) {
+  if (isStorageBlocked() || !checkRevision()) throw new Error('Сохранение недоступно. Проверьте актуальные данные.');
+  const next = {...head, revision:newRevision()};
+  try { await ledger.write(head, next, changes); }
+  catch (error) {
+    if (error instanceof RevisionConflict) conflict();
+    throw error;
+  }
+  head = next;
+  Object.assign(state, changes, {revision:next.revision});
+  // Best effort only. The authoritative revision lives in the same transaction.
+  try { localStorage.setItem(SIGNAL_KEY, next.revision); } catch {}
+  return true;
+}
+
+async function saveLedgerChange(changes, result) {
+  try {
+    await commitLedger(changes);
+    return result;
+  } catch (error) {
+    reportStorageProblem(storageMessage(error));
+    return false;
+  }
 }
 
 function currentRevision() {
@@ -305,7 +456,26 @@ function bumpRevision() {
     return false;
   }
 }
-function checkRevision() {
+export function checkRevision() {
+  if (ledger) {
+    if (isStorageBlocked() || !head) return false;
+    try {
+      if (localStorage.getItem(MIGRATION_KEY) !== head.originId || !legacyUnchanged(head)) {
+        throw new Error('Изменилась исходная база. Проверьте данные в других окнах RentLedger.');
+      }
+      return true;
+    } catch (error) {
+      reportStorageProblem(blockStorage(error)[0]);
+      return false;
+    }
+  }
+  // A crashed tab can leave a partly restored database with the old revision.
+  // Never overwrite the recovery journal before loadState has processed it.
+  if (safeGet(RESTORE_JOURNAL_KEY) !== null || readFailureKeys.has(RESTORE_JOURNAL_KEY)) {
+    storageBlocked = true;
+    reportStorageProblem('Не завершено восстановление данных. Перезагрузите страницу перед продолжением.');
+    return false;
+  }
   const current = currentRevision();
   if (current !== null && state.revision === current) return true;
   if (reportStorageConflict) reportStorageConflict();
@@ -314,6 +484,7 @@ function checkRevision() {
 }
 
 export function saveSessions() {
+  if (ledger) throw new Error('Для IndexedDB требуется запись вместе с журналом.');
   const restore = () => { try { state.sessions = JSON.parse(savedSessionsSnapshot); } catch (error) {} };
   if (isStorageBlocked()) { reportStorageProblem('Сохранение сессий остановлено: локальные данные прочитаны не полностью — перезагрузите страницу.'); restore(); return false; }
   if (!flushPendingQuarantine('sessions')) { restore(); return false; }
@@ -329,6 +500,7 @@ export function saveSessions() {
 }
 
 export function saveFinance() {
+  if (ledger) throw new Error('Для IndexedDB требуется запись вместе с журналом.');
   const restore = () => { try { state.finance = JSON.parse(savedFinanceSnapshot); } catch (error) {} };
   if (isStorageBlocked()) { reportStorageProblem('Сохранение финансов остановлено: локальные данные прочитаны не полностью — перезагрузите страницу.'); restore(); return false; }
   if (!flushPendingQuarantine('finance')) { restore(); return false; }
@@ -344,6 +516,7 @@ export function saveFinance() {
 }
 
 export function saveAccountCosts(next) {
+  if (ledger) throw new Error('Для IndexedDB требуется запись вместе с журналом.');
   if (isStorageBlocked()) { reportStorageProblem('Сохранение стоимости остановлено: локальные данные прочитаны не полностью — перезагрузите страницу.'); return false; }
   if (!flushPendingQuarantine('account-costs')) return false;
   if (!checkRevision()) return false;
@@ -355,10 +528,11 @@ export function saveAccountCosts(next) {
 }
 
 function appendLogEntry(entry) {
+  if (ledger) throw new Error('Для IndexedDB требуется запись вместе с журналом.');
   if (isStorageBlocked()) { reportStorageProblem('Сохранение журнала изменений остановлено: локальные данные прочитаны не полностью — перезагрузите страницу.'); return false; }
   if (!flushPendingQuarantine('import-log')) return false;
   if (!checkRevision()) return false;
-  const nextLog = [entry, ...state.importLog].slice(0, 100);
+  const nextLog = retainHistory([entry, ...state.importLog]);
   if (!bumpRevision()) return false;
   if (!writeRaw(IMPORT_LOG_KEY, JSON.stringify(nextLog))) return false;
   state.importLog = nextLog;
@@ -373,7 +547,7 @@ export function recordImport(type, total, added, duplicates, errors = 0) {
 }
 
 export function recordChange(action, type, count = 1) {
-  if (action !== 'delete' && action !== 'restore') return false;
+  if (!['delete', 'restore', 'edit'].includes(action)) return false;
   const total = Number(count);
   if (!type || !Number.isFinite(total) || total < 1) return false;
   return appendLogEntry({
@@ -382,12 +556,152 @@ export function recordChange(action, type, count = 1) {
   });
 }
 
+// A compact, deterministic content checksum (not a cryptographic security
+// boundary). Sorted keys make it independent of JSON property order.
+function canonical(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object') return '{' + Object.keys(value).sort()
+    .filter(k => value[k] !== undefined).map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+  return JSON.stringify(value);
+}
+export function historySignature(value) {
+  const raw = canonical(value);
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < raw.length; i++) {
+    a = Math.imul(a ^ raw.charCodeAt(i), 16777619);
+    b = Math.imul(b, 33) ^ raw.charCodeAt(i);
+  }
+  return raw.length + ':' + (a >>> 0).toString(16) + ':' + (b >>> 0).toString(16);
+}
+export const TRASH_TTL = 30 * 24 * 60 * 60 * 1000;
+const retainHistory = log => { let legacy = 0; return log.filter(e => e.detail || ++legacy <= 100); };
+const isTrash = e => ['delete','rollback'].includes(e.detail?.kind);
+function pruneHistory(log, now) {
+  return log.map(e => isTrash(e) && !e.detail.pending && !e.detail.expired &&
+    now >= Date.parse(e.importedAt) + TRASH_TTL
+    ? {...e, detail:{...e.detail, removed:[], expired:true}} : e);
+}
+export function historyForBackup(log=state.importLog,now=Date.now()) { return pruneHistory(log,now); }
+function persistHistory(log) {
+  if (!flushPendingQuarantine('import-log') || !writeRaw(IMPORT_LOG_KEY, JSON.stringify(log))) return false;
+  state.importLog = log;
+  return true;
+}
+export function expireHistory(now = Date.now()) {
+  if (isStorageBlocked() || !checkRevision()) return false;
+  const next = pruneHistory(state.importLog, now);
+  if (next.every((e,i) => e === state.importLog[i])) return true;
+  if (ledger) return saveLedgerChange({importLog:next}, true);
+  return bumpRevision() && persistHistory(next);
+}
+// The pending record is written before the data. A crash can therefore be
+// resolved against the before/after checksums, without copying the database.
+function recoverHistory(warnings) {
+  if (pendingQuarantine.has('import-log')) return;
+  const pending = state.importLog.filter(e => e.detail?.pending);
+  if (pending.length > 1 || (pending.length && warnings.length)) {
+    storageBlocked = true; warnings.push('Не удалось проверить прерванное изменение. Сохранение остановлено.'); return;
+  }
+  let next = state.importLog;
+  if (pending.length) {
+    const e = pending[0], d = e.detail, actual = historySignature(state[d.field]);
+    if (actual === d.pending.after) {
+      const {pending:_, ...detail} = d;
+      next = next.map(x => x === e ? {...e,detail} : x);
+    } else if (actual === d.pending.before) next = next.filter(x => x !== e);
+    else { storageBlocked = true; warnings.push('Прерванное изменение не совпадает с текущими данными. Сохранение остановлено.'); return; }
+    warnings.push('Журнал прерванного изменения восстановлен.');
+  }
+  next = pruneHistory(next, Date.now());
+  if (next.length !== state.importLog.length || !next.every((e,i) => e === state.importLog[i])) {
+    if (!bumpRevision() || !persistHistory(next)) {
+      storageBlocked = true; warnings.push('Не удалось завершить восстановление журнала. Перезагрузите страницу.');
+    }
+  }
+}
+
+/** Call within withStorageLock. Returns the durable event or false.
+ * Only changed/removed rows and compact checksums for new rows are retained.
+ * If writing the pending event fails, no data is changed.
+ */
+export function saveHistoryChange(field, next, options = {}) {
+  if (!['sessions','finance','accountCosts'].includes(field) || isStorageBlocked() || !checkRevision()) return false;
+  const before = state[field], kind = options.kind;
+  if (options.ref && (state.importLog.some(e=>e.detail?.ref===options.ref) || !state.importLog.some(e=>e.id===options.ref && !e.detail?.pending && !e.detail?.expired && (!isTrash(e) || Date.now()<Date.parse(e.importedAt)+TRASH_TTL)))) return false;
+  const beforeSig = historySignature(before), afterSig = historySignature(next);
+  if (beforeSig === afterSig) return field === 'accountCosts' ? {noop:true} : false;
+  const added = [], removed = [], changed = [], costs = [];
+  if (field === 'accountCosts') {
+    if (!validateAccountCosts(next).ok) return false;
+    for (const account of new Set([...Object.keys(before),...Object.keys(next)])) {
+      const a = core.ownValue(before,account) ?? null, b = core.ownValue(next,account) ?? null;
+      if (historySignature(a) !== historySignature(b)) costs.push({account,before:a,after:b});
+    }
+  } else {
+    const old = new Map(before.map(r=>[r.id,r])), newer = new Map(next.map(r=>[r.id,r]));
+    if (newer.size !== next.length) return false;
+    for (const r of next) {
+      if (!old.has(r.id)) {
+        if ((field==='sessions'?sessionRecordError:financeRecordError)(r)) return false;
+        added.push({id:r.id,sig:historySignature(r)});
+      }
+      else if (historySignature(old.get(r.id)) !== historySignature(r)) changed.push({before:old.get(r.id),after:r,sig:historySignature(r)});
+    }
+    for (const r of before) if (!newer.has(r.id)) removed.push(r);
+  }
+  const action = ['import','snap','manual'].includes(kind)?'import':['delete','rollback'].includes(kind)?'delete':kind==='restore'?'restore':'edit';
+  const count = added.length + removed.length + changed.length + costs.length;
+  const beforeIds=new Set(field==='sessions'?before.map(r=>r.id):[]);
+  const minutes = field==='sessions' && ['import','delete','rollback'].includes(kind) ? (kind==='import'?next.filter(r=>!beforeIds.has(r.id)):removed).reduce((n,r)=>n+Number(r.duration),0) : null;
+  const entry = {
+    id:globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2),
+    type:options.type || (field==='sessions'?'Сессия':field==='finance'?'Финансы':'Стоимость игр'),
+    importedAt:new Date().toISOString(),action,total:options.total??count,added:added.length,
+    duplicates:options.duplicates??0,errors:options.errors??0,
+    detail:{field,kind,added,removed,changed,costs,...(minutes===null?{}:{minutes}),...(options.ref?{ref:options.ref}:{}),pending:{before:beforeSig,after:afterSig}}
+  };
+  if (!validateImportLog([entry]).ok) return false;
+  const previous = pruneHistory(state.importLog,Date.now());
+  if (ledger) {
+    const {pending:_, ...detail} = entry.detail;
+    const committed = {...entry,detail};
+    return saveLedgerChange({[field]:next, importLog:retainHistory([committed,...previous])}, committed);
+  }
+  if (!bumpRevision() || !persistHistory(retainHistory([entry,...previous]))) return false;
+  let saved;
+  if (field === 'accountCosts') saved = saveAccountCosts(next);
+  else {
+    state[field] = next;
+    saved = field === 'sessions' ? saveSessions() : saveFinance();
+  }
+  if (!saved) {
+    if (state.importLog[0]?.id===entry.id && checkRevision() && !persistHistory(previous)) storageBlocked = true;
+    return false;
+  }
+  const {pending:_, ...detail} = entry.detail, committed = {...entry,detail};
+  if (!persistHistory([committed,...state.importLog.slice(1)])) {
+    storageBlocked = true;
+    reportStorageProblem('Данные сохранены. Для завершения журнала перезагрузите страницу.');
+  }
+  return committed;
+}
+
 /**
  * Заменяет всё состояние уже провалидированным бэкапом.
  * Использует журнал транзакции: при обрыве или ошибке загрузки данные откатываются.
  */
-export function replaceFromBackup(next, exportedAt) {
+export function replaceFromBackup(next, exportedAt, {preserveBackup=false}={}) {
+  const nextLog=pruneHistory(next.importLog,Date.now());
   if (isStorageBlocked()) throw new Error('Локальные данные прочитаны не полностью — восстановление отменено. Перезагрузите страницу.');
+  if (ledger) {
+    const data = {sessions:next.sessions, finance:next.finance, importLog:nextLog, accountCosts:next.accountCosts || {}};
+    validateLedger(data);
+    return commitLedger(data).then(() => {
+      if (!preserveBackup && !markBackupExported(exportedAt || new Date().toISOString())) {
+        reportStorageProblem('Копия восстановлена, но не удалось обновить отметку времени.');
+      }
+    });
+  }
   for (const kind of QUARANTINE_KINDS) {
     if (!flushPendingQuarantine(kind)) throw new Error('Не удалось сохранить карантин исходных данных — восстановление отменено.');
   }
@@ -411,22 +725,31 @@ export function replaceFromBackup(next, exportedAt) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next.sessions));
     localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify(next.finance));
-    localStorage.setItem(IMPORT_LOG_KEY, JSON.stringify(next.importLog));
+    localStorage.setItem(IMPORT_LOG_KEY, JSON.stringify(nextLog));
     localStorage.setItem(ACCOUNT_COSTS_KEY, JSON.stringify(next.accountCosts || {}));
-    localStorage.setItem(LAST_BACKUP_KEY, exportedAt || new Date().toISOString());
+    if (!preserveBackup) localStorage.setItem(LAST_BACKUP_KEY, exportedAt || new Date().toISOString());
+    for (const [key,value] of [[STORAGE_KEY,next.sessions],[FINANCE_STORAGE_KEY,next.finance],[IMPORT_LOG_KEY,nextLog],[ACCOUNT_COSTS_KEY,next.accountCosts||{}]]) {
+      if (localStorage.getItem(key)!==JSON.stringify(value)) throw new Error('Проверка сохранённых данных не пройдена.');
+    }
     if (!bumpRevision()) throw new Error('Не удалось сохранить ревизию восстановленных данных.');
     localStorage.setItem(RESTORE_JOURNAL_KEY, JSON.stringify({ previous, committed: true }));
     try { localStorage.removeItem(RESTORE_JOURNAL_KEY); } catch (error) {}
   } catch (error) {
     if (restoreAll(previous)) {
-      try { localStorage.removeItem(RESTORE_JOURNAL_KEY); } catch (e) {}
+      state.revision = previous.revision || '0';
+      try { localStorage.removeItem(RESTORE_JOURNAL_KEY); }
+      catch {
+        storageBlocked = true;
+        throw new Error('Данные возвращены, но журнал отката остался. Перезагрузите страницу перед продолжением.');
+      }
       throw new Error('Не удалось сохранить восстановленные данные: ' + (error.message || error));
     }
-    throw new Error('Восстановление не удалось, и автоматический откат тоже. Проверьте данные вручную.');
+    storageBlocked = true;
+    throw new Error('Восстановление не удалось, и автоматический откат тоже. Сохранение остановлено до перезагрузки.');
   }
   state.sessions = next.sessions;
   state.finance = next.finance;
-  state.importLog = next.importLog;
+  state.importLog = nextLog;
   state.accountCosts = next.accountCosts || {};
   savedSessionsSnapshot = JSON.stringify(state.sessions);
   savedFinanceSnapshot = JSON.stringify(state.finance);
@@ -436,6 +759,6 @@ export function getLastBackupStamp() {
   try { return localStorage.getItem(LAST_BACKUP_KEY); }
   catch (error) { return null; }
 }
-export function markBackupExported() {
-  try { localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString()); } catch (e) {}
+export function markBackupExported(stamp=new Date().toISOString()) {
+  try { localStorage.setItem(LAST_BACKUP_KEY, stamp); return true; } catch (e) { return false; }
 }

@@ -23,9 +23,11 @@ test('finance summary: заработано, выведено и накопле�
   assert.equal(s.withdrawnSteamUsd, 5);
   assert.equal(s.withdrawnSteamCount, 1);
   assert.equal(s.lastWithdrawalAt, '2026-12-22 23:00:00');
-  assert.equal(s.balanceMinutes, 2597.48);
-  assert.ok(Math.abs(s.balanceRub - 2597.48 * core.RUB_PER_MINUTE / 0.9) < 1e-9);
-  assert.equal(s.balanceAt, '2026-12-22 22:21:05');
+  const beforeSteam = buildFinanceSummary(sessions, finance.slice(0,-1));
+  assert.equal(beforeSteam.balanceMinutes, 2597.48);
+  assert.ok(Math.abs(beforeSteam.balanceRub - 2597.48 * core.RUB_PER_MINUTE / 0.9) < 1e-9);
+  assert.equal(beforeSteam.balanceAt, '2026-12-22 22:21:05');
+  assert.deepEqual([s.balanceMinutes,s.balanceRub,s.balanceAt],[null,null,null]);
   assert.equal(s.operationsCount, 5);
 });
 
@@ -45,16 +47,15 @@ test('finance summary: при отсутствии данных возвраща
 });
 
 
-test('finance summary: в разметке три отдельные карточки и пояснение к расчёту', () => {
-  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const id of ['financeEarned', 'financeWithdrawn', 'financeBalanceNow']) assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /Заработано за всё время/);
-  assert.match(html, /Выведено/);
-  assert.match(html, /Steam-баланса в долларах/);
-  assert.match(html, /Накоплено сейчас/);
-  assert.match(html, /не «заработано − выведено»/);
+test('finance summary: Graphite contains two wallets, separate currency payouts and commission explanation', () => {
+  const graphite = fs.readFileSync(new URL('../views/graphite-finance.js', import.meta.url), 'utf8');
+  assert.match(graphite, /Накоплено/);
+  assert.match(graphite, /Баланс RG/);
+  assert.match(graphite, /Получено на карту/);
+  assert.match(graphite, /Зачислено в Steam/);
+  assert.match(graphite, /До возврата 10%; с возвратом/);
+  assert.match(graphite, /Комиссия 3% округляется по каждой выплате/);
 });
-
 
 test('steam withdrawal: оба варианта описания и сумма в долларах определяются как вывод', () => {
   assert.equal(steamWithdrawalUsd({ description: 'Заявка на вывод денег. Пополнение аккаунта: Test (5 $)' }), 5);
