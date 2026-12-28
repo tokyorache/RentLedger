@@ -22,8 +22,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Reproduce reviewed bundle
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check:bundle
       - name: Run core tests
         run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify release package and private HTTPS server
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py'
 
   pr-title:
     if: github.event_name == 'pull_request'

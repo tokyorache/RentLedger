@@ -1,7 +1,8 @@
 // Общие UI-примитивы: форматирование, экранные сообщения, сворачивание импорта.
 
-export const money = value => new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' }).format(value);
-export const usdMoney = value => new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'USD' }).format(value);
+export const privateMode = () => globalThis.document?.documentElement?.hasAttribute?.('data-private') === true;
+export const money = value => privateMode() ? '•••• ₽' : new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' }).format(value);
+export const usdMoney = value => privateMode() ? '•••• $' : new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'USD' }).format(value);
 
 export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));

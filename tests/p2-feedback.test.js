@@ -6,8 +6,8 @@ import { emptyState } from '../ui.js';
 const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const ui = readFileSync(new URL('../ui.js', import.meta.url), 'utf8');
-const accounts = readFileSync(new URL('../views/accounts.js', import.meta.url), 'utf8');
-const sessions = readFileSync(new URL('../views/sessions.js', import.meta.url), 'utf8');
+const accounts = readFileSync(new URL('../views/graphite-accounts.js', import.meta.url), 'utf8');
+const sessions = readFileSync(new URL('../views/graphite-sessions.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('DS-02: единый emptyState экранирует текст и даёт title + copy', () => {
@@ -38,13 +38,14 @@ test('DS-03/UX-06: showToast принимает kind, ошибки идут че
   assert.match(css, /\.toast\[data-kind="warning"\]\{border-left-color:var\(--color-warning\)\}/);
   assert.match(html, /id="toast"[^>]*aria-atomic="true"/);
   assert.doesNotMatch(app, /\balert\(/);
-  assert.match(app, /showToast\('Не удалось восстановить данные: '\+err\.message, undefined, undefined, 'error'\)/);
+  assert.match(app,/graphite\.backupView\.fileError\(err\.message\)/);
+  const backups=readFileSync(new URL('../views/graphite-backups.js', import.meta.url),'utf8');
+  assert.match(backups,/function fileError\(error\).*setMessage\(error,true\)/);
 });
 
 test('UX-02: переходы аккаунт ↔ сессии подключены с двух сторон', () => {
   assert.match(accounts, /data-account-sessions="/);
   assert.match(sessions, /data-account-link="/);
-  assert.match(sessions, /function accountLink\(account\)/);
   assert.match(app, /function showSessionsForAccount\(account\)/);
   assert.match(app, /function showAccountFromSessions\(account\)/);
   assert.match(app, /document\.addEventListener\('click'/);

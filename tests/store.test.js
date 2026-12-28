@@ -181,6 +181,14 @@ test('D-04: recordChange пишет удаление и восстановлен
 });
 
 
+test('Graphite: редактирование сессии записывается и читается из журнала',()=>{
+ const ls=freshStorage();loadState();
+ assert.equal(recordChange('edit','Сессия',1),true);
+ assert.equal(JSON.parse(ls.getItem('rg-analytics-import-log'))[0].action,'edit');
+ loadState();
+ assert.equal(state.importLog[0].action,'edit');
+});
+
 test('RL-01: withStorageLock не допускает одновременное выполнение задач', async () => {
   let active = 0, maxActive = 0, release;
   const first = withStorageLock(async () => {

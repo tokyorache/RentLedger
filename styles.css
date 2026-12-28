@@ -707,8 +707,9 @@ body{
 }
 
 /* Stage 4: keyboard skip link and focus target. */
-.skip-link{position:fixed;left:12px;top:12px;z-index:100;transform:translateY(-160%);padding:10px 14px;border:1px solid var(--color-accent);border-radius:10px;background:var(--color-accent);color:#071a17;font-weight:700;text-decoration:none}
-.skip-link:focus{transform:none}
+/* Visually hidden even inside the iOS safe area; remains in keyboard tab order. */
+.skip-link{position:fixed;left:12px;top:12px;z-index:100;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none;border-radius:10px;background:var(--color-accent);color:#071a17;font-weight:700;text-decoration:none}
+.skip-link:focus-visible{width:auto;height:auto;max-width:calc(100% - 24px - var(--safe-left) - var(--safe-right));padding:10px 14px;border:1px solid var(--color-accent);clip-path:none;white-space:normal;pointer-events:auto}
 #mainContent:focus{outline:none}
 .section h1:focus{outline:none}
 @media(max-width:680px){
