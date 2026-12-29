@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const ORIGIN = 'https://example.test';
 const SCOPE = ORIGIN + '/app/';
 
-const CACHE = 'rg-analytics-shell-v131-mvp';
+const CACHE = 'rg-analytics-shell-v133-mvp';
 function loadWorker(network) {
   const stores = new Map(), listeners = {}, calls = { skipWaiting: 0, claim: 0 };
   const makeCache = name => {
@@ -218,4 +218,15 @@ test('SW: offline notices use the app generation while retired prototype URLs ar
  }
  online=false;
  assert.equal((await worker.request(SCOPE+'THIRD-PARTY-NOTICES.txt','cors')).status,200);
+});
+
+test('SEO: robots, sitemap and social cover remain network-only and outside the app precache', async () => {
+  const worker = loadWorker(async request => new Response('NETWORK ' + request.url));
+  await worker.lifecycle('install');
+  for (const file of ['robots.txt', 'sitemap.xml', 'og-cover.png']) {
+    assert.equal(worker.store.has(SCOPE + file), false);
+    assert.equal(worker.request(SCOPE + file), undefined);
+    assert.equal(worker.request(SCOPE + file + '?preview=1', 'no-cors'), undefined);
+  }
+  assert.ok(worker.store.has(SCOPE + 'index.html'));
 });

@@ -18,7 +18,7 @@ import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/ac
 import { mountGraphite } from './views/graphite.js?v=24';
 import { sessionMutationIssue } from './views/finance-model.js?v=4';
 import { createOnboarding } from './views/onboarding.js?v=2';
-import { renderDiagnostics } from './views/diagnostics.js?v=131';
+import { renderDiagnostics } from './views/diagnostics.js?v=133';
 
 installInteractionPolicy();
 
@@ -64,7 +64,7 @@ function navigateTo(page,focusImport,focusHeading=false){
  if(previousPage&&previousPage!==page){clearExpandedAccounts();if(previousPage==='accounts'||page==='accounts')renderAccounts();}
  navButtons.forEach(button=>{const active=button.dataset.page===page;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  sections.forEach(section=>section.classList.toggle('active',section.id===page));
- document.title=(pageTitles[page]||'Обзор')+' — RentLedger';
+ document.title=page==='dashboard'?'RentLedger — учёт сессий и финансов RentalGames':(pageTitles[page]||'Обзор')+' — RentLedger';
  try{localStorage.setItem(pageKey,page);}catch(e){}
  const periodControl=document.getElementById('globalPeriod');
  if(periodControl)periodControl.hidden=!['dashboard','accounts','analytics','finance'].includes(page);

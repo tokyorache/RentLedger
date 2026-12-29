@@ -34,6 +34,9 @@ class ReleasePackage(unittest.TestCase):
                 self.assertFalse(any(name.endswith(('.json', '.py', '.key', '.pem')) for name in bundle.namelist()))
                 for name in ('manifest.webmanifest','icon-192.png','404.html','THIRD-PARTY-NOTICES.txt','fonts/Manrope-LICENSE.txt','fonts/Inter-LICENSE.txt'):
                     self.assertIn(name, bundle.namelist())
+                for name in ('robots.txt', 'sitemap.xml', 'og-cover.png'):
+                    self.assertEqual(bundle.read(name), (ROOT / name).read_bytes())
+                    self.assertNotIn(name, bundle.read('sw.js').decode().split('const SHELL_FILES = [', 1)[1].split('];', 1)[0])
                 self.assertIn(b'Cole Bemis', bundle.read('THIRD-PARTY-NOTICES.txt'))
                 self.assertIn(b'./THIRD-PARTY-NOTICES.txt', bundle.read('sw.js'))
                 self.assertIn(b'METRICA_RELEASE_ENABLED = false', bundle.read('app.bundle.js'))

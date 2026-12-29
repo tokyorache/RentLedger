@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v131-mvp';
+const CACHE_NAME = 'rg-analytics-shell-v133-mvp';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -28,6 +28,7 @@ const SHELL_FILES = [
 // поколений кеша, в том числе когда запрос содержит ?v=.
 const scopeUrl = new URL('./', self.registration.scope);
 const indexUrl = new URL('./index.html', self.registration.scope);
+const seoPaths = new Set(['./robots.txt', './sitemap.xml', './og-cover.png'].map(path => new URL(path, scopeUrl).pathname));
 const shellPaths = new Set(SHELL_FILES.map(path => new URL(path, scopeUrl).pathname));
 
 self.addEventListener('install', event => {
@@ -55,6 +56,9 @@ self.addEventListener('fetch', event => {
   // Старые URL отложенных прототипов не подменяем кэшем или оболочкой.
   // В публичной поставке этих ресурсов нет: сервер возвращает 404.
   if (url.pathname.includes('/prototypes/')) return;
+
+  // SEO-ресурсы — сетевые публичные документы, не часть офлайн-оболочки.
+  if (seoPaths.has(url.pathname)) return;
 
   const isRoot = url.pathname === scopeUrl.pathname || url.pathname === scopeUrl.pathname.replace(/\/$/, '') || url.pathname === indexUrl.pathname;
   if (request.mode === 'navigate' && isRoot) {

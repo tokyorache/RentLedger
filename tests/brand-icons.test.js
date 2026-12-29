@@ -62,9 +62,9 @@ test('Brand: manifest is relative with separate maskable icon; all icon URLs are
  assert.deepEqual(m.icons.map(i=>[i.sizes,i.purpose]),[['192x192','any'],['512x512','any'],['512x512','maskable']]);
  const sw=txt('sw.js');
  for(const path of [...m.icons.map(i=>i.src.split('?')[0]),'./manifest.webmanifest','./apple-touch-icon.png','./icon.svg','./favicon.ico'])assert.ok(sw.includes("'"+path+"'"),path);
- assert.match(txt('index.html'),/rel="apple-touch-icon" sizes="180x180" href="\.\/apple-touch-icon\.png\?v=131"/);
- assert.ok(m.icons.every(i=>i.src.endsWith('?v=131')));
- assert.match(sw,/rg-analytics-shell-v131-mvp/);
+ assert.match(txt('index.html'),/rel="apple-touch-icon" sizes="180x180" href="\.\/apple-touch-icon\.png\?v=133"/);
+ assert.ok(m.icons.every(i=>i.src.endsWith('?v=133')));
+ assert.match(sw,/rg-analytics-shell-v133-mvp/);
 });
 
 test('Brand: installed icon assets match the approved flat fallback pack exactly',()=>{

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /metrica-frame.html
+
+Sitemap: https://rentledger.ru/sitemap.xml
