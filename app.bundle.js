@@ -6573,10 +6573,10 @@ if (toastElement2) {
 }
 
 // version.js?v=11
-var APP_VERSION = "1.1.0";
+var APP_VERSION = "1.1.1";
 
-// views/diagnostics.js?v=131
-var SHELL_GENERATION = "v131";
+// views/diagnostics.js?v=133
+var SHELL_GENERATION = "v133";
 var { sessionKey: sessionKey3, financeRecordError: financeRecordError2 } = core_default;
 function renderDiagnostics() {
   const dup = groupBy(state.sessions, sessionKey3), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);
@@ -6699,7 +6699,7 @@ function navigateTo(page2, focusImport, focusHeading = false) {
     else button2.removeAttribute("aria-current");
   });
   sections.forEach((section2) => section2.classList.toggle("active", section2.id === page2));
-  document.title = (pageTitles[page2] || "Обзор") + " — RentLedger";
+  document.title = page2 === "dashboard" ? "RentLedger — учёт сессий и финансов RentalGames" : (pageTitles[page2] || "Обзор") + " — RentLedger";
   try {
     localStorage.setItem(pageKey, page2);
   } catch (e) {

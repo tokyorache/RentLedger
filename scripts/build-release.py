@@ -36,6 +36,9 @@ PUBLIC_RUNTIME_FILES = frozenset({
     'metrica-frame.html',
     'styles.css',
     'sw.js',
+    'robots.txt',
+    'sitemap.xml',
+    'og-cover.png',
 })
 NETWORK_PROTOTYPE_REFERENCES = (
     b'prototypes/', b'api/appdetails', b'api.steampowered.com',
@@ -57,7 +60,7 @@ def build(ref, output):
     sw = read("sw.js").decode()
     shell_literal = sw.split("const SHELL_FILES = [", 1)[1].split("];", 1)[0]
     shell = {m[2:] for m in re.findall(r"'(\./[^']*)'", shell_literal)} - {""}
-    public = shell | {"404.html", "sw.js"}
+    public = shell | {"404.html", "sw.js", "robots.txt", "sitemap.xml", "og-cover.png"}
     if public != PUBLIC_RUNTIME_FILES:
         raise ValueError(f"Unreviewed release paths: {sorted(public ^ PUBLIC_RUNTIME_FILES)}")
     # Keep the artifact limited to the public runtime; read and inspect committed bytes
