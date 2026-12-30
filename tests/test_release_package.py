@@ -24,7 +24,7 @@ class ReleasePackage(unittest.TestCase):
     def test_worker_and_notices_match_the_checked_runtime(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(release, 'git', working_tree_git):
             target = Path(temp) / 'release.zip'
-            release.build('test', target)
+            release.build('test', target, allow_metrica=True)
             with zipfile.ZipFile(target) as bundle:
                 self.assertIsNone(bundle.testzip())
                 self.assertIn(b"register('./sw.js'", bundle.read('index.html'))
@@ -39,7 +39,7 @@ class ReleasePackage(unittest.TestCase):
                     self.assertNotIn(name, bundle.read('sw.js').decode().split('const SHELL_FILES = [', 1)[1].split('];', 1)[0])
                 self.assertIn(b'Cole Bemis', bundle.read('THIRD-PARTY-NOTICES.txt'))
                 self.assertIn(b'./THIRD-PARTY-NOTICES.txt', bundle.read('sw.js'))
-                self.assertIn(b'METRICA_RELEASE_ENABLED = false', bundle.read('app.bundle.js'))
+                self.assertIn(b'METRICA_RELEASE_ENABLED = true', bundle.read('app.bundle.js'))
 
     def test_unreviewed_prototype_in_shell_fails_before_creating_archive(self):
         def fake_git(*args):
@@ -50,7 +50,7 @@ class ReleasePackage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.object(release, 'git', fake_git):
             target = Path(temp) / 'release.zip'
             with self.assertRaisesRegex(ValueError, 'Unreviewed release paths'):
-                release.build('test', target)
+                release.build('test', target, allow_metrica=True)
             self.assertFalse(target.exists())
 
     def test_prototype_api_or_link_in_runtime_fails_closed(self):
@@ -61,13 +61,13 @@ class ReleasePackage(unittest.TestCase):
             with self.subTest(marker=marker), tempfile.TemporaryDirectory() as temp, patch.object(release, 'git', fake_git):
                 target = Path(temp) / 'release.zip'
                 with self.assertRaisesRegex(ValueError, 'Deferred prototype reference'):
-                    release.build('test', target)
+                    release.build('test', target, allow_metrica=True)
                 self.assertFalse(target.exists())
 
-    def test_analytics_cannot_be_enabled_in_this_release(self):
+    def test_active_analytics_requires_explicit_package_approval(self):
         def fake_git(*args):
             data=working_tree_git(*args)
-            return data.replace(b'METRICA_RELEASE_ENABLED = false',b'METRICA_RELEASE_ENABLED = true') if args[0]=='show' and args[1].endswith(':app.bundle.js') else data
+            return data
         with tempfile.TemporaryDirectory() as temp, patch.object(release, 'git', fake_git):
             target=Path(temp)/'release.zip'
             with self.assertRaisesRegex(ValueError,'analytics must remain disabled'):
@@ -81,7 +81,7 @@ class ReleasePackage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.object(release, 'git', fake_git):
             target=Path(temp)/'release.zip'
             with self.assertRaisesRegex(ValueError,'Bundle generation or integrity'):
-                release.build('test',target)
+                release.build('test',target, allow_metrica=True)
             self.assertFalse(target.exists())
 
     def test_pages_workflow_publishes_only_reviewed_artifact_on_manual_main_dispatch(self):
@@ -93,6 +93,8 @@ class ReleasePackage(unittest.TestCase):
         self.assertIn("github.ref == 'refs/heads/main' && inputs.confirm_release",workflow)
         self.assertIn('default: false',workflow)
         self.assertIn('reviewed_sha256:', workflow)
+        self.assertIn('confirm_analytics:', workflow)
+        self.assertIn('flags+=(--allow-metrica)', workflow)
         self.assertIn('REVIEWED_SHA256: ${{ inputs.reviewed_sha256 }}', workflow)
         self.assertIn('^[0-9a-f]{64}$', workflow)
         self.assertLess(workflow.index('sha256sum --check --strict'), workflow.index('python3 -m zipfile -e'))

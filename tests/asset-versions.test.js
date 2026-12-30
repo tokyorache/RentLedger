@@ -5,9 +5,9 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('asset versions: изменённые app/views подключаются с новыми query-URL', () => {
   const app = read('../app.js');
-  assert.match(read('../index.html'), /src="\.\/app\.bundle\.js\?v=133"/);
+  assert.match(read('../index.html'), /src="\.\/app\.bundle\.js\?v=136"/);
   assert.match(read('../index.html'), /href="\.\/graphite\.css\?v=31"/);
-  assert.match(app, /views\/graphite\.js\?v=24/);
+  assert.match(app, /views\/graphite\.js\?v=25/);
   assert.match(app, /views\/onboarding\.js\?v=2/);
   assert.match(read('../views/graphite.js'), /graphite-help\.js\?v=1/);
   assert.match(read('../views/graphite.js'), /graphite-settings\.js\?v=10/);
@@ -25,5 +25,5 @@ test('asset versions: изменённые app/views подключаются с
   assert.match(app, /views\/accounts\.js\?v=21/);
   assert.match(app, /views\/sessions\.js\?v=20/);
   assert.match(read('../views/graphite-finance.js'), /finance\.js\?v=20/);
-  assert.match(read('../views/graphite.js'), /graphite-legal\.js\?v=3/);
+  assert.match(read('../views/graphite.js'), /graphite-legal\.js\?v=4/);
 });
