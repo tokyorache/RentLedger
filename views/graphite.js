@@ -1,4 +1,4 @@
-import {privacyMarkup,consentMarkup,termsMarkup} from './graphite-legal.js?v=3';
+import {privacyMarkup,consentMarkup,termsMarkup} from './graphite-legal.js?v=4';
 import {mountOnboarding} from './onboarding.js?v=2';
 import {helpMarkup,bindHelp} from './graphite-help.js?v=1';
 import {mountGraphiteBackups} from './graphite-backups.js?v=3';

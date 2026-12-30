@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
-import {createConsentController, mountConsentBanner, connectSandbox, CONSENT_KEY, SECTION_IDS, METRICA_RELEASE_ENABLED} from '../metrica.js';
+import {createConsentController, mountConsentBanner, connectSandbox, CONSENT_KEY, SECTION_IDS, METRICA_RELEASE_ENABLED, ACTIVE_CONSENT, createMetrica} from '../metrica.js';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 function fixture(enabled=true,initial={}){
  const records=new Map(Object.entries(initial)),sends=[];let opened=0,closed=0;
@@ -11,9 +11,9 @@ function fixture(enabled=true,initial={}){
  const metrics=createConsentController({enabled,storage,connect:()=>{opened++;return{send:page=>sends.push(page),close:()=>closed++}}});
  return {metrics,storage,sends,counts:()=>[opened,closed]};
 }
-test('Public gate is off even with a stored opt-in, no transport before approval',()=>{
- assert.equal(METRICA_RELEASE_ENABLED,false);
- const {metrics,counts,sends}=fixture(false,{[CONSENT_KEY]:'yes'});
+test('Disabled instance fails closed even with a stored opt-in',()=>{
+ assert.equal(METRICA_RELEASE_ENABLED,true);
+ const {metrics,counts,sends}=fixture(false,{[CONSENT_KEY]:ACTIVE_CONSENT});
  metrics.visit('dashboard');assert.equal(metrics.choose(true),true);assert.equal(metrics.choice,'yes');assert.equal(metrics.allowed,false);metrics.visit('finance');
  assert.deepEqual(counts(),[0,0]);assert.deepEqual(sends,[]);
 });
@@ -29,7 +29,7 @@ test('Opt-in only: fixed views, duplicate suppression, refusal and revoke',()=>{
  assert.equal(metrics.choose(true),true);assert.equal(sends.at(-1),'dashboard');
 });
 test('Cross-tab revocation and storage failures fail closed',()=>{
- const {metrics,storage,sends,counts}=fixture(true,{[CONSENT_KEY]:'yes'});
+ const {metrics,storage,sends,counts}=fixture(true,{[CONSENT_KEY]:ACTIVE_CONSENT});
  metrics.visit('settings');storage.setItem(CONSENT_KEY,'no');metrics.storageChanged();metrics.visit('accounts');
  assert.deepEqual(sends,['settings']);assert.deepEqual(counts(),[1,1]);
  storage.setItem=()=>{throw Error('blocked')};assert.equal(metrics.choose(true),false); assert.equal(metrics.failed,true);
@@ -116,3 +116,15 @@ test('All support locations are real external links without referrer or injected
   const {metrics,storage,counts}=fixture(false);storage.setItem=()=>{throw Error('blocked')};
   assert.equal(metrics.choose(true),false);assert.equal(metrics.choice,null);assert.equal(metrics.failed,true);metrics.visit('dashboard');assert.deepEqual(counts(),[0,0]);
  });
+
+test('Legacy yes and pending-yes do not activate the new policy; existing no persists',()=>{
+ for(const old of ['yes','pending-yes']){const f=fixture(true,{[CONSENT_KEY]:old});f.metrics.visit('dashboard');assert.equal(f.metrics.choice,null);assert.deepEqual(f.counts(),[0,0]);f.metrics.choose(true);assert.equal(f.storage.getItem(CONSENT_KEY),ACTIVE_CONSENT);assert.deepEqual(f.sends,['dashboard']);}
+ const denied=fixture(true,{[CONSENT_KEY]:'no'});denied.metrics.visit('dashboard');assert.equal(denied.metrics.choice,'no');assert.deepEqual(denied.counts(),[0,0]);
+});
+test('Only canonical origin can activate analytics; no frame before consent',()=>{
+ for(const origin of ['http://rentledger.ru','https://www.rentledger.ru','http://localhost:8784','https://elsewhere.test','https://rentledger.ru']){
+  let frames=0; const f=fixture(false);const frame={setAttribute(){},addEventListener(){},remove(){}};
+  const m=createMetrica(f.storage,{location:{origin},addEventListener(){}},{createElement(){frames++;return frame},body:{append(){}}});
+  m.visit('dashboard');assert.equal(frames,0);m.choose(true);assert.equal(frames,origin==='https://rentledger.ru'?1:0);
+ }
+});

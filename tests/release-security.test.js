@@ -24,7 +24,7 @@ for(const file of ['index.html','404.html']){
    scripts.push("'"+integrity+"'");
 
    for(const key of ['connect-src','manifest-src','worker-src'])assert.deepEqual(rules[key],["'self'"]);
-   assert.deepEqual(rules['frame-src'],["'none'"]);
+   assert.deepEqual(rules['frame-src'],['https://rentledger.ru/metrica-frame.html']);
   }
   assert.deepEqual(rules['script-src'],scripts);
   assert.deepEqual(rules['style-src'],["'self'",...hashes('style')]);

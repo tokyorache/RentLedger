@@ -7,6 +7,11 @@ on:
         description: "SHA-256 of the approved runtime ZIP for this main tree"
         required: true
         type: string
+      confirm_analytics:
+        description: "Confirm separately reviewed analytics and legal approval (only for active analytics builds)"
+        required: false
+        default: false
+        type: boolean
       confirm_release:
         description: "Publish this reviewed main commit after release and legal approval"
         required: true
@@ -43,9 +48,12 @@ jobs:
       - name: Build and extract only the verified artifact
         env:
           REVIEWED_SHA256: ${{ inputs.reviewed_sha256 }}
+          CONFIRM_ANALYTICS: ${{ inputs.confirm_analytics }}
         run: |
           set -euo pipefail
-          python3 scripts/build-release.py --ref "$GITHUB_SHA" --output "$RUNNER_TEMP/rentledger.zip"
+          flags=()
+          if [[ "$CONFIRM_ANALYTICS" == "true" ]]; then flags+=(--allow-metrica); fi
+          python3 scripts/build-release.py --ref "$GITHUB_SHA" --output "$RUNNER_TEMP/rentledger.zip" "${flags[@]}"
           [[ "$REVIEWED_SHA256" =~ ^[0-9a-f]{64}$ ]]
           echo "$REVIEWED_SHA256  $RUNNER_TEMP/rentledger.zip" | sha256sum --check --strict -
           mkdir "$RUNNER_TEMP/rentledger-pages"
