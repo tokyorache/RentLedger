@@ -1,7 +1,8 @@
-// Do not switch on until privacy policy, counter settings and network QA are approved.
-export const METRICA_RELEASE_ENABLED = false;
+// Enabled only in the separately reviewed analytics release; the package and deploy gates require explicit approval.
+export const METRICA_RELEASE_ENABLED = true;
 export const METRICA_ORIGIN = 'https://rentledger.ru';
 export const CONSENT_KEY = 'rl-metrica-consent-policy-v1';
+export const ACTIVE_CONSENT = 'active-yes-v2';
 export const SECTION_IDS = Object.freeze(['dashboard','analytics','accounts','finance','sessions','history','settings','diagnostics','backups']);
 const CHANNEL = 'rl-metrica-v1';
 const isSection = page => typeof page === 'string' && SECTION_IDS.includes(page);
@@ -11,12 +12,12 @@ export function createConsentController({enabled=false,storage,connect}) {
  let page=null, last=null, transport=null, failure=false, listeners=new Set();
  const read=()=>{try{return storage.getItem(CONSENT_KEY);}catch{return null;}};
  // A choice made before policy approval is remembered, but cannot activate a future counter.
- const choice=()=>{const value=read();return value==='no'?'no':value==='yes'||(!enabled&&value==='pending-yes')?'yes':null;};
- let allowed=enabled&&read()==='yes';
+ const choice=()=>{const value=read();return value==='no'?'no':value===ACTIVE_CONSENT||(!enabled&&value==='pending-yes')?'yes':null;};
+ let allowed=enabled&&read()===ACTIVE_CONSENT;
  function stop(){transport?.close();transport=null;last=null;}
  function notify(){for(const callback of listeners)callback();}
  function sync(){
-  const next=enabled&&read()==='yes'&&!failure;
+  const next=enabled&&read()===ACTIVE_CONSENT&&!failure;
   if(!next){allowed=false;stop();}
   else allowed=true;
  }
@@ -35,7 +36,7 @@ export function createConsentController({enabled=false,storage,connect}) {
   if(value!==true&&value!==false)return false;
   if(!value){allowed=false;stop();}
   try{
-   const saved=value?(enabled?'yes':'pending-yes'):'no';
+   const saved=value?(enabled?ACTIVE_CONSENT:'pending-yes'):'no';
    storage.setItem(CONSENT_KEY,saved);
    if(storage.getItem(CONSENT_KEY)!==saved)throw Error('Consent was not saved');
    failure=false;
@@ -59,7 +60,7 @@ export function mountConsentBanner(doc,controller){
  function refresh(){
   const hadFocus=banner.contains(doc.activeElement);
   banner.hidden=controller.choice!==null;
-  status.textContent=controller.failed?'Не удалось сохранить выбор. Аналитика не запущена. Попробуйте ещё раз.':controller.enabled?'':'Сбор пока отключён. Перед запуском потребуется подтверждение согласия.';
+  status.textContent=controller.failed?'Не удалось сохранить выбор. Аналитика не запущена. Попробуйте ещё раз.':controller.enabled?'':'Сбор отключён в этой сборке или на этом адресе. Перед запуском потребуется подтверждение согласия.';
   if(banner.hidden&&hadFocus)doc.getElementById('mainContent').focus({preventScroll:true});
  }
  banner.querySelectorAll('[data-consent-choice]').forEach(button=>button.addEventListener('click',()=>controller.choose(button.dataset.consentChoice==='yes')));

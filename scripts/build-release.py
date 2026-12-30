@@ -51,7 +51,7 @@ def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args])
 
 
-def build(ref, output):
+def build(ref, output, *, allow_metrica=False):
     commit = git("rev-parse", "--verify", ref + "^{commit}").decode().strip()
     def read(path):
         return git("show", f"{commit}:{path}")
@@ -71,8 +71,11 @@ def build(ref, output):
         if path != "sw.js" and path.endswith((".html", ".js", ".css", ".webmanifest")):
             if any(token in data.lower() for token in NETWORK_PROTOTYPE_REFERENCES):
                 raise ValueError(f"Deferred prototype reference in {path}")
-    if b"METRICA_RELEASE_ENABLED = false" not in payloads["app.bundle.js"]:
-        raise ValueError("Public analytics must remain disabled for this release")
+    flags = re.findall(rb"\bMETRICA_RELEASE_ENABLED = (true|false);", payloads["app.bundle.js"])
+    if flags not in ([b"false"], [b"true"]):
+        raise ValueError("Missing or ambiguous public analytics gate")
+    if flags == [b"true"] and not allow_metrica:
+        raise ValueError("Public analytics must remain disabled unless explicitly approved")
     # The browser must execute the exact reviewed bundle and not import a module graph.
     integrity = b'sha256-' + base64.b64encode(hashlib.sha256(payloads['app.bundle.js']).digest())
     entry = re.findall(rb'<script type="module" src="\./app\.bundle\.js\?v=(\d+)" integrity="([^"]+)" crossorigin="anonymous"></script>', payloads['index.html'])
@@ -106,5 +109,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ref", default="HEAD")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--allow-metrica", action="store_true", help="Explicit approval for a reviewed consent-gated analytics package")
     args = parser.parse_args()
-    build(args.ref, args.output)
+    build(args.ref, args.output, allow_metrica=args.allow_metrica)
