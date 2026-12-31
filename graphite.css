@@ -4,6 +4,8 @@
 @font-face{font-family:Manrope;src:url("./fonts/Manrope-SemiBold.ttf") format("truetype");font-style:normal;font-weight:600;font-display:swap}
 @font-face{font-family:Manrope;src:url("./fonts/Manrope-Bold.ttf") format("truetype");font-style:normal;font-weight:700;font-display:swap}
 @font-face{font-family:Manrope;src:url("./fonts/Manrope-ExtraBold.ttf") format("truetype");font-style:normal;font-weight:800;font-display:swap}
+/* © 2026 Valery Raisky. Embedded under fonts/RAISKY-LICENSE.txt. */
+@font-face{font-family:RAISKY;src:url("./fonts/RAISKY-Black.ttf") format("truetype");font-style:normal;font-weight:900;font-display:block}
 /* Graphite — единственный интерфейс приложения. */
 html[data-graphite] {
   --canvas:#101112; --surface:#1c1d1f; --surface2:#292b2e; --soft:#292b2e;
@@ -97,7 +99,7 @@ html[data-graphite][data-installed] :is(body,dialog,.g-side,.tablewrap) {touch-a
 [data-graphite] .g-actions [data-g-action=import],[data-graphite] .g-dialog [data-g-action=copy] {background:var(--text);color:var(--color-on-accent);padding:10px 17px;font-weight:650;gap:6px;border-radius:14px}
 [data-graphite] .g-actions [aria-pressed=true] {background:var(--picked);color:var(--text)}
 .g-period {margin-bottom:16px;justify-content:flex-end;flex-wrap:wrap}
-.g-choices {background:var(--surface);padding:4px;display:flex;gap:2px;border-radius:16px}
+.g-choices {--period-columns:repeat(4,1fr) .72fr;--period-size:12px;background:var(--surface);padding:4px;display:flex;gap:2px;border-radius:16px}
 [data-graphite] .g-period button {justify-content:center;white-space:nowrap;min-width:0}
 .g-range {position:relative;min-height:var(--tap);padding:4px 0 4px 6px}
 .g-range svg {width:15px;height:15px;transform:rotate(90deg)}
@@ -246,7 +248,7 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
  [data-graphite] #dashboard.gh-home.active.gh-setup-active:not(.gh-no-data) {grid-template-rows:auto auto max-content 1fr}
 }
 [data-graphite] .gh-period-slot .g-period {margin:0;justify-content:start;gap:20px}
-[data-graphite] .gh-period-slot .g-choices {display:grid;grid-template-columns:repeat(4,1fr) .72fr;gap:2px}
+[data-graphite] .gh-period-slot .g-choices {display:grid;grid-template-columns:var(--period-columns);gap:var(--period-gap,2px)}
 [data-graphite] .gh-period-slot .g-period button {padding:4px 20px;min-height:var(--tap);font-size:14px}
 [data-graphite] #dashboard .card {min-width:0;margin:0}
 [data-graphite] #dashboard :is(.gh-balance,.gh-ranking,.gh-chart-card) {padding:24px}
@@ -317,7 +319,7 @@ html[data-graphite]:not([data-input=pointer]) .gh-chart:has(input:focus-visible)
  .gh-income-head {flex-direction:column;align-items:start}
  #gHomeDates {font-size:var(--font-xs)}
  [data-graphite] .gh-period-slot .g-period {gap:0}
- [data-graphite] .gh-period-slot .g-period button {padding:4px 0;font-size:12px}
+ [data-graphite] .gh-period-slot .g-period button {padding:4px 0;font-size:var(--period-size)}
  .gh-svg text {font-size:16px}
 }
 @container(max-width:600px) {
@@ -341,8 +343,7 @@ html[data-graphite]:not([data-input=pointer]) .gh-chart:has(input:focus-visible)
  .gh-onboarding .dashboard-onboarding-actions {display:grid;grid-template-columns:minmax(0,1fr)}
 }
 @container(max-width:340px) {
- [data-graphite] .gh-period-slot .g-period button {font-size:11px}
- [data-graphite] .gh-period-slot .g-choices {grid-template-columns:1.15fr .92fr 1.15fr 1fr .72fr;gap:0}
+ .g-choices {--period-size:11px;--period-columns:1.15fr .92fr 1.15fr 1fr .72fr;--period-gap:0}
  .gh-chart-date.gh-extra-date {display:none}
  .gh-earned {font-size:32px}
  .gh-balance-value {font-size:21px}
@@ -1217,5 +1218,41 @@ html:has(.im[open]){overflow:hidden}
     textarea, select, [contenteditable]:not([contenteditable="false"])
   ) {
     font-size: max(16px, 1rem) !important;
+  }
+}
+
+
+/* Installed mobile shell only. Keep native scrolling, including nested dialogs. */
+@media(max-width:650px) {
+  html[data-graphite][data-installed],html[data-graphite][data-installed] * {scrollbar-width:none}
+  html[data-graphite][data-installed]::-webkit-scrollbar,
+  html[data-graphite][data-installed] *::-webkit-scrollbar {display:none;width:0;height:0}
+
+  /* Below consent (29) and navigation (30). Keep the safe area fully opaque. */
+  html[data-graphite][data-installed] .workspace::after {
+    content:"";position:fixed;inset:auto 0 0;z-index:28;pointer-events:none;
+    height:calc(var(--g-bottom-reserve) + var(--card-gap));
+    background:linear-gradient(to bottom,transparent,var(--canvas) calc(100% - max(10px,var(--safe-bottom))));
+  }
+  @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+    html[data-graphite][data-installed] .g-bottom {
+      background-color:color-mix(in srgb,var(--surface) 84%,transparent);
+      -webkit-backdrop-filter:blur(10px);
+      backdrop-filter:blur(10px);
+    }
+  }
+
+  html[data-graphite][data-installed] .g-head {gap:7px;justify-content:flex-start}
+  html[data-graphite][data-installed] .g-head .g-brand {justify-content:flex-start;min-width:0;flex:none;position:relative}
+  html[data-graphite][data-installed] .g-head .g-brand::after {content:"";position:absolute;inset:0 -10px}
+  html[data-graphite][data-installed] .g-head .g-actions {margin-inline-start:auto}
+  html[data-graphite][data-installed] .g-head h1:not([data-home]) {
+    font:900 20px/1.05 RAISKY;letter-spacing:normal;text-align:left;text-wrap:balance;
+  }
+  html[data-graphite][data-installed] .g-period .g-choices {
+    grid-template-columns:var(--period-columns);gap:var(--period-gap,2px);
+  }
+  html[data-graphite][data-installed] .g-period .g-choices button {
+    font-size:var(--period-size);padding:4px 0;white-space:nowrap;
   }
 }

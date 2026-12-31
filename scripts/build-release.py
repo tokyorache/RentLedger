@@ -26,6 +26,8 @@ PUBLIC_RUNTIME_FILES = frozenset({
     'fonts/Manrope-Medium.ttf',
     'fonts/Manrope-Regular.ttf',
     'fonts/Manrope-SemiBold.ttf',
+    'fonts/RAISKY-Black.ttf',
+    'fonts/RAISKY-LICENSE.txt',
     'graphite.css',
     'icon-192.png',
     'icon-512.png',

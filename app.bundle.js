@@ -6571,11 +6571,11 @@ if (toastElement2) {
   });
 }
 
-// version.js?v=12
-var APP_VERSION = "1.1.4";
+// version.js?v=13
+var APP_VERSION = "1.1.5";
 
-// views/diagnostics.js?v=140
-var SHELL_GENERATION = "v140";
+// views/diagnostics.js?v=142
+var SHELL_GENERATION = "v142";
 var { sessionKey: sessionKey3, financeRecordError: financeRecordError2 } = core_default;
 function renderDiagnostics() {
   const dup = groupBy(state.sessions, sessionKey3), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);
