@@ -1,10 +1,10 @@
 import core from '../core.js?v=12';
 import { state, getQuarantineEntries } from '../store.js?v=13';
 import { escapeHtml, emptyState } from '../ui.js';
-import { APP_VERSION } from '../version.js?v=11';
+import { APP_VERSION } from '../version.js?v=12';
 import { groupBy, countFinanceDuplicates } from '../selectors.js?v=11';
 
-const SHELL_GENERATION = 'v136';
+const SHELL_GENERATION = 'v138';
 const { sessionKey, financeRecordError } = core;
 
 export function renderDiagnostics(){

@@ -12,7 +12,7 @@ test('RC4: initial HTML already contains the Graphite brand, navigation, footer 
  assert.match(html,/<nav class="g-bottom"/);
  assert.match(html,/<footer class="g-footer">/);
  assert.match(html,/class="g-loading" role="status"/);
- assert.match(html,/<script type="module" src="\.\/app\.bundle\.js\?v=136"/);
+ assert.match(html,/<script type="module" src="\.\/app\.bundle\.js\?v=138"/);
  for(const name of ['dashboard','analytics','accounts','finance','sessions','history','settings','diagnostics','backups']){
   assert.equal((html.match(new RegExp('<section id="'+name+'"','g'))||[]).length,1,name);
  }
@@ -26,4 +26,14 @@ test('RC4: Graphite mounts existing elements without swapping the header/nav or 
  assert.match(shell,/mountGraphiteImport\(/);
  assert.match(html,/id="importBackupFile"/);
  for(const id of ['clearFinanceData','clearFinanceConfirm','clearSessions','clearSessionsConfirm'])assert.match(html,new RegExp('id="'+id+'"'));
+});
+
+test('mobile editable controls have a 16px floor without viewport zoom restrictions',()=>{
+ const css=read('graphite.css');
+ const rule=css.slice(css.lastIndexOf('@media (max-width: 650px), (pointer: coarse)'));
+ for(const target of ['input:not(', 'textarea', 'select', '[contenteditable]'])assert.ok(rule.includes(target));
+ assert.match(rule,/font-size:\s*max\(16px, 1rem\)\s*!important/);
+ const viewport=html.match(/<meta name="viewport"[^>]+>/)?.[0];
+ assert.ok(viewport);
+ assert.doesNotMatch(viewport,/maximum-scale|user-scalable/i);
 });
