@@ -27,7 +27,7 @@ test('RC1: return link from 404 supports both navigation keys',()=>{
 
 test('RC1: service worker includes diagnostics version module and installed icons',()=>{
  const sw=read('sw.js'),manifest=JSON.parse(read('manifest.webmanifest'));
- assert.match(read('views/diagnostics.js'),/version\.js\?v=11/);
+ assert.match(read('views/diagnostics.js'),/version\.js\?v=12/);
  for(const ref of [...manifest.icons.map(i=>i.src.split('?')[0]),'./app.bundle.js','./manifest.webmanifest']){
   assert.ok(sw.includes("'"+ref+"'"),ref);
  }

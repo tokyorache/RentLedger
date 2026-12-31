@@ -26,6 +26,6 @@ test('payback nav: five Graphite tabs are available on narrow screens', () => {
 
 test('payback nav: версии ассетов и SW обновлены для уже установленных клиентов', () => {
   assert.match(html, /href="\.\/styles\.css\?v=8"/);
-  assert.match(html, /src="\.\/app\.bundle\.js\?v=136"/);
-  assert.match(sw, /rg-analytics-shell-v136-mvp/);
+  assert.match(html, /src="\.\/app\.bundle\.js\?v=138"/);
+  assert.match(sw, /rg-analytics-shell-v138-mvp/);
 });
