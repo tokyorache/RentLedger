@@ -12,7 +12,7 @@ test('RC4: initial HTML already contains the Graphite brand, navigation, footer 
  assert.match(html,/<nav class="g-bottom"/);
  assert.match(html,/<footer class="g-footer">/);
  assert.match(html,/class="g-loading" role="status"/);
- assert.match(html,/<script type="module" src="\.\/app\.bundle\.js\?v=140"/);
+ assert.match(html,/<script type="module" src="\.\/app\.bundle\.js\?v=142"/);
  for(const name of ['dashboard','analytics','accounts','finance','sessions','history','settings','diagnostics','backups']){
   assert.equal((html.match(new RegExp('<section id="'+name+'"','g'))||[]).length,1,name);
  }
