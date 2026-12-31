@@ -5,12 +5,12 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('asset versions: изменённые app/views подключаются с новыми query-URL', () => {
   const app = read('../app.js');
-  assert.match(read('../index.html'), /src="\.\/app\.bundle\.js\?v=138"/);
-  assert.match(read('../index.html'), /href="\.\/graphite\.css\?v=32"/);
-  assert.match(app, /views\/graphite\.js\?v=25/);
+  assert.match(read('../index.html'), /src="\.\/app\.bundle\.js\?v=140"/);
+  assert.match(read('../index.html'), /href="\.\/graphite\.css\?v=33"/);
+  assert.match(app, /views\/graphite\.js\?v=26/);
   assert.match(app, /views\/onboarding\.js\?v=2/);
-  assert.match(read('../views/graphite.js'), /graphite-help\.js\?v=1/);
-  assert.match(read('../views/graphite.js'), /graphite-settings\.js\?v=10/);
+  assert.match(read('../views/graphite.js'), /graphite-help\.js\?v=2/);
+  assert.match(read('../views/graphite.js'), /graphite-settings\.js\?v=11/);
   assert.match(app, /preferences\.js\?v=1/);
   assert.match(read('../views/graphite.js'), /graphite-history\.js\?v=4/);
   assert.match(read('../views/graphite-history.js'), /history-model\.js\?v=4/);

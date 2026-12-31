@@ -3154,10 +3154,10 @@ function renderBalance(prefix, summary) {
   if (estimate) estimate.textContent = privateMode() ? "Финансовые показатели скрыты" : balanceNetRub === null ? "" : "На карту ≈ " + money(balanceNetRub) + " · комиссия 3% " + money(balanceFeeRub);
 }
 
-// views/home-chart.js?v=2
+// views/home-chart.js?v=3
 var width = 600;
-var height = 264;
-var left = 48;
+var height = 280;
+var left = 62;
 var right = 12;
 var top = 12;
 var bottom = 32;
@@ -3185,22 +3185,17 @@ function homeChartGeometry(items) {
 function homeChartSvg(geometry, label) {
   const { points, axis } = geometry;
   if (!points.length) return "";
-  let line2 = "M " + coords(points[0]);
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i], dx = (b.x - a.x) / 3;
-    line2 += " C " + coords({ x: a.x + dx, y: a.y }) + ", " + coords({ x: b.x - dx, y: b.y }) + ", " + coords(b);
-  }
-  const last = points.at(-1), first = points[0], base = top + plotHeight;
-  const area = line2 + " L " + coords({ x: last.x, y: base }) + " L " + coords({ x: first.x, y: base }) + " Z";
+  const line2 = "M " + points.map(coords).join(" L ");
+  const last = points.at(-1), base = top + plotHeight;
   const ticks = Array.from({ length: 5 }, (_, i) => {
     const y = base - i * plotHeight / 4;
-    return '<line class="gh-gridline" x1="' + left + '" x2="' + (width - right) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (left - 7) + '" y="' + (y + 4) + '" text-anchor="end">' + compact(i * axis.step) + "</text>";
+    return '<line class="gh-gridline" x1="' + left + '" x2="' + (width - right) + '" y1="' + y + '" y2="' + y + '"/><text x="0" y="' + (y + 4) + '" text-anchor="start">' + compact(i * axis.step) + " ₽</text>";
   }).join("");
   const n2 = Math.min(5, points.length);
   const indices = Array.from({ length: n2 }, (_, i) => Math.round(i * (points.length - 1) / Math.max(1, n2 - 1)));
   const middle = Math.round((points.length - 1) / 2);
   const dates = indices.map((i, j) => '<text class="gh-chart-date' + (i !== 0 && i !== middle && i !== points.length - 1 ? " gh-extra-date" : "") + '" x="' + points[i].x + '" y="' + (height - 5) + '" text-anchor="' + (n2 === 1 ? "middle" : j === 0 ? "start" : j === n2 - 1 ? "end" : "middle") + '">' + escapeHtml(points[i].label) + "</text>").join("");
-  return '<svg class="gh-svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + escapeHtml(label) + '"><defs><linearGradient id="ghArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--green)" stop-opacity=".23"/><stop offset="100%" stop-color="var(--green)" stop-opacity=".015"/></linearGradient></defs>' + ticks + (points.length > 1 ? '<path d="' + area + '" fill="url(#ghArea)"/><path class="gh-line" d="' + line2 + '"/>' : "") + '<line class="gh-cross" x1="' + last.x + '" x2="' + last.x + '" y1="' + top + '" y2="' + base + '" visibility="hidden"/><circle class="gh-dot" cx="' + last.x + '" cy="' + last.y + '" r="5"/>' + dates + "</svg>";
+  return '<svg class="gh-svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + escapeHtml(label) + '">' + ticks + (points.length > 1 ? '<path class="gh-line" d="' + line2 + '"/>' : "") + '<line class="gh-cross" x1="' + last.x + '" x2="' + last.x + '" y1="' + top + '" y2="' + base + '" visibility="hidden"/><circle class="gh-dot" cx="' + last.x + '" cy="' + last.y + '" r="5"/>' + dates + "</svg>";
 }
 function mountHomeTrend(holder, trend) {
   holder.replaceChildren();
@@ -3250,10 +3245,9 @@ function mountHomeTrend(holder, trend) {
   control.addEventListener("pointerleave", reset);
 }
 
-// views/home.js?v=6
+// views/home.js?v=7
 var byId = (id) => document.getElementById(id);
 var fmt = (n2) => n2.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
-var arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg>';
 var chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 function mountGraphiteHome(periodBar) {
   const home = byId("dashboard");
@@ -3261,12 +3255,6 @@ function mountGraphiteHome(periodBar) {
   home.setAttribute("aria-label", "Главная");
   home.innerHTML = `
     <div class="gh-overview">
-      <section id="gHomeBalance" class="gh-balance" aria-label="Текущий баланс" hidden>
-        <div class="gh-balance-label">Текущий баланс</div>
-        <div class="gh-balance-value" id="gHomeBalanceNow">—</div>
-        <div class="gh-balance-meta"><strong id="gHomeMinutes"></strong><span id="gHomeBalanceDate"></span></div>
-        <p id="gHomeBalanceEstimate" class="gh-estimate"></p>
-      </section>
       <div class="gh-period-slot"></div>
     </div>
     <section class="card gh-onboarding" id="gHomeEmpty" hidden>
@@ -3279,27 +3267,29 @@ function mountGraphiteHome(periodBar) {
       <p class="sub gh-private-empty" hidden>Чтобы начать импорт, включите отображение финансовых показателей.</p>
     </section>
     <section class="card gh-card gh-chart-card" id="gHomeChartCard" hidden aria-labelledby="gHomeChartTitle">
-      <div class="gh-card-head">
-        <div>
-          <h2 id="gHomeChartTitle">Начислено</h2>
-          <div class="gh-earned-row"><strong id="gHomeEarned" class="gh-earned">—</strong><span id="gHomeChange" class="gh-change" hidden></span></div>
-        </div>
-        <button class="gh-icon-button" type="button" data-open-page="analytics" aria-label="Открыть аналитику">${arrow}</button>
+      <div class="gh-income-head">
+        <h2 id="gHomeChartTitle">Начислено</h2>
+        <span id="gHomeDates"></span>
       </div>
-      <div id="gHomeCompare" class="gh-caption"></div>
+      <strong id="gHomeEarned" class="gh-earned">—</strong>
+      <div class="gh-delta"><strong id="gHomeChange" class="gh-change" hidden></strong><span id="gHomeCompare"></span></div>
       <div id="gHomeTrend" class="gh-chart"></div>
+      <section class="gh-metrics" id="gHomeMetrics" hidden aria-label="Показатели за период">
+        <div class="gh-tile"><span>В среднем за день</span><strong id="gHomeAverage">—</strong></div>
+        <div class="gh-tile"><span>Выведено на карту</span><strong id="gHomePayout">—</strong></div>
+        <div class="gh-tile"><span>Сессии</span><strong id="gHomeSessions">—</strong></div>
+        <div class="gh-tile"><span>Минуты</span><strong id="gHomeTotalMinutes">—</strong></div>
+      </section>
     </section>
-    <section class="gh-metrics" id="gHomeMetrics" hidden aria-label="Показатели за период">
-      <div class="card gh-tile"><span>В среднем за день</span><strong id="gHomeAverage">—</strong></div>
-      <div class="card gh-tile"><span>Выведено на карту</span><strong id="gHomePayout">—</strong><small id="gHomePayoutHint"></small></div>
-      <div class="card gh-tile"><span>Сессии</span><strong id="gHomeSessions">—</strong></div>
-      <div class="card gh-tile"><span>Минуты</span><strong id="gHomeTotalMinutes">—</strong></div>
+    <section id="gHomeBalance" class="card gh-balance" aria-label="Текущий баланс" hidden>
+      <h2>Текущий баланс</h2>
+      <div><strong class="gh-balance-value" id="gHomeBalanceNow">—</strong><small id="gHomeMinutes"></small></div>
     </section>
-    <section class="card gh-card gh-ranking" id="gHomeRankCard" hidden aria-labelledby="gHomeRankTitle">
-      <h2 id="gHomeRankTitle">Топ аккаунтов</h2>
-      <p class="gh-caption">По начислениям за период</p>
+    <section class="card gh-ranking" id="gHomeRankCard" hidden aria-labelledby="gHomeRankTitle">
+      <div class="gh-line-head"><h2 id="gHomeRankTitle">Доход по аккаунтам</h2>
+        <button class="gh-all" type="button" data-open-page="accounts">Аккаунты ${chevron}</button>
+      </div>
       <div class="gh-ranks" id="gHomeRanks"></div>
-      <button class="gh-all" type="button" data-open-page="accounts">Все аккаунты ${chevron}</button>
     </section>`;
   home.querySelector(".gh-period-slot").append(periodBar);
 }
@@ -3307,13 +3297,17 @@ function homeRankingHtml(model) {
   if (!model.topAccounts.length) return '<p class="gh-rank-empty">Нет сессий за выбранный период</p>';
   return model.topAccounts.map((x) => {
     const share = accountShare(x.value, model.income);
-    return '<div class="gh-rank"><div class="gh-rank-main"><span title="' + escapeHtml(x.name) + '">' + escapeHtml(x.name) + "</span><strong>" + money(x.value) + '</strong></div><div class="gh-rank-detail"><div class="gh-track" aria-hidden="true"><i style="width:' + share + '%"></i></div><span>' + share.toLocaleString("ru-RU", { maximumFractionDigits: 0 }) + "%</span></div></div>";
+    const name = escapeHtml(x.name);
+    return `<div class="gh-rank"><div class="gh-rank-main">
+      <div><span title="${name}">${name}</span><div class="gh-track" aria-hidden="true"><i style="width:${share}%"></i></div></div>
+      <strong>${money(x.value)}</strong></div><small>${fmt(share)} %</small></div>`;
   }).join("");
 }
-function rangeLabel(start, end) {
-  const last = new Date(end.getTime() - 1);
-  const format = (d) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "short", ...start.getFullYear() !== last.getFullYear() ? { year: "2-digit" } : {} });
-  return core_default.dayKey(start) === core_default.dayKey(last) ? format(start) : format(start) + " – " + format(last);
+var homeDates = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+function dateLabel(range) {
+  if (!range) return "";
+  const last = new Date(range.end.getTime() - 1);
+  return homeDates.formatRange(range.start, last);
 }
 function renderGraphiteHome(model) {
   const hidden = privateMode(), show = model.hasData;
@@ -3323,18 +3317,20 @@ function renderGraphiteHome(model) {
   byId("dashboard").classList.toggle("gh-no-data", !show);
   renderBalance("gHome", model.balance);
   byId("gHomeMinutes").textContent = hidden ? "•••• мин" : model.balance.balanceMinutes === null ? "Нет данных о минутах" : fmt(model.balance.balanceMinutes) + " мин";
-  byId("gHomeBalanceDate").textContent = hidden || !model.balance.balanceAt ? "" : (model.balance.calculated ? "Расчёт на " : "По данным на ") + core_default.formatDateTime(model.balance.balanceAt);
+  byId("gHomeMinutes").title = hidden || !model.balance.balanceAt ? "" : (model.balance.calculated ? "Расчёт на " : "По данным на ") + core_default.formatDateTime(model.balance.balanceAt);
   byId("gHomeEarned").textContent = money(model.income);
   byId("gHomeAverage").textContent = hidden ? "•••• ₽" : model.average === null ? "Нет данных" : money(model.average);
   byId("gHomePayout").textContent = hidden ? "•••• ₽" : model.hasFinance ? money(model.payouts.withdrawnNetRub) : "Нет данных";
-  byId("gHomePayoutHint").textContent = hidden || !model.hasFinance ? "" : "После комиссии 3%";
+  byId("gHomePayout").title = hidden || !model.hasFinance ? "" : "После комиссии 3%";
+  byId("gHomeDates").textContent = dateLabel(model.range);
   byId("gHomeSessions").textContent = hidden ? "••••" : fmt(model.sessions.length);
   byId("gHomeTotalMinutes").textContent = hidden ? "••••" : fmt(model.mins);
   const change = byId("gHomeChange");
   change.hidden = hidden || model.change === null;
-  change.textContent = change.hidden ? "" : (model.change > 0 ? "+" : "") + fmt(model.change) + "%";
+  change.textContent = change.hidden ? "" : (model.change > 0 ? "↗ " : model.change < 0 ? "↘ " : "") + fmt(Math.abs(model.change)) + " %";
   change.className = "gh-change " + (model.change < 0 ? "negative" : model.change > 0 ? "positive" : "");
-  byId("gHomeCompare").textContent = hidden ? "Финансовые показатели скрыты" : model.period.compare ? model.change === null ? "Нет данных для сравнения" : "За " + rangeLabel(model.period.previousStart, model.period.previousEnd) + " · " + money(model.prevIncome) : "За весь доступный период";
+  byId("gHomeCompare").textContent = hidden ? "Финансовые показатели скрыты" : model.period.compare ? model.change === null ? "Нет данных для сравнения" : "Предыдущий период · " + money(model.prevIncome) : "";
+  byId("gHomeCompare").hidden = !hidden && !model.period.compare;
   const chart = byId("gHomeTrend");
   if (hidden) {
     chart.replaceChildren();
@@ -3445,7 +3441,7 @@ var sortLabels = { name: "По логину", income: "По начисления
 var option = (key2, name) => '<option value="' + escapeHtml(key2) + '">' + escapeHtml(name) + "</option>";
 var btn = (action3, text) => '<button type="button" class="gac-action" data-gac-action="' + action3 + '">' + text + "</button>";
 var pair = (label, value) => '<div class="gac-pair"><span>' + label + "</span><b>" + value + "</b></div>";
-var arrow2 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+var arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 function sortAccountRows(rows, sort2 = "income", direction3 = -1, hidden = false) {
   const key2 = hidden && ["income", "minutes", "rate", "count"].includes(sort2) ? "name" : sort2;
   const dir = key2 !== sort2 ? 1 : direction3;
@@ -3499,7 +3495,7 @@ function accountTableHtml(rows, mode, now, hidden, sort2, direction3) {
   const cell = (key2, html) => '<td><span class="gac-cap">' + labels[key2] + "</span>" + html + "</td>";
   const secure = (key2) => hidden && key2 !== "name";
   const display = sortAccountRows(rows, sort2, direction3, hidden);
-  return '<table aria-label="Показатели аккаунтов"><thead><tr>' + Object.keys(labels).map((key2) => '<th scope="col" aria-sort="' + (key2 === sort2 ? direction3 === 1 ? "ascending" : "descending" : "none") + '"><button type="button" data-gac-sort="' + key2 + '"' + (secure(key2) ? " disabled" : "") + ">" + labels[key2] + (key2 === sort2 ? direction3 === 1 ? " ↑" : " ↓" : "") + "</button></th>").join("") + "</tr></thead><tbody>" + display.map((item) => '<tr data-account-card="' + escapeHtml(item.name) + '"><td><button class="gac-open" type="button" data-gac-open="' + escapeHtml(item.name) + '" aria-label="Открыть ' + escapeHtml(item.name) + '"><span class="gac-badge">' + escapeHtml(Array.from(item.name)[0]?.toUpperCase() || "—") + '</span><span class="gac-id"><strong>' + escapeHtml(item.name) + "</strong><small>" + (item.lastAt ? escapeHtml(formatDateTime(item.lastAt)) : "Нет сессий") + '</small></span><span class="gac-arrow">' + arrow2 + "</span></button></td>" + cell("income", '<span class="gac-amount">' + (hidden ? "" : spark(accountTrend(item, mode, now))) + "<b>" + (hidden ? "•••• ₽" : money(item.income)) + "</b></span>") + cell("count", "<b>" + (hidden ? "••••" : fmt2(item.count)) + "</b>") + cell("minutes", "<b>" + (hidden ? "••••" : fmt2(item.minutes)) + "</b>") + cell("rate", paybackMarkup(item.payback, hidden)) + "</tr>").join("") + "</tbody></table>";
+  return '<table aria-label="Показатели аккаунтов"><thead><tr>' + Object.keys(labels).map((key2) => '<th scope="col" aria-sort="' + (key2 === sort2 ? direction3 === 1 ? "ascending" : "descending" : "none") + '"><button type="button" data-gac-sort="' + key2 + '"' + (secure(key2) ? " disabled" : "") + ">" + labels[key2] + (key2 === sort2 ? direction3 === 1 ? " ↑" : " ↓" : "") + "</button></th>").join("") + "</tr></thead><tbody>" + display.map((item) => '<tr data-account-card="' + escapeHtml(item.name) + '"><td><button class="gac-open" type="button" data-gac-open="' + escapeHtml(item.name) + '" aria-label="Открыть ' + escapeHtml(item.name) + '"><span class="gac-badge">' + escapeHtml(Array.from(item.name)[0]?.toUpperCase() || "—") + '</span><span class="gac-id"><strong>' + escapeHtml(item.name) + "</strong><small>" + (item.lastAt ? escapeHtml(formatDateTime(item.lastAt)) : "Нет сессий") + '</small></span><span class="gac-arrow">' + arrow + "</span></button></td>" + cell("income", '<span class="gac-amount">' + (hidden ? "" : spark(accountTrend(item, mode, now))) + "<b>" + (hidden ? "•••• ₽" : money(item.income)) + "</b></span>") + cell("count", "<b>" + (hidden ? "••••" : fmt2(item.count)) + "</b>") + cell("minutes", "<b>" + (hidden ? "••••" : fmt2(item.minutes)) + "</b>") + cell("rate", paybackMarkup(item.payback, hidden)) + "</tr>").join("") + "</tbody></table>";
 }
 var focus = "";
 var section = "summary";
@@ -3617,7 +3613,7 @@ function renderGraphiteAccounts(holder, rows, mode, now, refresh) {
     return;
   }
   if (section === "games") {
-    content.innerHTML = '<input class="gac-query" type="search" aria-label="Найти игру" placeholder="Найти игру" autocomplete="off" value="' + escapeHtml(query) + '"><div class="card gac-feed"></div><div class="gac-pager"><button type="button" class="gac-action" data-gac-prev aria-label="Предыдущая страница">' + arrow2 + '</button><span aria-live="polite"></span><button type="button" class="gac-action" data-gac-next aria-label="Следующая страница">' + arrow2 + "</button></div>";
+    content.innerHTML = '<input class="gac-query" type="search" aria-label="Найти игру" placeholder="Найти игру" autocomplete="off" value="' + escapeHtml(query) + '"><div class="card gac-feed"></div><div class="gac-pager"><button type="button" class="gac-action" data-gac-prev aria-label="Предыдущая страница">' + arrow + '</button><span aria-live="polite"></span><button type="button" class="gac-action" data-gac-next aria-label="Следующая страница">' + arrow + "</button></div>";
     const update = () => {
       const data = accountGamePage(item.games, query, page, 10, hidden);
       page = data.page;
@@ -3893,7 +3889,7 @@ function mountOnboarding(home, controller, getRecords) {
   return { refresh };
 }
 
-// views/graphite-help.js?v=1
+// views/graphite-help.js?v=2
 var topics = [
   ["sessions", "Как импортировать сессии?", "В RentalGames откройте историю использования аккаунтов, выберите месяц и скопируйте отчёт целиком. В RentLedger нажмите «Импорт», выберите сессии, вставьте текст или откройте файл CSV, TSV, TXT. Проверьте предпросмотр, исправьте ошибки и подтвердите добавление.", "отчет прокаты статистика"],
   ["months", "Как импортировать историю за несколько месяцев?", "RentalGames позволяет копировать историю использования только за один месяц. Начните с самого раннего нужного месяца: скопируйте его отчёт, импортируйте и проверьте результат. Повторите для каждого следующего месяца отдельно, включая текущий. Не нужно объединять отчёты вручную. Если импортируете текущий месяц повторно, точные дубли будут пропущены. Для просмотра всей истории выберите период «Всё».", "месяц год месяцы январь периоды повтор"],
@@ -3905,7 +3901,7 @@ var topics = [
   ["backup", "Как создать резервную копию?", "Откройте «Резервные копии» через «Настройки» или меню «Ещё». Создайте и скачайте JSON-файл. Храните его отдельно от браузера: очистка данных сайта или удаление PWA могут привести к потере локальных записей. Копия содержит полные данные, даже при скрытых суммах.", "экспорт скачать сохранение перенос"],
   ["restore", "Как восстановить данные?", "В «Резервных копиях» выберите JSON-файл и проверьте сравнение. «Объединить» добавляет отсутствующие идентификаторы и сохраняет текущую версию при расхождениях. «Заменить всё» заменяет текущие записи данными из копии; требуется отдельное подтверждение. Перед изменением создаётся снимок текущих данных. До подтверждения записи не меняются.", "восстановление бэкап перенос импорт json"],
   ["offline", "Работает ли RentLedger без интернета?", "После первого успешного запуска и сохранения ресурсов приложения можно пользоваться локальными записями, импортировать скопированные отчёты и открывать помощь без сети. Для получения новых отчётов на RentalGames и отправки электронной почты нужна связь.", "офлайн pwa интернет сеть"],
-  ["onboarding", "Как вернуться к инструкциям после пропуска настройки?", "Помощь остаётся доступной в боковом меню на компьютере, в меню «Ещё» на телефоне и внизу страниц. Вы можете использовать инструкции в любое время, даже если настройка завершена или пропущена.", "начало работы онбординг настройка"]
+  ["onboarding", "Как вернуться к инструкциям после пропуска настройки?", "Откройте «Настройки» → «Информация и поддержка» → «Помощь». Вы можете использовать инструкции в любое время, даже если настройка завершена или пропущена.", "начало работы онбординг настройка"]
 ];
 var normalize = (value) => String(value).toLocaleLowerCase("ru").replaceAll("ё", "е").trim();
 function filterHelp(query2 = "") {
@@ -4258,13 +4254,15 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
   } };
 }
 
-// views/graphite-settings.js?v=10
+// views/graphite-settings.js?v=11
 var glyphs = { check: "m5 12 4 4L19 6", calendar: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2M8 17h2", eye: "M3 3l18 18M6 7q-2 1-4 5 6 10 14 6M10 5q7-2 12 7l-2 3", drive: "M5 5h14l3 10v4H2v-4zM2 15h20m-5 2h2", next: "m9 6 6 6-6 6", down: "m6 9 6 6 6-6", diagnostics: "M2 12h5l3-9 4 18 3-9h5" };
 var icon2 = (k) => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' + glyphs[k] + '"/></svg>';
 var mini = (kind) => '<span class="pref-demo pref-' + kind + '"><span class="pref-window"><span class="pref-rail"><i></i><i></i><i></i><i></i><i></i></span><span class="pref-main"><i></i><i></i><span class="pref-mini-chart"><svg viewBox="0 0 124 30" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M2 26 17 20 30 23 43 12 55 18 69 8 82 14 96 4 110 9 122 2" stroke="currentColor"/></svg></span></span></span></span>';
 var themes = { light: "Светлая", dark: "Тёмная", system: "Системная" };
 function settingsMarkup() {
-  return '<div class="prefs"><section aria-labelledby="pref-theme-header"><h2 id="pref-theme-header">Тема оформления</h2><div class="pref-themes" role="group" aria-label="Тема оформления">' + Object.entries(themes).map(([v, label]) => '<button type="button" data-pref-theme="' + v + '" aria-pressed="false"><span class="pref-sample" aria-hidden="true">' + (v === "dark" ? "" : mini("day")) + (v === "light" ? "" : mini("night")) + '</span><span class="pref-caption">' + label + '<span class="pref-dot">' + icon2("check") + "</span></span></button>").join("") + '</div></section><section aria-labelledby="pref-data-header"><h2 id="pref-data-header">Отображение данных</h2><div class="pref-panel"><label class="pref-row pref-period"><span class="pref-icon">' + icon2("calendar") + '</span><span class="pref-copy"><strong>Период по умолчанию</strong><small>Для Главной, Аналитики, Аккаунтов и Финансов</small></span><span class="pref-select"><select aria-label="Период по умолчанию">' + Object.entries(PERIOD_LABELS).map(([v, l]) => '<option value="' + v + '">' + l + "</option>").join("") + "</select>" + icon2("down") + '</span></label><button class="pref-row pref-privacy" type="button" role="switch" aria-checked="false" aria-label="Скрывать финансовые показатели" aria-describedby="pref-privacy-info"><span class="pref-icon">' + icon2("eye") + '</span><span class="pref-copy"><strong>Скрывать финансовые показатели</strong><small id="pref-privacy-info">Суммы, начисленные минуты, остатки и окупаемость скрыты.</small></span><span class="pref-switch" aria-hidden="true"></span></button></div></section><section aria-labelledby="pref-store-header"><h2 id="pref-store-header">Управление данными</h2><div class="pref-panel"><button class="pref-row" type="button" data-open-page="backups" aria-label="Резервные копии"><span class="pref-icon">' + icon2("drive") + '</span><span class="pref-copy"><strong>Резервные копии</strong><small class="pref-backup-status"></small></span>' + icon2("next") + '</button><button class="pref-row" type="button" data-open-page="diagnostics"><span class="pref-icon">' + icon2("diagnostics") + '</span><span class="pref-copy"><strong>Диагностика</strong></span>' + icon2("next") + '</button></div></section><section aria-labelledby="pref-metrica-header"><h2 id="pref-metrica-header">Аналитика использования</h2><div class="pref-panel"><div class="pref-row"><span class="pref-copy"><strong>Яндекс Метрика (необязательно)</strong><small>Только просмотры разделов и технические данные соединения. Логины, суммы, история и содержимое полей не отправляются. Отказ не ограничивает работу RentLedger.</small><small class="pref-metrica-status" role="status"></small></span></div><button class="pref-row" type="button" data-g-action="consent"><span class="pref-copy"><strong>Условия согласия на аналитику</strong></span></button><button class="pref-row" type="button" data-metrica-choice="yes" disabled><span class="pref-copy"><strong>Разрешить аналитику</strong></span></button><button class="pref-row" type="button" data-metrica-choice="no"><span class="pref-copy"><strong>Отказаться / отозвать согласие</strong></span></button></div></section><div class="pref-auto" role="status">' + icon2("check") + "<span></span></div></div>";
+  return '<div class="prefs"><section aria-labelledby="pref-theme-header"><h2 id="pref-theme-header">Тема оформления</h2><div class="pref-themes" role="group" aria-label="Тема оформления">' + Object.entries(themes).map(([v, label]) => '<button type="button" data-pref-theme="' + v + '" aria-pressed="false"><span class="pref-sample" aria-hidden="true">' + (v === "dark" ? "" : mini("day")) + (v === "light" ? "" : mini("night")) + '</span><span class="pref-caption">' + label + '<span class="pref-dot">' + icon2("check") + "</span></span></button>").join("") + '</div></section><section aria-labelledby="pref-data-header"><h2 id="pref-data-header">Отображение данных</h2><div class="pref-panel"><label class="pref-row pref-period"><span class="pref-icon">' + icon2("calendar") + '</span><span class="pref-copy"><strong>Период по умолчанию</strong><small>Для Главной, Аналитики, Аккаунтов и Финансов</small></span><span class="pref-select"><select aria-label="Период по умолчанию">' + Object.entries(PERIOD_LABELS).map(([v, l]) => '<option value="' + v + '">' + l + "</option>").join("") + "</select>" + icon2("down") + '</span></label><button class="pref-row pref-privacy" type="button" role="switch" aria-checked="false" aria-label="Скрывать финансовые показатели" aria-describedby="pref-privacy-info"><span class="pref-icon">' + icon2("eye") + '</span><span class="pref-copy"><strong>Скрывать финансовые показатели</strong><small id="pref-privacy-info">Суммы, начисленные минуты, остатки и окупаемость скрыты.</small></span><span class="pref-switch" aria-hidden="true"></span></button></div></section><section aria-labelledby="pref-store-header"><h2 id="pref-store-header">Управление данными</h2><div class="pref-panel"><button class="pref-row" type="button" data-open-page="backups" aria-label="Резервные копии"><span class="pref-icon">' + icon2("drive") + '</span><span class="pref-copy"><strong>Резервные копии</strong><small class="pref-backup-status"></small></span>' + icon2("next") + '</button><button class="pref-row" type="button" data-open-page="diagnostics"><span class="pref-icon">' + icon2("diagnostics") + '</span><span class="pref-copy"><strong>Диагностика</strong></span>' + icon2("next") + '</button></div></section><section aria-labelledby="pref-metrica-header"><h2 id="pref-metrica-header">Аналитика использования</h2><div class="pref-panel"><div class="pref-row"><span class="pref-copy"><strong>Яндекс Метрика (необязательно)</strong><small>Только просмотры разделов и технические данные соединения. Логины, суммы, история и содержимое полей не отправляются. Отказ не ограничивает работу RentLedger.</small><small class="pref-metrica-status" role="status"></small></span></div><button class="pref-row" type="button" data-g-action="consent"><span class="pref-copy"><strong>Условия согласия на аналитику</strong></span></button><button class="pref-row" type="button" data-metrica-choice="yes" disabled><span class="pref-copy"><strong>Разрешить аналитику</strong></span></button><button class="pref-row" type="button" data-metrica-choice="no"><span class="pref-copy"><strong>Отказаться / отозвать согласие</strong></span></button></div></section><section aria-labelledby="pref-info-header"><h2 id="pref-info-header">Информация и поддержка</h2><div class="pref-panel">' + [["terms", "Условия использования"], ["privacy", "Конфиденциальность"], ["help", "Помощь"]].map(
+    ([action3, label]) => '<button class="pref-row" type="button" data-g-action="' + action3 + '" aria-haspopup="dialog"><span class="pref-copy"><strong>' + label + "</strong></span>" + icon2("next") + "</button>"
+  ).join("") + '</div></section><div class="pref-auto" role="status">' + icon2("check") + "<span></span></div></div>";
 }
 function mountGraphiteSettings(section2, { preferences: preferences2, chooseTheme, choosePeriod, togglePrivacy, metrica: metrica2 }) {
   section2.innerHTML = settingsMarkup();
@@ -4463,7 +4461,7 @@ function incomeShares(model, cut) {
 
 // views/analytics-chart.js?v=2
 var number = (n2) => n2.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
-function rangeLabel2(range) {
+function rangeLabel(range) {
   if (!range) return "За всё время";
   const last = new Date(range.end.getTime() - 1);
   const showYear = range.start.getFullYear() !== last.getFullYear() || last.getFullYear() !== (/* @__PURE__ */ new Date()).getFullYear();
@@ -4534,8 +4532,8 @@ function mountAnalyticsTrend(holder, trend, metric) {
   function select(index, show) {
     const current = g.current[index], prior = g.previous[index], x = g.x(index);
     const lines = [["Текущий", current], ["Предыдущий", prior]].filter(([, p]) => p);
-    control.setAttribute("aria-valuetext", lines.map(([label, p]) => label + ": " + rangeLabel2(p) + " · " + value(p.value)).join("; "));
-    tip.innerHTML = lines.map(([label, p]) => "<span>" + label + " · " + escapeHtml(rangeLabel2(p)) + "</span><strong>" + value(p.value) + "</strong>").join("");
+    control.setAttribute("aria-valuetext", lines.map(([label, p]) => label + ": " + rangeLabel(p) + " · " + value(p.value)).join("; "));
+    tip.innerHTML = lines.map(([label, p]) => "<span>" + label + " · " + escapeHtml(rangeLabel(p)) + "</span><strong>" + value(p.value) + "</strong>").join("");
     tip.style.setProperty("--tip-x", x / g.width * 100 + "%");
     tip.hidden = !show;
     cross.setAttribute("d", "M" + x + " " + g.top + "V" + g.base);
@@ -4581,7 +4579,7 @@ var groupLabels = { game: "игры", account: "аккаунты" };
 var sortLabels2 = { impact: "По величине изменения", up: "Сначала рост", down: "Сначала снижение", amount: "По начислениям", sessions: "По сессиям", az: "По названию" };
 var grainLabels = { day: "По дням", week: "По 7 дням", month: "По месяцам", year: "По годам" };
 var grainNames = { day: "день", week: "7 дней", month: "месяц", year: "год" };
-var arrow3 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+var arrow2 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 var option2 = (key2, name) => '<option value="' + escapeHtml(key2) + '">' + escapeHtml(name) + "</option>";
 function explain(now, before, compare, hidden) {
   if (!compare) return "Сравнение недоступно для периода «Всё».";
@@ -4630,10 +4628,10 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
       <div id="ga-library-search" class="ga-library-search" hidden>
         <input type="search" aria-label="Поиск по названию" placeholder="Найти игру" autocomplete="off" class="ga-query">
         <select aria-label="Сортировка" class="ga-sort"></select>
-        <div class="ga-pager"><span class="ga-count" aria-live="polite"></span><button class="ga-button ga-prev" type="button" aria-label="Предыдущая страница">${arrow3}</button><button class="ga-button ga-next" type="button" aria-label="Следующая страница">${arrow3}</button></div>
+        <div class="ga-pager"><span class="ga-count" aria-live="polite"></span><button class="ga-button ga-prev" type="button" aria-label="Предыдущая страница">${arrow2}</button><button class="ga-button ga-next" type="button" aria-label="Следующая страница">${arrow2}</button></div>
       </div>
       <div class="ga-list"></div>
-      <button type="button" class="ga-button ga-rest" hidden><span></span><b></b>${arrow3}</button>
+      <button type="button" class="ga-button ga-rest" hidden><span></span><b></b>${arrow2}</button>
     </section>
     <section class="card ga-panel" aria-label="График">
       <div class="ga-tabs" role="group" aria-label="Показатель">
@@ -4689,7 +4687,7 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
     q(".ga-reset").hidden = !settings.account && !settings.game;
     if (!grainOptions(model).includes(settings.grain)) settings.grain = defaultGrain(model);
     q("#ga-comparison-title").textContent = direction2(model.period.compare, hidden);
-    q(".ga-dates").textContent = (model.period.compare ? rangeLabel2(model.priorRange) + " → " : "") + rangeLabel2(model.range);
+    q(".ga-dates").textContent = (model.period.compare ? rangeLabel(model.priorRange) + " → " : "") + rangeLabel(model.range);
     q(".ga-summary").innerHTML = comparisonSummary(model, hidden);
     q(".ga-explain").textContent = explain(model.now, model.before, model.period.compare, hidden);
     const cents = (value) => Math.round(value * 100);
@@ -4766,7 +4764,7 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
     q(".ga-total").textContent = hidden ? "••••" : minutes ? fmt4(model.now.minutes) + " мин" : money(model.now.income);
     const blocked = hidden || empty3 || share && !model.now.count;
     q(".ga-key").hidden = blocked || share || !compare;
-    q(".ga-key").innerHTML = q(".ga-key").hidden ? "" : "<span>" + escapeHtml(rangeLabel2(model.range)) + "</span><span>" + escapeHtml(rangeLabel2(model.priorRange)) + "</span>";
+    q(".ga-key").innerHTML = q(".ga-key").hidden ? "" : "<span>" + escapeHtml(rangeLabel(model.range)) + "</span><span>" + escapeHtml(rangeLabel(model.priorRange)) + "</span>";
     q(".ga-trend").hidden = blocked || share;
     q(".ga-donut").hidden = blocked || !share;
     q(".ga-empty").hidden = !blocked;
@@ -5345,8 +5343,8 @@ function sessionRowMarkup(r, selected = null, mode = "", masked = false) {
 }
 function pager(key2, p) {
   if (p.pages <= 1) return "";
-  const arrow4 = (page2, label, glyph2) => '<button type="button" data-ss-step="' + page2 + '" aria-label="' + label + '"' + (page2 < 0 || page2 >= p.pages ? " disabled" : "") + ">" + icon4(glyph2) + "</button>";
-  return '<div class="ss-pages" data-ss-pages="' + key2 + '"><span>' + n(p.first) + "–" + n(p.last) + " из " + n(p.total) + "</span><div>" + arrow4(p.page - 1, "Новые сессии", "left") + '<select aria-label="Страница сессий">' + Array.from({ length: p.pages }, (_, i) => '<option value="' + i + '"' + (i === p.page ? " selected" : "") + ">" + (i + 1) + " / " + p.pages + "</option>").join("") + "</select>" + arrow4(p.page + 1, "Предыдущие сессии", "right") + "</div></div>";
+  const arrow3 = (page2, label, glyph2) => '<button type="button" data-ss-step="' + page2 + '" aria-label="' + label + '"' + (page2 < 0 || page2 >= p.pages ? " disabled" : "") + ">" + icon4(glyph2) + "</button>";
+  return '<div class="ss-pages" data-ss-pages="' + key2 + '"><span>' + n(p.first) + "–" + n(p.last) + " из " + n(p.total) + "</span><div>" + arrow3(p.page - 1, "Новые сессии", "left") + '<select aria-label="Страница сессий">' + Array.from({ length: p.pages }, (_, i) => '<option value="' + i + '"' + (i === p.page ? " selected" : "") + ">" + (i + 1) + " / " + p.pages + "</option>").join("") + "</select>" + arrow3(p.page + 1, "Предыдущие сессии", "right") + "</div></div>";
 }
 function sessionMonthMarkup(g, expanded, page2, selected, mode, masked) {
   const metric = (label, value, extra = "") => '<span class="ss-metric ' + extra + '"><small>' + label + "</small>" + value + "</span>";
@@ -6278,7 +6276,7 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
   } };
 }
 
-// views/graphite.js?v=25
+// views/graphite.js?v=26
 var paths3 = {
   dashboard: "M3 10 12 3l9 7v10H15v-7H9v7H3Z",
   analytics: "M3 20V5m0 15h18M6 15l5-6 4 3 6-8M16 4h5v5",
@@ -6468,7 +6466,7 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
     terms: termsMarkup,
     privacy: privacyMarkup,
     consent: consentMarkup,
-    more: '<div class="g-list">' + secondary.concat(["settings", "backups"]).map(pageButton).join("") + action2("help", info.help) + ('<a class="g-link" data-support-link href="https://yoomoney.ru/fundraise/1ME8QDJ4L19.261227" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="Поддержать автора">' + icon7("support") + "<span>" + info.support + "</span></a>") + "</div>",
+    more: '<div class="g-list">' + secondary.concat(["settings", "backups"]).map(pageButton).join("") + ('<a class="g-link" data-support-link href="https://yoomoney.ru/fundraise/1ME8QDJ4L19.261227" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="Поддержать автора">' + icon7("support") + "<span>" + info.support + "</span></a>") + "</div>",
     import: ""
   };
   const labels2 = { ...info, privacy: "Политика конфиденциальности", consent: "Согласие на аналитику", more: "Ещё", import: "Импорт", guide: "Помощь" };
@@ -6574,10 +6572,10 @@ if (toastElement2) {
 }
 
 // version.js?v=12
-var APP_VERSION = "1.1.3";
+var APP_VERSION = "1.1.4";
 
-// views/diagnostics.js?v=138
-var SHELL_GENERATION = "v138";
+// views/diagnostics.js?v=140
+var SHELL_GENERATION = "v140";
 var { sessionKey: sessionKey3, financeRecordError: financeRecordError2 } = core_default;
 function renderDiagnostics() {
   const dup = groupBy(state.sessions, sessionKey3), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);

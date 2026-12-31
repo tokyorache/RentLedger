@@ -1,12 +1,12 @@
 import {privacyMarkup,consentMarkup,termsMarkup} from './graphite-legal.js?v=4';
 import {mountOnboarding} from './onboarding.js?v=2';
-import {helpMarkup,bindHelp} from './graphite-help.js?v=1';
+import {helpMarkup,bindHelp} from './graphite-help.js?v=2';
 import {mountGraphiteBackups} from './graphite-backups.js?v=3';
-import {mountGraphiteSettings} from './graphite-settings.js?v=10';
+import {mountGraphiteSettings} from './graphite-settings.js?v=11';
 // Graphite: подключение поведения к единственной HTML-оболочке.
 import core from '../core.js?v=12';
 import { mountGraphiteAnalytics } from './analytics.js?v=7';
-import { mountGraphiteHome } from './home.js?v=6';
+import { mountGraphiteHome } from './home.js?v=7';
 import { mountGraphiteFinance } from './graphite-finance.js?v=8';
 import { mountGraphiteSessions } from './graphite-sessions.js?v=7';
 import { mountGraphiteHistory } from './graphite-history.js?v=4';
@@ -154,7 +154,7 @@ export function mountGraphite({navigate,refresh,sessions,finance,refreshAccounts
     help:helpMarkup(), guide:helpMarkup(),
     terms:termsMarkup,
     privacy:privacyMarkup, consent:consentMarkup,
-    more:'<div class="g-list">'+secondary.concat(['settings','backups']).map(pageButton).join('')+action('help',info.help)+('<a class="g-link" data-support-link href="https://yoomoney.ru/fundraise/1ME8QDJ4L19.261227" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="Поддержать автора">'+icon('support')+'<span>'+info.support+'</span></a>')+'</div>',
+    more:'<div class="g-list">'+secondary.concat(['settings','backups']).map(pageButton).join('')+('<a class="g-link" data-support-link href="https://yoomoney.ru/fundraise/1ME8QDJ4L19.261227" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="Поддержать автора">'+icon('support')+'<span>'+info.support+'</span></a>')+'</div>',
     import:''
   };
   const labels={...info,privacy:'Политика конфиденциальности',consent:'Согласие на аналитику',more:'Ещё',import:'Импорт',guide:'Помощь'};
