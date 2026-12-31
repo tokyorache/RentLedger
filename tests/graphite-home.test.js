@@ -120,6 +120,31 @@ test('Главная: скрытие финансов очищает ранги,
   assert.equal(nodes.get('gHomeTrend').textContent,'График скрыт');
   assert.equal(nodes.get('gHomeRanks').textContent,'Рейтинг скрыт');
   assert.equal(nodes.get('gHomeChange').hidden,true);
-  assert.equal(nodes.get('gHomeBalanceDate').textContent,'');
+  assert.equal(nodes.get('gHomeMinutes').title,'');
   assert.doesNotMatch([...nodes.values()].map(n=>n.textContent).join(' '),/700|679|2676|private_account/);
+});
+
+test('Главная показывает даты, текущий баланс и доли по модели при наличии остатка RG',t=>{
+  const original=globalThis.document,nodes=new Map();
+  const element=()=>({classList:{toggle(){},remove(){}},querySelector(){return this},replaceChildren(){},
+    setAttribute(){},addEventListener(){},style:{setProperty(){}}});
+  globalThis.document={documentElement:{hasAttribute:()=>false},getElementById(id){
+    if(!nodes.has(id))nodes.set(id,element());
+    return nodes.get(id);
+  }};
+  t.after(()=>{if(original===undefined)delete globalThis.document;else globalThis.document=original;});
+  const m=buildDashboardModel([session(24,'a',4000),session(25,'b',8000)],[transfer],'month',today);
+  renderGraphiteHome(m);
+  assert.match(nodes.get('gHomeDates').textContent,/^1.*25 декабря 2026/);
+  assert.match(nodes.get('gHomeBalanceNow').textContent,/700,00/);
+  assert.equal(nodes.has('gHomeNet'),false);
+  assert.equal(nodes.has('gHomeCash'),false);
+  assert.match(nodes.get('gHomeRanks').innerHTML,/66,7 %/);
+  assert.equal(nodes.get('gHomeChange').hidden,true);
+  assert.match(nodes.get('gHomeTrend').innerHTML,/gh-line/);
+  for(const [mode,pattern] of [['today',/^25 декабря 2026/],['7d',/^19.*25 декабря/],['all',/^24.*25 декабря/]]){
+    renderGraphiteHome(buildDashboardModel([session(24,'a',4000),session(25,'b',8000)],[transfer],mode,today));
+    assert.match(nodes.get('gHomeDates').textContent,pattern);
+    assert.equal(nodes.get('gHomeCompare').hidden,mode==='all');
+  }
 });
