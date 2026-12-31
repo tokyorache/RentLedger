@@ -1,0 +1,43 @@
+RAISKY - FREE PERSONAL & COMMERCIAL USE LICENSE
+Version 1.0 | 23 December 2026
+Copyright (c) 2026 Valery Raisky. All rights reserved except as expressly granted.
+
+ENGLISH
+
+1. Scope
+This license applies to RAISKY Black and RAISKY Black Italic font files, version 1.000, obtained from an authorized source. Valery Raisky grants you a worldwide, royalty-free, non-exclusive license to use the fonts for personal and commercial purposes.
+
+2. Permitted use
+You may install and use the fonts in an unlimited number of personal and commercial projects, including printed and digital design, advertising, branding, logos, packaging, merchandise, video, publications, websites and applications. You may sell and distribute the resulting designs and products. Attribution is appreciated but not required in finished projects.
+You may embed the fonts in documents, websites and applications as needed to display text as part of those projects. Technical format conversion or subsetting solely for such embedding is permitted, provided it does not alter the typeface design or create a standalone font product for distribution.
+
+3. Restrictions
+You may not sell, sublicense, repackage, upload to a font download service, or otherwise independently redistribute the original or derived font files without the author's prior written permission. You may not modify, adapt or rename the font files for other purposes without prior written permission. These restrictions do not prohibit permitted embedding described above or sharing a link to an authorized download source. Retain existing copyright and license notices in font files and any permitted embedded or converted copies where technically possible.
+
+4. Ownership
+The author retains all rights not expressly granted by this license. This license does not transfer ownership of the font files or grant rights to use RAISKY branding as your own.
+
+5. Warranty and liability
+The fonts are provided as is, without warranties, to the maximum extent permitted by applicable law. To that extent, the author is not liable for damage arising from use of or inability to use the fonts. Nothing in this license excludes rights or liabilities that cannot lawfully be excluded.
+
+РУССКИЙ
+
+ЛИЦЕНЗИЯ RAISKY - БЕСПЛАТНОЕ ЛИЧНОЕ И КОММЕРЧЕСКОЕ ИСПОЛЬЗОВАНИЕ
+
+1. Область действия
+Лицензия распространяется на файлы шрифтов RAISKY Black и RAISKY Black Italic версии 1.000, полученные из авторизованного источника. Валерий Райский (Valery Raisky) предоставляет неисключительное, безвозмездное право использования шрифтов по всему миру в личных и коммерческих целях.
+
+2. Разрешено
+Устанавливать и использовать шрифты в неограниченном количестве личных и коммерческих проектов, включая печатный и цифровой дизайн, рекламу, брендинг, логотипы, упаковку, мерч, видео, публикации, сайты и приложения. Продавать и распространять созданные с использованием шрифтов дизайны и продукты. Указание автора в готовых проектах приветствуется, но не обязательно.
+Встраивать шрифты в документы, сайты и приложения для отображения текста в составе таких проектов. Техническая конвертация формата или сокращение набора символов исключительно для такого встраивания допускаются, если не меняют дизайн гарнитуры и не создают отдельный шрифтовой продукт для распространения.
+
+3. Ограничения
+Без предварительного письменного разрешения автора запрещается продавать, сублицензировать, переупаковывать, размещать на сервисах скачивания шрифтов или иным способом самостоятельно распространять исходные и производные файлы шрифтов. Запрещается модифицировать, адаптировать или переименовывать файлы шрифтов для иных целей без предварительного письменного разрешения автора. Эти ограничения не запрещают разрешённое встраивание, указанное выше, или распространение ссылки на авторизованный источник скачивания. Существующие сведения об авторских правах и лицензии должны сохраняться в файлах шрифтов и разрешённых встроенных или конвертированных копиях, если это технически возможно.
+
+4. Права автора
+Все права, прямо не предоставленные настоящей лицензией, сохраняются за автором. Лицензия не передаёт право собственности на файлы шрифтов и не разрешает использовать бренд RAISKY в качестве собственного.
+
+5. Гарантии и ответственность
+Шрифты предоставляются «как есть», без гарантий, в пределах, допускаемых применимым законодательством. В этих пределах автор не несёт ответственности за ущерб, возникший вследствие использования или невозможности использования шрифтов. Лицензия не ограничивает права и ответственность, которые не могут быть ограничены по закону.
+
+Copyright (c) 2026 Valery Raisky.

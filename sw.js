@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rg-analytics-shell-v140-mvp';
+const CACHE_NAME = 'rg-analytics-shell-v142-mvp';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -9,6 +9,8 @@ const SHELL_FILES = [
   './fonts/InterVariable.woff2',
   './fonts/Inter-LICENSE.txt',
   './THIRD-PARTY-NOTICES.txt',
+  './fonts/RAISKY-Black.ttf',
+  './fonts/RAISKY-LICENSE.txt',
   './fonts/Manrope-Regular.ttf',
   './fonts/Manrope-Medium.ttf',
   './fonts/Manrope-SemiBold.ttf',
