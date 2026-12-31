@@ -3,7 +3,7 @@ import {escapeHtml,money,privateMode,showToast} from '../ui.js?v=2';
 import {state,saveHistoryChange,withStorageLock} from '../store.js?v=13';
 import {emitDataChanged} from '../events.js';
 import {availableRange,buildHomeTrend} from './dashboard-model.js?v=4';
-import {mountHomeTrend} from './home-chart.js?v=2';
+import {mountHomeTrend} from './home-chart.js?v=3';
 
 const {accountKey,gameKey,getPeriodRange,formatDateTime,validateAccountCosts}=core;
 const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:1});

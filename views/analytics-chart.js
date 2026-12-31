@@ -1,5 +1,5 @@
 import {escapeHtml,money} from '../ui.js?v=2';
-import {homeAxis} from './home-chart.js?v=2';
+import {homeAxis} from './home-chart.js?v=3';
 
 export const number=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:1});
 export function rangeLabel(range) {

@@ -15,10 +15,10 @@ import { DATA_CHANGED, emitDataChanged } from './events.js';
 import { renderDashboard } from './views/dashboard.js?v=21';
 import { renderSessions, scopeSessionsToAccount } from './views/sessions.js?v=20';
 import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/accounts.js?v=21';
-import { mountGraphite } from './views/graphite.js?v=25';
+import { mountGraphite } from './views/graphite.js?v=26';
 import { sessionMutationIssue } from './views/finance-model.js?v=4';
 import { createOnboarding } from './views/onboarding.js?v=2';
-import { renderDiagnostics } from './views/diagnostics.js?v=138';
+import { renderDiagnostics } from './views/diagnostics.js?v=140';
 
 installInteractionPolicy();
 
