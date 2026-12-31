@@ -1169,3 +1169,15 @@ html:has(.im[open]){overflow:hidden}
  .g-help .g-dialog-head {top:calc(-12px - var(--safe-top));padding:calc(8px + var(--safe-top)) 0 8px;margin-top:calc(-1 * var(--safe-top))}
  .hp-home {grid-template-columns:minmax(0,1fr);gap:20px}
 }
+
+/* iOS can zoom focused controls below 16 CSS px. Keep this floor above
+   component font shorthands, including dialogs mounted outside the shell. */
+@media (max-width: 650px), (pointer: coarse) and (hover: none) {
+  html[data-graphite] :is(
+    input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"],
+              [type="button"], [type="submit"], [type="reset"], [type="image"], [type="color"]),
+    textarea, select, [contenteditable]:not([contenteditable="false"])
+  ) {
+    font-size: max(16px, 1rem) !important;
+  }
+}
