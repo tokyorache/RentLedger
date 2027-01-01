@@ -27,7 +27,7 @@ test('RC8: narrow headings and tabs can wrap when text is enlarged',()=>{
  assert.match(css,/\.g-head \.g-actions\s*\{flex-shrink:0/);
  assert.match(css,/\.ga-tabs button\s*\{font-size:clamp\(11px,3\.25cqi,14px\);min-width:0;white-space:normal;overflow-wrap:anywhere/);
  assert.match(css,/\.gf-tabs button\{white-space:normal;overflow-wrap:anywhere/);
- assert.match(css,/\.gf-period-slot \.g-period button\{white-space:normal;overflow-wrap:anywhere/);
+ assert.match(css,/\.g-period \.g-choices > button \{[^}]*white-space:nowrap;min-width:var\(--tap\)/);
 });
 
 test('RC8: Manrope uses five bundled font weights with the OFL notice',()=>{
@@ -40,4 +40,21 @@ test('RC8: Manrope uses five bundled font weights with the OFL notice',()=>{
   assert.ok(font.length>10000);
  }
  assert.match(readFileSync(new URL('../fonts/Manrope-LICENSE.txt',import.meta.url),'utf8'),/SIL OPEN FONT LICENSE Version 1\.1/);
+});
+
+test('Period controls share Home tokens and responsive geometry across tabs',()=>{
+ assert.match(css,/--period-width:483px; --period-radius:16px; --period-inset:4px; --period-gap:2px/);
+ assert.match(css,/\.g-choices \{[^}]*grid-template-columns:var\(--period-columns\);gap:var\(--period-gap\);[^}]*width:var\(--period-width\)/);
+ assert.match(css,/\.g-period \.g-choices > button \{[^}]*padding:var\(--period-inset\) var\(--period-padding-inline\);font-size:var\(--period-size\);[^}]*font-weight:550/);
+ assert.match(css,/\.g-period \.g-choices > button\[aria-pressed=true\] \{[^}]*background:var\(--picked\);color:var\(--text\);font-weight:700/);
+ assert.match(css,/@container\(max-width:900px\) \{[^}]*\.g-period[^}]*\}\s*\.g-choices \{--period-size:12px;--period-padding-inline:0px;width:100%/);
+ assert.match(css,/@container\(max-width:340px\) \{\s*\.g-choices \{--period-size:11px;--period-columns:1\.15fr \.92fr 1\.15fr 1fr \.72fr;--period-gap:0px/);
+ assert.doesNotMatch(css,/\.(?:gh|ga|gf)-period-slot \.g-(?:period|choices)[^{]*\{/);
+ assert.doesNotMatch(css,/\[data-installed\] \.g-period/);
+ assert.match(css,/\.ga-tools \{[^}]*grid-template-columns:var\(--period-width\)/);
+ assert.match(css,/\.gf-tools\{[^}]*grid-template-columns:var\(--period-width\) minmax\(0,230px\);[^}]*align-items:stretch/);
+ assert.match(css,/@container\(max-width:900px\)\{\.gf-tools\{grid-template-columns:minmax\(0,1fr\)\}\}/);
+ // Finances intentionally keeps an independent filter state but clones the same choices.
+ const finance=readFileSync(new URL('../views/graphite-finance.js',import.meta.url),'utf8');
+ assert.match(finance,/document\.querySelector\('\.g-period \.g-choices'\)\.cloneNode\(true\)/);
 });

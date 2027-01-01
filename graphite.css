@@ -15,6 +15,8 @@ html[data-graphite] {
   --accent:var(--green); --accentSoft:color-mix(in srgb,var(--green) 12%,transparent);
   --card-padding:20px; --card-padding-featured:20px; --radius-card:22px;
   --radius-card-featured:22px; --radius-card-compact:18px; --card-gap:16px; --field:12px;
+  --period-width:483px; --period-radius:16px; --period-inset:4px; --period-gap:2px;
+  --period-columns:repeat(4,1fr) .72fr; --period-size:14px; --period-padding-inline:20px;
   --tap:44px; --shadow:none; --shadow-card:none; --font-lg:17px; --font-xs:12px;
   --font-display:26px; --font-metric:clamp(20px,2.1vw,28px);
   --type:Manrope,Inter,system-ui,-apple-system,sans-serif;
@@ -81,7 +83,7 @@ html[data-graphite][data-installed] :is(body,dialog,.g-side,.tablewrap) {touch-a
 /* R/L cap bounds center at y=32, matching the hourglass; ignore descenders. */
 [data-graphite] .g-brand .g-wordmark {width:110.69px;height:24px;flex-shrink:0;transform:none}
 [data-graphite] .g-fold .g-side .g-wordmark {display:none}
-[data-graphite] .g-side button.active,[data-graphite] .g-bottom button.active,[data-graphite] .g-period button[aria-pressed=true] {background:var(--picked);color:var(--text);font-weight:700}
+[data-graphite] .g-bottom button.active,[data-graphite] .g-side button.active {background:var(--picked);color:var(--text);font-weight:700}
 /* Remove the old inset selection marker on both navigation bars. */
 [data-graphite] .g-side button.active {box-shadow:none}
 [data-graphite] .g-bottom button.active {box-shadow:none}
@@ -105,9 +107,32 @@ html[data-graphite][data-installed] :is(body,dialog,.g-side,.tablewrap) {touch-a
 .g-dialog-head button span {display:none}
 [data-graphite] .g-actions button,[data-graphite] .g-dialog-head button {justify-content:center}
 [data-graphite] .g-actions [data-g-action=import],[data-graphite] .g-dialog [data-g-action=copy] {background:var(--text);color:var(--color-on-accent);padding:10px 17px;font-weight:650;gap:6px;border-radius:14px}
-.g-period {margin-bottom:16px;justify-content:flex-end;flex-wrap:wrap}
-.g-choices {--period-columns:repeat(4,1fr) .72fr;--period-size:12px;background:var(--surface);padding:4px;display:flex;gap:2px;border-radius:16px}
-[data-graphite] .g-period button {justify-content:center;white-space:nowrap;min-width:0}
+/* The shared period control uses the Home geometry. Its desktop width is
+   rounded from the original 482.91px, and is independent of selection weight. */
+[data-graphite] .g-period {margin:0;justify-content:flex-start;gap:20px;min-width:0}
+.g-choices {
+  background:var(--surface);padding:var(--period-inset);display:grid;
+  grid-template-columns:var(--period-columns);gap:var(--period-gap);
+  width:var(--period-width);max-width:100%;min-width:0;border-radius:var(--period-radius);
+}
+[data-graphite] .g-period .g-choices > button {
+  justify-content:center;white-space:nowrap;min-width:var(--tap);min-height:var(--tap);
+  padding:var(--period-inset) var(--period-padding-inline);font-size:var(--period-size);
+  font-weight:550;line-height:1.35;color:var(--muted);
+}
+[data-graphite] .g-period .g-choices > button[aria-pressed=true] {
+  background:var(--picked);color:var(--text);font-weight:700;
+}
+@media (hover:hover) {
+  [data-graphite] .g-period .g-choices > button:hover {background:var(--surface2);color:var(--text)}
+}
+@container(max-width:900px) {
+  [data-graphite] .g-period {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+  .g-choices {--period-size:12px;--period-padding-inline:0px;width:100%}
+}
+@container(max-width:340px) {
+  .g-choices {--period-size:11px;--period-columns:1.15fr .92fr 1.15fr 1fr .72fr;--period-gap:0px}
+}
 .g-range {position:relative;min-height:var(--tap);padding:4px 0 4px 6px}
 .g-range svg {width:15px;height:15px;transform:rotate(90deg)}
 .g-range select.g-select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -167,7 +192,7 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
 [data-graphite] .g-back {margin-bottom:12px}
 [data-graphite] .toast {z-index:40}
 @media (hover:hover) {
-  [data-graphite] :is(.g-side,.g-dialog,.g-list,.g-footer,.g-period) :is(button,.g-link):hover {background:var(--surface2);color:var(--text)}
+  [data-graphite] :is(.g-side,.g-dialog,.g-list,.g-footer) :is(button,.g-link):hover {background:var(--surface2);color:var(--text)}
 }
 @container(max-width:720px) {
   [data-graphite] #dashboard .dashboard-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -179,9 +204,6 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
   [data-graphite] .grid>.card {min-width:0;overflow-wrap:anywhere}
 }
 @container(max-width:580px) {
-  [data-graphite] .g-period {display:grid;grid-template-columns:minmax(0,1fr)}
-  [data-graphite] .g-period button {padding:4px 2px;font-size:clamp(10px,3.2cqi,13px)}
-  .g-choices {display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr .65fr}
   .g-range {justify-self:end}
   [data-graphite] .service-theme-card,[data-graphite] .service-backup-top {flex-direction:column;align-items:stretch}
   [data-graphite] #dashboard .kpi-card {padding:13px}
@@ -208,7 +230,6 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
   .g-side {display:none}
   [data-graphite] .workspace {container-type:normal;padding:calc(16px + var(--safe-top)) max(14px,var(--safe-right)) var(--g-bottom-reserve) max(14px,var(--safe-left))}
   [data-graphite] main,.g-period {container-type:inline-size}
-  [data-graphite] .g-period {display:grid;grid-template-columns:minmax(0,1fr)}
   [data-graphite] .g-head .g-brand {display:flex;padding:0}
   [data-graphite] .g-head h1 {font-size:var(--font-lg);min-width:0;overflow-wrap:anywhere}
   [data-graphite] .g-head .g-actions {flex-shrink:0}
@@ -252,9 +273,6 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
  [data-graphite] #dashboard.gh-home.active:not(.gh-no-data) {grid-template-rows:auto max-content 1fr}
  [data-graphite] #dashboard.gh-home.active.gh-setup-active:not(.gh-no-data) {grid-template-rows:auto auto max-content 1fr}
 }
-[data-graphite] .gh-period-slot .g-period {margin:0;justify-content:start;gap:20px}
-[data-graphite] .gh-period-slot .g-choices {display:grid;grid-template-columns:var(--period-columns);gap:var(--period-gap,2px)}
-[data-graphite] .gh-period-slot .g-period button {padding:4px 20px;min-height:var(--tap);font-size:14px}
 [data-graphite] #dashboard .card {min-width:0;margin:0}
 [data-graphite] #dashboard :is(.gh-balance,.gh-ranking,.gh-chart-card) {padding:24px}
 [data-graphite] #dashboard h2 {margin:0;letter-spacing:-.035em;font-weight:700;font-size:18px}
@@ -273,12 +291,18 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
 #dashboard .bk-reminder {grid-column:1/-1;margin:0}
 .gh-svg {display:block;width:100%;height:auto;overflow:visible}
 .gh-svg text {fill:var(--muted);font-size:13px;font-family:inherit}
-.gh-gridline {stroke:var(--line);stroke-width:1;stroke-dasharray:3 5}
+.gh-gridline {stroke:var(--line);stroke-width:1;stroke-dasharray:3 5;opacity:.72}
+.gh-area {fill:url(#gh-area-fill);pointer-events:none}
+.gh-area-start {stop-color:var(--green);stop-opacity:.17}
+.gh-area-end {stop-color:var(--green);stop-opacity:0}
 .gh-line {fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .gh-dot {fill:var(--green);pointer-events:none}
-.gh-cross {stroke:var(--muted);stroke-width:1.25;stroke-dasharray:4 4;pointer-events:none}
-[data-graphite] .gh-chart .gh-scrub {position:absolute;inset:4.29% 2% 11.43% 10.33%;width:87.67%;height:84.28%;min-height:0;margin:0;padding:0;opacity:0;cursor:crosshair;touch-action:pan-y}
-.gh-tooltip {position:absolute;z-index:2;top:6px;left:clamp(68px,var(--tip-x,50%),calc(100% - 68px));transform:translateX(-50%);background:var(--surface2);border:1px solid var(--line);color:var(--text);border-radius:10px;display:grid;gap:2px;text-align:center;padding:7px 10px;font-size:var(--font-xs);pointer-events:none;white-space:normal;overflow-wrap:anywhere;max-width:calc(100% - 8px);box-shadow:0 4px 12px #0002}
+.gh-dot[data-focused="true"] {r:7;stroke:var(--surface);stroke-width:2;vector-effect:non-scaling-stroke}
+.gh-cross {stroke:var(--muted);stroke-width:1;opacity:.75;vector-effect:non-scaling-stroke;pointer-events:none}
+[data-graphite] .gh-chart :is(.gh-scrub,.gh-hit-area) {position:absolute;inset:4.29% 2% 11.43% 10.33%;width:87.67%;height:84.28%;min-height:0;margin:0;padding:0;cursor:crosshair;touch-action:pan-y}
+.gh-scrub {opacity:0;pointer-events:none}
+.gh-tooltip {position:absolute;z-index:2;top:6px;left:clamp(0px,calc(var(--tip-x,50%) - var(--tip-half,0px)),calc(100% - var(--tip-width,0px)));width:max-content;box-sizing:border-box;background:var(--surface2);border:1px solid var(--line);color:var(--text);border-radius:10px;display:grid;gap:2px;text-align:center;padding:7px 10px;font-size:var(--font-xs);pointer-events:none;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.gh-tooltip[hidden] {display:none}
 .gh-tooltip span {color:var(--muted)}
 .gh-tooltip strong {color:var(--text)}
 .gh-chart-empty {justify-content:center;text-align:center;min-height:150px;padding:16px;color:var(--muted);background:var(--surface2);border-radius:12px}
@@ -319,11 +343,8 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
 @container(max-width:900px) {
  [data-graphite] #dashboard.gh-home.active {grid-template-areas:"overview" "chart" "balance" "rank";grid-template-columns:minmax(0,1fr)}
  [data-graphite] #dashboard.gh-home.gh-no-data.active {grid-template-areas:"overview" "empty"}
- .gh-period-slot .g-period {display:grid;grid-template-columns:minmax(0,1fr)}
  .gh-income-head {flex-direction:column;align-items:start}
  #gHomeDates {font-size:var(--font-xs)}
- [data-graphite] .gh-period-slot .g-period {gap:0}
- [data-graphite] .gh-period-slot .g-period button {padding:4px 0;font-size:var(--period-size)}
  .gh-svg text {font-size:16px}
 }
 @container(max-width:600px) {
@@ -347,7 +368,6 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
  .gh-onboarding .dashboard-onboarding-actions {display:grid;grid-template-columns:minmax(0,1fr)}
 }
 @container(max-width:340px) {
- .g-choices {--period-size:11px;--period-columns:1.15fr .92fr 1.15fr 1fr .72fr;--period-gap:0}
  .gh-chart-date.gh-extra-date {display:none}
  .gh-earned {font-size:32px}
  .gh-balance-value {font-size:21px}
@@ -359,9 +379,6 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
 [data-graphite] #analytics .card+.card {margin-top:0}
 .ga-analytics {--ga-accent:var(--green);font-variant-numeric:tabular-nums}
 .ga-period-slot {min-width:0}
-[data-graphite] .ga-period-slot .g-period {margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
-[data-graphite] .ga-period-slot .g-choices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,.72fr)}
-[data-graphite] .ga-period-slot .g-period button {padding:4px 1px;font-size:clamp(11px,1.1cqi,14px)}
 .ga-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;margin-top:4px}
 [data-graphite] .ga-analytics :is(select,input:not([type=range])) {width:100%;min-width:0;max-width:100%;border:0;border-radius:var(--field);background:var(--surface2);color:var(--text);font:inherit;padding:9px 11px;text-overflow:ellipsis;min-height:44px}
 [data-graphite] .ga-analytics .ga-filters select {background:var(--surface);font-size:var(--font-xs)}
@@ -448,7 +465,7 @@ html[data-graphite] #dashboard .chart-card .legend-swatch:not(.prior),[data-grap
 }
 
 .ga-layout,.ga-stats-grid {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--card-gap)}
-.ga-tools {display:grid;grid-template-columns:minmax(0,450px) minmax(0,340px);justify-content:space-between;align-items:center;gap:12px}
+.ga-tools {display:grid;grid-template-columns:var(--period-width) minmax(0,340px);justify-content:space-between;align-items:center;gap:12px}
 .ga-period-slot .g-range {display:none}
 .ga-filters {margin:0}
 .ga-summary>span,.ga-pair span,.ga-metrics span,.ga-metrics small,.ga-scale,.ga-readout,.ga-stats-grid dt {color:var(--muted);font-size:var(--font-xs)}
@@ -499,7 +516,7 @@ html[data-theme=light] .ga-calendar .ga-recorded::before {background:var(--surfa
   .ga-layout,.ga-stats-grid {grid-template-columns:minmax(0,1fr)}
   .ga-distribution {border-top:1px solid var(--line);padding-top:16px}
 }
-@container(max-width:800px) {
+@container(max-width:900px) {
   .ga-tools {grid-template-columns:minmax(0,1fr);gap:10px}
 }
 @container(max-width:580px) {
@@ -636,7 +653,7 @@ html[data-theme=light] .ga-calendar .ga-recorded::before {background:var(--surfa
 [data-graphite] #finance .gf :is(.card,.gf-box){margin:0;min-width:0;overflow-wrap:anywhere}
 .gf-nav,.gf-head,.gf-recon,.gf-submit,.gf-pages,.gf-row-actions,.gf-reading,.gf-import-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
 .gf-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;gap:2px;background:var(--surface);border-radius:16px;flex:0 1 300px;min-width:0}
-[data-graphite] .gf :is(button,select){min-height:var(--tap);border:0;border-radius:var(--field);background:transparent;color:var(--text);font:inherit;font-weight:600;line-height:1.35;padding:9px 12px;min-width:0}
+[data-graphite] .gf :is(button:not([data-range]),select){min-height:var(--tap);border:0;border-radius:var(--field);background:transparent;color:var(--text);font:inherit;font-weight:600;line-height:1.35;padding:9px 12px;min-width:0}
 [data-graphite] .gf-tabs button{color:var(--muted);white-space:nowrap;min-width:0;padding-inline:5px;font-size:var(--font-md)}
 [data-graphite] .gf-tabs button[aria-pressed=true]{background:var(--picked);color:var(--text);font-weight:700}
 [data-graphite] .gf button.gf-primary{background:var(--text);color:var(--color-on-accent);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border-radius:14px;padding-inline:16px}
@@ -657,7 +674,6 @@ html[data-theme=light] .ga-calendar .ga-recorded::before {background:var(--surfa
 .gf-note{margin:8px 0 0;font-size:var(--font-xs)}
 .gf .gf-warning{color:var(--amber)}
 .gf .gf-error{color:var(--red);font-size:var(--font-md);margin:0;min-height:1em}
-.gf-period-slot .g-period{margin-bottom:0}
 .gf-box>h2,.gf-head h2{margin-bottom:12px!important;font-size:var(--font-lg)}
 .gf-head h2{margin:0!important;flex:1;min-width:0}
 .gf-head button{display:inline-flex;align-items:center;gap:4px;padding-inline:0;color:var(--muted)}
@@ -713,9 +729,9 @@ html[data-theme=light] .ga-calendar .ga-recorded::before {background:var(--surfa
 [data-graphite] .gf-import-panel #financeImportCard{margin-top:8px!important}
 [data-graphite] .gf-import-panel .import-controls button{background:var(--surface2)}
 [data-graphite] .gf-import-panel .import-controls .button-primary{background:var(--text);color:var(--color-on-accent)}
-@media (hover:hover){[data-graphite] .gf button:not(.gf-primary):not(:disabled):hover{background:var(--surface2)}[data-graphite] .gf button.gf-primary:hover{opacity:.9}.gf-line summary:hover{color:var(--text)}}
+@media (hover:hover){[data-graphite] .gf button:not(.gf-primary):not([data-range]):not(:disabled):hover{background:var(--surface2)}[data-graphite] .gf button.gf-primary:hover{opacity:.9}.gf-line summary:hover{color:var(--text)}}
 @container(max-width:700px){.gf-split,.gf-equal{grid-template-columns:minmax(0,1fr)}.gf-payout-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container(max-width:460px){.gf-nav{flex-wrap:wrap;gap:8px}.gf-tabs{flex:1 0 100%}[data-graphite] .gf-nav .gf-primary{margin-left:auto;min-height:40px}.gf-wallet-grid{gap:10px}.gf-wallet-grid>div+div{padding-left:10px}.gf-wallet-grid strong{font-size:clamp(18px,5.3cqi,26px)}.gf-wallet-grid span{font-size:var(--font-xs)}.gf-wallet-grid span svg{width:16px;height:16px}.gf-payout-tiles{grid-template-columns:minmax(0,1fr)}.gf-fields{grid-template-columns:minmax(0,1fr)}.gf-total{padding:12px}.gf-detail{margin-left:0}.gf-line summary{gap:7px}.gf-glyph{width:32px;height:32px}.gf-line summary>svg:last-child{width:16px}.gf-identity{gap:7px}.gf-right{max-width:43%}.gf-head{flex-wrap:wrap}.gf-head h2{min-width:110px}.gf-tabs button{font-size:12px}[data-graphite] .gf-tabs button{white-space:normal;overflow-wrap:anywhere;line-height:1.25}[data-graphite] .gf-period-slot .g-period button{white-space:normal;overflow-wrap:anywhere;padding-inline:1px}.gf-account>span:nth-child(2){flex-basis:40%}}
+@container(max-width:460px){.gf-nav{flex-wrap:wrap;gap:8px}.gf-tabs{flex:1 0 100%}[data-graphite] .gf-nav .gf-primary{margin-left:auto;min-height:40px}.gf-wallet-grid{gap:10px}.gf-wallet-grid>div+div{padding-left:10px}.gf-wallet-grid strong{font-size:clamp(18px,5.3cqi,26px)}.gf-wallet-grid span{font-size:var(--font-xs)}.gf-wallet-grid span svg{width:16px;height:16px}.gf-payout-tiles{grid-template-columns:minmax(0,1fr)}.gf-fields{grid-template-columns:minmax(0,1fr)}.gf-total{padding:12px}.gf-detail{margin-left:0}.gf-line summary{gap:7px}.gf-glyph{width:32px;height:32px}.gf-line summary>svg:last-child{width:16px}.gf-identity{gap:7px}.gf-right{max-width:43%}.gf-head{flex-wrap:wrap}.gf-head h2{min-width:110px}.gf-tabs button{font-size:12px}[data-graphite] .gf-tabs button{white-space:normal;overflow-wrap:anywhere;line-height:1.25}.gf-account>span:nth-child(2){flex-basis:40%}}
 
 .gf-overview{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:var(--card-gap)}
 .gf-overview>section:nth-child(2){grid-column:2;grid-row:1/3}
@@ -733,7 +749,6 @@ html[data-theme=light] .ga-calendar .ga-recorded::before {background:var(--surfa
 [data-graphite] .gf button.gf-check{background:var(--surface);padding:var(--card-padding);border-radius:var(--radius-card)}
 .gf-check small.gf-warning,.gf-check:has(.gf-warning) .gf-glyph{color:var(--amber)}
 .gf-check:has(.gf-warning) .gf-glyph{background:color-mix(in srgb,var(--amber) 10%,var(--surface))}
-.gf-tools>.g-period{margin:0;justify-content:flex-start}
 .gf-overview :is(.gf-total,[data-gf-action=balance]){position:relative;isolation:isolate}
 @media (hover:hover){
  [data-graphite] .gf .gf-overview button:is(.gf-total,[data-gf-action=balance]):hover{background:transparent}
@@ -743,8 +758,8 @@ html[data-theme=light] .ga-calendar .ga-recorded::before {background:var(--surfa
  }
  .gf-overview button[data-gf-action=balance]:enabled:hover::before{bottom:-8px}
 }
-.gf-tools{display:grid;grid-template-columns:max-content minmax(0,230px);gap:var(--card-gap);align-items:stretch}
-@container(max-width:700px){.gf-tools{grid-template-columns:minmax(0,1fr)}}
+.gf-tools{display:grid;grid-template-columns:var(--period-width) minmax(0,230px);gap:var(--card-gap);align-items:stretch}
+@container(max-width:900px){.gf-tools{grid-template-columns:minmax(0,1fr)}}
 [data-graphite] .gf .gf-filter{background-color:var(--surface);width:100%;max-width:100%;height:auto;font-size:var(--font-base);font-weight:500}
 [data-graphite] #finance .gf .gf-log{padding-block:0}
 .gf-columns,.gf-date{display:none}
@@ -774,7 +789,6 @@ html[data-theme=light] .ga-calendar .ga-recorded::before {background:var(--surfa
  .gf-wallet-grid strong{font-size:clamp(26px,8cqi,32px);font-weight:730}
  .gf-identity b,.gf-right b{font-size:var(--font-md)}
  .gf-identity small,.gf-right small{font-size:11px}
- .gf-tools>.g-period .g-choices{width:100%;display:grid;grid-template-columns:var(--period-columns)}
 }
 @container(max-width:335px){
  .gf-line summary{gap:4px}
@@ -1342,12 +1356,6 @@ html:has(.im[open]){overflow:hidden}
   html[data-graphite][data-installed] .g-head .g-actions {margin-inline-start:auto}
   html[data-graphite][data-installed] .g-head h1:not([data-home]) {
     font:900 20px/1.05 RAISKY;letter-spacing:normal;text-align:left;text-wrap:balance;
-  }
-  html[data-graphite][data-installed] .g-period .g-choices {
-    grid-template-columns:var(--period-columns);gap:var(--period-gap,2px);
-  }
-  html[data-graphite][data-installed] .g-period .g-choices button {
-    font-size:var(--period-size);padding:4px 0;white-space:nowrap;
   }
 }
 

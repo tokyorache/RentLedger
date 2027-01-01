@@ -18,7 +18,7 @@ import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/ac
 import { mountGraphite } from './views/graphite.js?v=26';
 import { sessionMutationIssue } from './views/finance-model.js?v=4';
 import { createOnboarding } from './views/onboarding.js?v=2';
-import { renderDiagnostics } from './views/diagnostics.js?v=148';
+import { renderDiagnostics } from './views/diagnostics.js?v=150';
 
 installInteractionPolicy();
 
