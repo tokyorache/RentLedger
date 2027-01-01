@@ -61,12 +61,12 @@ test('Graphite Import: 15,000 records, paginated preview, no prototype row cap',
  const s=analyzeImportSource(csv),r=review(s);assert.equal(r.valid.length,15000);assert.equal(r.minutes,900000);
  assert.equal(importPage(r.valid,0).rows.length,4);assert.equal(importPage(r.valid,99999).last,15000);
 });
-test('Graphite Import: malicious strings escaped, private summary masks financial numbers',()=>{
+test('Graphite Import: malicious strings escaped, summary displays financial numbers',()=>{
  const r=review(analyzeImportSource(block(12345,'<img onerror=evil()>','<script>evil()</script>')));
- const markup=importRecordMarkup(r.valid[0],'session',true);
- assert.doesNotMatch(markup,/<script>|<img |12345|12\s345/);assert.match(markup,/&lt;script&gt;/);
- const report=importReportMarkup({kind:'session',rows:[{}],total:1,duplicates:0,possible:0,skipped:0,minutes:12345,income:720.125,logged:true},true);
- assert.doesNotMatch(report,/12345|12\s345|720/);assert.match(report,/••••/);
+ const markup=importRecordMarkup(r.valid[0],'session');
+ assert.doesNotMatch(markup,/<script>|<img /);assert.match(markup,/&lt;script&gt;/);
+ const report=importReportMarkup({kind:'session',rows:[{}],total:1,duplicates:0,possible:0,skipped:0,minutes:12345,income:720.125,logged:true});
+ assert.match(report,/12\s345/);assert.match(report,/720/);
 });
 test('Graphite Import: rejects U+FFFD, NUL and absent timestamps without inventing fields',()=>{
  for(const s of ['\uFFFD','\u0000','2026-12-24;Перенос времени.;;;;'])assert.equal(review(analyzeImportSource(s,'finance')).canApply,false);
@@ -130,7 +130,7 @@ test('Graphite Import: preview exposes actual RG amounts and projected wallet wi
  const source=analyzeImportSource(finance),r=review(source,{sessions:[record('s',1200)]});
  assert.equal(r.projected.minutes,0);assert.equal(r.projected.mainRub,63);
  assert.match(importRecordMarkup(r.valid[0],'finance'),/До: 0 мин\. · После: 1080 мин\./);
- assert.doesNotMatch(importRecordMarkup(r.valid[0],'finance',true),/1080/);
+ assert.match(importRecordMarkup(r.valid[0],'finance'),/Количество: 1080/);
 });
 
 test('Graphite Import: failed live database write after successful snapshot never reports successful import',async()=>{

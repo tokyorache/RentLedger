@@ -57,14 +57,13 @@ export function buildAnalytics(rows,mode,filters={},today=new Date()) {
     current,previous,now,before,groups,options};
 }
 
-// В режиме конфиденциальности сравниваем количество сессий, а не суммы или минуты.
-export const contributionValue=(stat,hidden)=>hidden?stat.count:stat.income;
-export const contributionDelta=(item,hidden)=>contributionValue(item.active,hidden)-contributionValue(item.prior,hidden);
-export function contributionPage(items,{compare,hidden=false,expanded=false,query='',sort='impact',page=0}={}) {
-  const value=item=>contributionValue(item.active,hidden);
-  const diff=item=>contributionDelta(item,hidden);
-  const fallback=compare?'impact':hidden?'sessions':'amount';
-  const allowed=[...(compare?['impact','up','down']:[]),...(!hidden?['amount']:[]),'sessions','az'];
+export const contributionValue=(stat)=>stat.income;
+export const contributionDelta=(item)=>contributionValue(item.active)-contributionValue(item.prior);
+export function contributionPage(items,{compare,expanded=false,query='',sort='impact',page=0}={}) {
+  const value=item=>contributionValue(item.active);
+  const diff=item=>contributionDelta(item);
+  const fallback=compare?'impact':'amount';
+  const allowed=[...(compare?['impact','up','down']:[]),'amount','sessions','az'];
   const selected=expanded&&allowed.includes(sort)?sort:fallback;
   const order={impact:(a,b)=>Math.abs(diff(b))-Math.abs(diff(a)),up:(a,b)=>diff(b)-diff(a),
     down:(a,b)=>diff(a)-diff(b),amount:(a,b)=>value(b)-value(a),sessions:(a,b)=>b.active.count-a.active.count,az:alphabet};
@@ -139,4 +138,25 @@ export function compareGames(rows,mode,today=new Date()) {
   const score=g=>model.period.compare?Math.abs(g.minutes-g.previous):g.minutes;
   return {minutes:model.now.minutes,previous:model.before.minutes,compare:model.period.compare,
     games:games.sort((a,b)=>score(b)-score(a)||alphabet(a,b))};
+}
+
+// Группируем только отображение календаря. Рекорды считаем по отдельным дням.
+export function activityStats({range,current,days,now}) {
+  const size=Math.max(1,Math.ceil(days/31));
+  const buckets=Array.from({length:Math.ceil(days/size)},(_,i)=>({
+    ...fresh(),start:addDays(range.start,i*size),end:addDays(range.start,Math.min(days,(i+1)*size))
+  }));
+  const daily=new Map();
+  for(const {date,minutes} of current){
+    const offset=calendarDays(range.start,date);
+    const day=daily.get(offset)||{...fresh(),start:midnight(date),end:addDays(date,1)};
+    add(day,minutes);daily.set(offset,day);
+    add(buckets[Math.floor(offset/size)],minutes);
+  }
+  let best=null,peak=0;
+  for(const day of daily.values()){
+    if(!best||day.minutes>best.minutes||(day.minutes===best.minutes&&day.start<best.start))best=day;
+    peak=Math.max(peak,day.count);
+  }
+  return {buckets:buckets.map(finish),best:best&&finish(best),peak,mean:days?now.count/days:null};
 }

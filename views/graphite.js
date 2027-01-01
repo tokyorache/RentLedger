@@ -24,8 +24,6 @@ const paths = {
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2.2m0 3h.01',
   support:'M12 21 4 13C-2 6 6 0 12 6c6-6 14 0 8 7Z',
   panel:'M3 4h18v16H3Zm7 0v16', plus:'M12 4v16M4 12h16', close:'M6 6l12 12M6 18 18 6',
-  eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  masked:'M3 3l18 18M6 7q-2 1-4 5 6 10 14 6M10 5q7-2 12 7l-2 3',
   more:'M5 12h.1m6.9 0h.1m6.9 0h.1', next:'m9 6 6 6-6 6',
   diagnostics:'M2 12h5l3-9 4 18 3-9h5', backups:'M4 4h16v5H4zm1 5v11h14V9M10 13h4'
 };
@@ -71,14 +69,14 @@ export function mountGraphite({navigate,refresh,sessions,finance,refreshAccounts
   const settings=byId('settings');
   const settingsView=mountGraphiteSettings(settings,{preferences,metrica,chooseTheme,choosePeriod:value=>{
     preferences.setPeriod(value);period.value=preferences.period;period.dispatchEvent(new Event('change',{bubbles:true}));
-  },togglePrivacy:()=>changePrivacy(!preferences.privacy)});
+  }});
 
   const analytics=byId('analytics');
   const analysis=mountGraphiteAnalytics(analytics,{sessions,period:()=>period.value});
   document.addEventListener('graphite-account-analytics',event=>{analysis.scopeAccount(event.detail.account);navigate('analytics',false,true);});
   mountGraphiteHome(periodBar);
   const setup=mountOnboarding(byId('dashboard'),onboarding,()=>({sessions:sessions(),finance:finance()}));
-  const backupView=mountGraphiteBackups(backups,{onRestored,chooseFile});
+  const backupView=mountGraphiteBackups(backups,{onRestored,chooseFile,onStatus:settingsView.backupStatus});
   const finances=mountGraphiteFinance(byId('finance'),{period:()=>period.value,setPeriod:value=>{period.value=value;period.dispatchEvent(new Event('change',{bubbles:true}));},navigate,refreshAccounts,requestImport:()=>openImport('finance')});
   const journal=mountGraphiteSessions(byId('sessions'),{requestImport:()=>openImport('session')});
   const importer=mountGraphiteImport({navigate,onHistory:batch=>{navigate('history',false,true);history.show(batch?.historyId);},onShow:batch=>{
@@ -111,18 +109,6 @@ export function mountGraphite({navigate,refresh,sessions,finance,refreshAccounts
   compact.addEventListener('change',syncFold);
   mobile.addEventListener('change',()=>{ if (dialog.open&&!dialog.classList.contains('g-help')) dialog.close(); syncFold(); });
   syncFold();
-  function mask(hidden) {
-    root.toggleAttribute('data-private',hidden);
-    const label=hidden?'Показать финансовые показатели':'Скрыть финансовые показатели';
-    for (const button of document.querySelectorAll('[data-g-action="mask"]')) {
-      button.innerHTML=icon(hidden?'masked':'eye')+'<span>'+label+'</span>';
-      button.title=label;
-      button.setAttribute('aria-label',label);
-      button.setAttribute('aria-pressed',String(hidden));
-    }
-  }
-  function changePrivacy(hidden){preferences.setPrivacy(hidden);mask(hidden);backupView.refreshPrivacy();refresh();settingsView.refresh();}
-  mask(preferences.privacy);
   let current='dashboard';
   const refreshAnalysis=()=>analysis.refresh();
   const more=document.querySelector('[data-g-action="more"]');
@@ -148,7 +134,7 @@ export function mountGraphite({navigate,refresh,sessions,finance,refreshAccounts
     if(id==='backups'||id==='dashboard')backupView.refresh(id==='backups');
     if(id==='finance')finances.refresh();
     if(id==='history')history.open();
-    if(id==='settings')settingsView.refresh();
+    if(id==='settings'){settingsView.refresh();backupView.refresh(false);}
   }
   const contents={
     help:helpMarkup(), guide:helpMarkup(),
@@ -158,13 +144,9 @@ export function mountGraphite({navigate,refresh,sessions,finance,refreshAccounts
     import:''
   };
   const labels={...info,privacy:'Политика конфиденциальности',consent:'Согласие на аналитику',more:'Ещё',import:'Импорт',guide:'Помощь'};
-  let importHint='';
-  function openImport(kind=''){importHint=kind;if(root.hasAttribute('data-private'))openPanel('import');else importer.open(kind);}
+  function openImport(kind=''){if(dialog.open)dialog.close();importer.open(kind);}
   function openPanel(id) {
-    if(id==='import'&&!root.hasAttribute('data-private')){if(dialog.open)dialog.close();importer.open(importHint);return;}
-    const content=id==='import'&&root.hasAttribute('data-private')
-      ? '<p>Предпросмотр импорта содержит суммы и минуты. Чтобы продолжить, включите их отображение.</p>'+action('reveal','Показать и продолжить','eye')
-      : contents[id];
+    const content=contents[id];
     const isHelp=id==='help'||id==='guide';
     dialog.classList.toggle('g-help',isHelp);
     dialog.classList.toggle('g-legal',id==='privacy'||id==='consent'||id==='terms');
@@ -191,11 +173,7 @@ export function mountGraphite({navigate,refresh,sessions,finance,refreshAccounts
     }
     if(!key)return;
     if(key==='close')dialog.close();
-    else if(key==='mask'||key==='reveal'){
-      const hidden=key==='mask'&&!root.hasAttribute('data-private');
-      changePrivacy(hidden);
-      if(key==='reveal')openPanel('import');
-    }else if(key==='import')openImport();else if(Object.hasOwn(contents,key))openPanel(key);
+    else if(key==='import')openImport();else if(Object.hasOwn(contents,key))openPanel(key);
   });
-  return {names,selectPage,openImport,backupView,syncSettings:settingsView.refresh,refresh:()=>{setup.refresh();importer.refresh();history.refresh();settingsView.refresh();if(current==='backups'||current==='dashboard')backupView.refresh(current==='backups');syncPeriod();if(current==='analytics'||root.hasAttribute('data-private'))refreshAnalysis();if(current==='finance'||root.hasAttribute('data-private'))finances.refresh();}};
+  return {names,selectPage,openImport,backupView,syncSettings:settingsView.refresh,refresh:()=>{setup.refresh();history.refresh();settingsView.refresh();if(current==='backups'||current==='dashboard'||current==='settings')backupView.refresh(current==='backups');syncPeriod();if(current==='analytics')refreshAnalysis();if(current==='finance')finances.refresh();}};
 }

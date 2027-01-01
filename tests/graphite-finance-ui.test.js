@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import core from '../core.js';
 import {buildFinanceSummary,buildPayoutSummary} from '../selectors.js';
 import {buildFinanceLedger,createManualFinance,financePeriod,ledgerPage,manualOverlap,investmentSummary,financeKind,graphiteBalance,classifyFinanceImportBatch} from '../views/finance-model.js';
-import {walletMarkup,operationMarkup,resultMarkup} from '../views/graphite-finance.js';
+import {balanceDetails,reconciliation,payoutDetails,journalPage,walletMarkup,operationMarkup,resultMarkup} from '../views/graphite-finance.js';
 import {buildAccountRows} from '../views/accounts.js';
 const now=new Date(2026,11,26,12);
 const session=(day,minutes,account='a',game='game')=>({id:'s'+day+account,startedAt:`2026-12-${String(day).padStart(2,'0')} 09:00:00`,duration:minutes,account,game});
@@ -81,13 +81,12 @@ test('Graphite Finance: result uses existing account payback; missing costs are 
  assert.equal(investmentSummary(accounts,payout,false).net,null);
  assert.equal(investmentSummary([],payout,true).net,null);
 });
-test('Graphite Finance: privacy removes numeric values and user descriptions; escaped text and IDs in visible HTML',()=>{
+test('Graphite Finance: escaped text and IDs in visible HTML',()=>{
  const malicious={...steam,id:'<id>',description:'<img src=x onerror=alert(1)>',amountRaw:'<script>'};
  const book=buildFinanceLedger([session(24,12000)],[transfer,malicious]);const row=book.rows.at(-1);
- assert.doesNotMatch(walletMarkup(book,true),/12.?000|10.?000|<svg|Расхождение/);
- assert.equal(operationMarkup(row,true),'');const html=operationMarkup(row,false);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img|<script/);assert.match(html,/&lt;id&gt;/);
+ assert.match(walletMarkup(book),/10.?000/);
+ const html=operationMarkup(row);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img|<script/);assert.match(html,/&lt;id&gt;/);
  const accounts=buildAccountRows([session(24,12000,'<img>')],'all',now,{});
- assert.doesNotMatch(resultMarkup(accounts,buildPayoutSummary([card]),true,true),/2.?595|&lt;img|progressbar/);
  assert.match(resultMarkup(accounts,buildPayoutSummary([card]),true),/&lt;img&gt;/);
 });
 
@@ -108,4 +107,32 @@ test('Graphite Finance: preview and confirmation use the same import deduplicati
  const manualRows=[manual('transfer',24),manual('card',25,'2676')];
  const result=classifyFinanceImportBatch([transfer,card,steam,{...steam,id:'another'}],manualRows);
  assert.deepEqual(result.duplicateFlags,[true,true,false,true]);assert.equal(result.manualCount,2);assert.equal(result.newCount,1);
+});
+
+test('Finance overview: only main account contributes to estimated payout',()=>{
+ const book=buildFinanceLedger([session(24,12000),session(25,240)],[transfer]);
+ const html=balanceDetails(book);
+ for(const amount of ['630,00','70,00','700,00','21,00','679,00'])assert.ok(html.includes(amount),html);
+ assert.match(walletMarkup(book),/остаток из RG/);
+ assert.match(walletMarkup(buildFinanceLedger([], [transfer,manual('card',25,'350')])),/расчётный остаток/);
+ for(const sessions of [[],[session(24,12000)]]){
+  const empty=buildFinanceLedger(sessions,[]);
+  assert.match(balanceDetails(empty),/нужен остаток/);
+  assert.match(walletMarkup(empty),/Нет данных о счёте/);
+ }
+});
+test('Finance journal: movements, sessions and review are separate',()=>{
+ const book=buildFinanceLedger([session(24,12000)],[transfer,card,steam]);
+ assert.equal(journalPage(book.rows,'all',0).total,3);
+ assert.equal(journalPage(book.rows,'earned',0).total,1);
+ assert.equal(journalPage(book.rows,'ambiguous',0).total,reconciliation(book).count);
+ assert.doesNotMatch(payoutDetails(book,'steam'),/₽/);
+ assert.doesNotMatch(payoutDetails(book,'card'),/\$/);
+});
+test('Finance review: snapshot detects discrepancy without changing payout',()=>{
+ const sessions=[session(24,12000)];
+ const before=buildFinanceLedger(sessions,[transfer]);
+ const after=buildFinanceLedger(sessions,[transfer,manual('snapshot',25,'','100')]);
+ assert.equal(reconciliation(after).mismatch,true);
+ assert.equal(balanceDetails(after),balanceDetails(before));
 });

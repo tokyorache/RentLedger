@@ -6,7 +6,13 @@ export function rangeLabel(range) {
   if(!range)return 'За всё время';
   const last=new Date(range.end.getTime()-1);
   const showYear=range.start.getFullYear()!==last.getFullYear()||last.getFullYear()!==new Date().getFullYear();
-  const date=d=>d.toLocaleDateString('ru-RU',{day:'numeric',month:'short',...(showYear?{year:'2-digit'}:{})});
+  if(range.start.getFullYear()!==last.getFullYear()||range.start.getMonth()!==last.getMonth()){
+    const numeric=d=>d.toLocaleDateString('ru-RU',{year:'2-digit',month:'2-digit',day:'2-digit'});
+    return numeric(range.start)+'–'+numeric(last);
+  }
+  const date=d=>d.toLocaleDateString('ru-RU',{day:'numeric',month:'short',...(showYear?{year:'2-digit'}:{})}).replace(/ г\.$/,'');
+  if(range.start.getMonth()===last.getMonth()&&range.start.getFullYear()===last.getFullYear()&&range.start.getDate()!==last.getDate())
+    return range.start.getDate()+'–'+date(last);
   return date(range.start)===date(last)?date(range.start):date(range.start)+' – '+date(last);
 }
 const tick=n=>Math.abs(n)>=1000?number(n/1000)+' тыс.':n.toLocaleString('ru-RU',{maximumFractionDigits:2});
@@ -16,9 +22,9 @@ const coords=p=>p.x.toFixed(2)+' '+p.y.toFixed(2);
 // Каждая линия состоит только из фактических агрегированных точек; отсутствующий интервал не заменяется нулём.
 export function analyticsGeometry(trend,metric,width) {
   const count=Math.max(trend.current.length,trend.previous.length);
-  const height=width<450?194:244,left=width<450?43:53,right=12,top=10,bottom=30;
-  const plotWidth=width-left-right,base=height-bottom,plotHeight=base-top;
   const axis=homeAxis([...trend.current,...trend.previous].map(point=>point[metric]));
+  const height=width<450?168:228,left=axis.max>=1000?64:48,right=10,top=10,bottom=30;
+  const plotWidth=width-left-right,base=height-bottom,plotHeight=base-top;
   const x=i=>count===1?left+plotWidth/2:left+plotWidth*i/(count-1);
   const project=points=>points.map((point,i)=>({...point,x:x(i),y:base-point[metric]/axis.max*plotHeight,value:point[metric]}));
   return {count,width,height,left,right,top,base,plotHeight,axis,x,
@@ -26,30 +32,26 @@ export function analyticsGeometry(trend,metric,width) {
 }
 function line(points) {
   if(!points.length)return '';
-  let d='M '+coords(points[0]);
-  for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i],dx=(b.x-a.x)/3;
-    d+=' C '+coords({x:a.x+dx,y:a.y})+', '+coords({x:b.x-dx,y:b.y})+', '+coords(b);
-  }
-  return d;
+  return 'M '+points.map(coords).join(' L ');
 }
 export function analyticsSvg(g,grain,metric) {
   const {width,height,left,right,top,base,plotHeight,axis,current,previous,count,x}=g;
   if(!count)return '';
   const ticks=Array.from({length:5},(_,i)=>{
     const y=base-i*plotHeight/4;
-    return '<path class="ga-grid" d="M'+left+' '+y+'H'+(width-right)+'"/><text x="'+(left-6)+'" y="'+(y+4)+'" text-anchor="end">'+tick(axis.step*i)+'</text>';
+    return '<path class="ga-grid" d="M'+left+' '+y+'H'+(width-right)+'"/><text x="'+(left-6)+'" y="'+(y+4)+'" text-anchor="end">'+tick(axis.step*i)+(metric==='income'&&axis.max<1000?' ₽':'')+'</text>';
   }).join('');
-  const n=Math.min(count,width<450?3:6),indices=Array.from({length:n},(_,i)=>Math.round(i*(count-1)/Math.max(1,n-1)));
+  const compact=grain==='day'&&count<=31&&current.length===count&&current[0].start.getDate()===1;
+  const n=Math.min(count,compact?5:width<450?3:6),indices=Array.from({length:n},(_,i)=>Math.round(i*(count-1)/Math.max(1,n-1)));
   const dates=indices.map((i,j)=>{
     const p=current[i]||previous[i];
-    return '<text x="'+x(i)+'" y="'+(height-7)+'" text-anchor="'+(n===1?'middle':j===0?'start':j===n-1?'end':'middle')+'">'+escapeHtml(shortDate(p.start,grain))+'</text>';
+    return '<text x="'+x(i)+'" y="'+(height-7)+'" text-anchor="'+(n===1?'middle':j===0?'start':j===n-1?'end':'middle')+'">'+compact?p.start.getDate():escapeHtml(shortDate(p.start,grain))+'</text>';
   }).join('');
   const path=line(current),prior=line(previous);
   const area=current.length>1?path+' L '+coords({x:current.at(-1).x,y:base})+' L '+coords({x:current[0].x,y:base})+' Z':'';
   const draw=(pts,path,cls)=>pts.length===1?'<circle class="'+cls+'-point" cx="'+pts[0].x+'" cy="'+pts[0].y+'" r="4"/>':pts.length?'<path class="'+cls+'" d="'+path+'"/>':'';
   return '<svg class="ga-svg" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+
-    (metric==='income'?'Начисления в рублях':'Длительность в тарифных минутах')+'"><defs><linearGradient id="gaArea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--ga-accent)" stop-opacity=".2"/><stop offset="1" stop-color="var(--ga-accent)" stop-opacity=".015"/></linearGradient></defs>'+
+    (metric==='income'?'Начисления в рублях':'Длительность в тарифных минутах')+'"><defs><linearGradient id="gaArea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--ga-accent)" stop-opacity=".08"/><stop offset="1" stop-color="var(--ga-accent)" stop-opacity=".015"/></linearGradient></defs>'+
     ticks+(area?'<path d="'+area+'" fill="url(#gaArea)"/>':'')+draw(previous,prior,'ga-prior')+draw(current,path,'ga-line')+
     '<path class="ga-cross" visibility="hidden" d="M'+left+' '+top+'V'+base+'"/><circle class="ga-current-dot" r="4" visibility="hidden"/><circle class="ga-prior-dot" r="4" visibility="hidden"/>'+dates+'</svg>';
 }

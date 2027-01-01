@@ -1,6 +1,6 @@
 import core from '../core.js?v=12';
 import {state,withStorageLock,expireHistory,isStorageBlocked,historySignature} from '../store.js?v=13';
-import {escapeHtml as h,money,privateMode,pluralRu,showToast} from '../ui.js?v=2';
+import {escapeHtml as h,money,pluralRu,showToast} from '../ui.js?v=2';
 import {emitDataChanged} from '../events.js';
 import {historyKind,historyList,historyGroups,historyResolved,isTrashed,trashDeadline,planHistoryAction,applyHistoryAction} from './history-model.js?v=4';
 
@@ -10,15 +10,15 @@ const fmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
 const count=n=>fmt(n)+' '+pluralRu(n,['запись','записи','записей']);
 const date=d=>new Date(d).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 const time=d=>new Date(d).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
-const mins=n=>privateMode()?'•••• мин.':fmt(n)+' мин.';
+const mins=n=>fmt(n)+' мин.';
 const pair=(label,value)=>'<div class="hx-pair"><span>'+h(label)+'</span><strong>'+h(value)+'</strong></div>';
 const title={import:'Импорт',edit:'Изменение записи',delete:'Удаление',restore:'Восстановление',undo:'Отмена изменения',rollback:'Отмена импорта',cost:'Изменение стоимости',snap:'Сверка минут',manual:'Ручная операция'};
 const costText=v=>v==null?'Не указано':money(v);
 function recordDetails(row,field,prefix=''){
  if(field==='sessions')return pair(prefix+'Начало',row.startedAt)+pair(prefix+'Аккаунт',row.account)+pair(prefix+'Игра',row.game)+pair(prefix+'Длительность',mins(row.duration));
- return pair(prefix+'Дата операции',row.timestamp)+pair(prefix+'Описание',privateMode()?'Скрыто':row.description)+
-  pair(prefix+'Количество',privateMode()?'••••':row.quantityRaw)+pair(prefix+'Сумма',privateMode()?'••••':row.amountRaw)+
-  pair(prefix+'Баланс после',privateMode()?'••••':row.balanceAfterRaw);
+ return pair(prefix+'Дата операции',row.timestamp)+pair(prefix+'Описание',row.description)+
+  pair(prefix+'Количество',row.quantityRaw)+pair(prefix+'Сумма',row.amountRaw)+
+  pair(prefix+'Баланс после',row.balanceAfterRaw);
 }
 function dayLabel(at){
  const today=new Date(),yesterday=new Date(today);yesterday.setDate(today.getDate()-1);
@@ -71,8 +71,7 @@ export function mountGraphiteHistory(section){
   else if(['import','edit','cost','snap','manual','delete','rollback'].includes(kind)){
    const plan=isStorageBlocked()?{error:'Локальное хранилище недоступно. Перезагрузите страницу.'}:planHistoryAction(e);
    const label=['delete','rollback'].includes(kind)?'Восстановить':kind==='import'?'Отменить импорт':'Отменить изменение';
-   if(privateMode())body+='<p class="hx-help">Включите отображение финансовых показателей, чтобы изменить данные.</p>';
-   else if(plan.error)body+='<p class="hx-help hx-warn">'+h(plan.error)+'</p>';
+   if(plan.error)body+='<p class="hx-help hx-warn">'+h(plan.error)+'</p>';
    else if(confirm===key(e))body+='<div class="hx-check">'+icon('shield')+'<span>'+(kind==='import'?'Добавленные записи попадут в корзину на 30 дней. Перед отменой будет создан снимок.':label==='Восстановить'?'Вернуть записи в исходный журнал?': 'Вернуть прежнее состояние?')+'</span></div><div class="hx-actions">'+button('apply',label,'hx-primary')+button('cancel','Назад')+'</div>';
    else body+='<div class="hx-actions">'+button('check',icon(label==='Восстановить'?'restore':'undo')+label)+'</div>';
   }
@@ -112,7 +111,7 @@ export function mountGraphiteHistory(section){
   else if(act==='more'){limit+=18;render();focus('data-hx-act','more');}
   else if(act==='check'){confirm=selected;render();focus('data-hx-act','cancel');}
   else if(act==='cancel'){confirm='';render();focus('data-hx-act','check');}
-  else if(act==='apply'&&confirm===selected&&!privateMode()){
+  else if(act==='apply'&&confirm===selected){
    busy=true;render();let result;
    try{result=await applyHistoryAction(selected);}catch(e){result={error:e.message||'Не удалось выполнить действие.'};}
    busy=false;confirm='';warning=!!result.error;message=result.error||(result.event.detail.kind==='restore'?'Записи восстановлены.':'Изменение отменено.');
@@ -121,5 +120,5 @@ export function mountGraphiteHistory(section){
   }
  });
  render();
- return {refresh:()=>{if(privateMode())confirm='';render();},open:()=>{render();void cleanup();},leave:()=>{clearTimeout(timer);confirm='';},show};
+ return {refresh:()=>{render();},open:()=>{render();void cleanup();},leave:()=>{clearTimeout(timer);confirm='';},show};
 }

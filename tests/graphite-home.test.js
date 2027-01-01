@@ -109,19 +109,17 @@ test('Главная: координаты соответствуют точны
   assert.equal((weekSvg.match(/class="gh-chart-date"/g)||[]).length,3);
 });
 
-test('Главная: скрытие финансов очищает ранги, точки графика и все денежные значения',t=>{
+test('Главная: устаревший атрибут не скрывает начисления и рейтинг',t=>{
   const original=globalThis.document, nodes=new Map();
-  const element=()=>({textContent:'',hidden:false,className:'',classList:{toggle(){},add(){}},querySelector(){return this},replaceChildren(){this.textContent='';}});
+  const element=()=>({classList:{toggle(){},remove(){}},querySelector(){return this},replaceChildren(){},setAttribute(){},addEventListener(){},style:{setProperty(){}}});
   globalThis.document={documentElement:{hasAttribute:name=>name==='data-private'},getElementById:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);}};
   t.after(()=>{if(original===undefined)delete globalThis.document;else globalThis.document=original;});
   const m=buildDashboardModel([session(25,'private_account',12000)],[transfer,card],'today',today);
   renderGraphiteHome(m);
-  for(const id of ['gHomeBalanceNow','gHomeEarned','gHomeAverage','gHomePayout','gHomeSessions','gHomeTotalMinutes','gHomeMinutes'])assert.match(nodes.get(id).textContent,/••••/,id);
-  assert.equal(nodes.get('gHomeTrend').textContent,'График скрыт');
-  assert.equal(nodes.get('gHomeRanks').textContent,'Рейтинг скрыт');
+  assert.match(nodes.get('gHomeEarned').textContent,/700,00/);
+  assert.match(nodes.get('gHomeTrend').innerHTML,/gh-line|gh-dot|svg/);
+  assert.match(nodes.get('gHomeRanks').innerHTML,/private_account/);
   assert.equal(nodes.get('gHomeChange').hidden,true);
-  assert.equal(nodes.get('gHomeMinutes').title,'');
-  assert.doesNotMatch([...nodes.values()].map(n=>n.textContent).join(' '),/700|679|2676|private_account/);
 });
 
 test('Главная показывает даты, текущий баланс и доли по модели при наличии остатка RG',t=>{

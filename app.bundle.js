@@ -180,7 +180,6 @@ function installInteractionPolicy(doc = document, win = window) {
 // preferences.js?v=1
 var THEME_KEY = "rg-analytics-theme";
 var DEFAULT_PERIOD_KEY = "rl-graphite-default-period";
-var PRIVACY_KEY = "rl-graphite-privacy";
 var LEGACY_PERIOD_KEY = "rg-analytics-period";
 var THEME_CHOICES = ["light", "dark", "system"];
 var PERIOD_LABELS = { today: "Сегодня", "7d": "7 дней", "30d": "30 дней", month: "Текущий месяц", year: "12 месяцев", all: "Всё время" };
@@ -211,16 +210,12 @@ function createPreferences(storage) {
   const savedTheme = read2(THEME_KEY), savedPeriod = read2(DEFAULT_PERIOD_KEY), legacy = read2(LEGACY_PERIOD_KEY);
   let theme = THEME_CHOICES.includes(savedTheme) ? savedTheme : "dark";
   let period = Object.hasOwn(PERIOD_LABELS, savedPeriod) ? savedPeriod : Object.hasOwn(PERIOD_LABELS, legacy) ? legacy : "month";
-  let privacy = read2(PRIVACY_KEY) === "true";
   return {
     get theme() {
       return theme;
     },
     get period() {
       return period;
-    },
-    get privacy() {
-      return privacy;
     },
     get unavailable() {
       return readFailed || unsaved.size > 0;
@@ -234,11 +229,6 @@ function createPreferences(storage) {
       if (!Object.hasOwn(PERIOD_LABELS, value)) return false;
       period = value;
       return write(DEFAULT_PERIOD_KEY, value);
-    },
-    setPrivacy(value) {
-      if (typeof value !== "boolean") return false;
-      privacy = value;
-      return write(PRIVACY_KEY, String(value));
     }
   };
 }
@@ -353,12 +343,12 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
       });
     },
     // expected === null is valid only for a completely empty database.
-    write(expected, head2, changes) {
+    write(expected, head2, changes2) {
       if (!validHead(head2)) throw new Error("Неверная ревизия.");
-      const fields = FIELDS.filter((field) => Object.hasOwn(changes, field));
+      const fields = FIELDS.filter((field) => Object.hasOwn(changes2, field));
       if (!fields.length || !expected && fields.length !== FIELDS.length) throw new Error("Неполная запись.");
-      const encoded = fields.map((field) => [field, JSON.stringify(changes[field])]);
-      const missing = FIELDS.filter((field) => !Object.hasOwn(changes, field));
+      const encoded = fields.map((field) => [field, JSON.stringify(changes2[field])]);
+      const missing = FIELDS.filter((field) => !Object.hasOwn(changes2, field));
       return transact(factory, "readwrite", (store, done, abort) => {
         const unchanged = missing.map((field) => store.get(field));
         const req = expected ? store.get("head") : store.count();
@@ -646,15 +636,15 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
       if (text.startsWith("''")) return text.slice(1);
       return /^'[=+\-@\t\r]/.test(text) ? text.slice(1) : text;
     };
-    const add2 = (dateText, durationRaw, account, game, row) => {
+    const add2 = (dateText, durationRaw, account, game, row2) => {
       const m = String(dateText || "").match(/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})$/);
       if (!m) {
-        errors.push("Строка " + row + ": неверный формат даты и времени. Ожидается ГГГГ-ММ-ДД ЧЧ:ММ:СС.");
+        errors.push("Строка " + row2 + ": неверный формат даты и времени. Ожидается ГГГГ-ММ-ДД ЧЧ:ММ:СС.");
         return;
       }
       const [, yy, mm, dd, hh, mi, ss] = m;
       if (!validReportTime(yy, mm, dd, hh, mi, ss)) {
-        errors.push("Строка " + row + ": дата или время не существуют.");
+        errors.push("Строка " + row2 + ": дата или время не существуют.");
         return;
       }
       if (doubleTime2(durationRaw)) {
@@ -663,20 +653,20 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
       }
       const duration = parseDuration(durationRaw);
       if (!Number.isFinite(duration) || duration <= 0) {
-        errors.push("Строка " + row + ": длительность должна быть положительным числом.");
+        errors.push("Строка " + row2 + ": длительность должна быть положительным числом.");
         return;
       }
       if (duration > MAX_SESSION_MINUTES2) {
-        errors.push("Строка " + row + ": длительность больше 30 суток — проверьте значение.");
+        errors.push("Строка " + row2 + ": длительность больше 30 суток — проверьте значение.");
         return;
       }
       const acc = normalizeAccount4(decodeCsvText(account)), gm = normalizeGame4(decodeCsvText(game));
       if (!acc) {
-        errors.push("Строка " + row + ": не указан логин аккаунта.");
+        errors.push("Строка " + row2 + ": не указан логин аккаунта.");
         return;
       }
       if (!gm) {
-        errors.push("Строка " + row + ": не указана игра.");
+        errors.push("Строка " + row2 + ": не указана игра.");
         return;
       }
       records.push({
@@ -685,7 +675,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
         duration,
         account: acc,
         game: gm,
-        sourceRow: row
+        sourceRow: row2
       });
     };
     if (delimiter) {
@@ -704,14 +694,14 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
         errors.push("Строка " + (i + 1) + ": нераспознанные данные перед заголовком отчёта.");
       }
       for (let i = headerIndex + 1; i < lines.length; i++) {
-        const row = rows[i];
+        const row2 = rows[i];
         if (timeNote.test(lines[i])) continue;
-        if (header && row.length === 1 && /^(?:всего|итого)\s*:?\s*\d+\s*$/i.test(row[0])) continue;
-        if (Math.max(col.date, col.duration, col.account, col.game) >= row.length) {
+        if (header && row2.length === 1 && /^(?:всего|итого)\s*:?\s*\d+\s*$/i.test(row2[0])) continue;
+        if (Math.max(col.date, col.duration, col.account, col.game) >= row2.length) {
           errors.push("Строка " + (i + 1) + ": не хватает колонок. Нужны дата, длительность, аккаунт и игра.");
           continue;
         }
-        add2(row[col.date], row[col.duration], row[col.account], row[col.game], i + 1);
+        add2(row2[col.date], row2[col.duration], row2[col.account], row2[col.game], i + 1);
       }
       if (!records.length && !errors.length && !doubleTimeRows) errors.push("В файле нет строк использований.");
       if (doubleTimeRows) errors.unshift("Строк с двойным временем: " + doubleTimeRows + ". Отчёт неполный — он разрезает сессии. Сформируйте отчёт за период, который включает сессии целиком.");
@@ -992,9 +982,9 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
         if (!raw.games || typeof raw.games !== "object" || Array.isArray(raw.games)) {
           errors.push("Стоимость игр, аккаунт «" + account + "»: поле games должно быть объектом.");
         } else {
-          for (const [game, amount] of Object.entries(raw.games)) {
+          for (const [game, amount2] of Object.entries(raw.games)) {
             const gameId = gameKey6(game);
-            const n2 = Number(amount);
+            const n2 = Number(amount2);
             if (!gameId) {
               errors.push("Стоимость игр, аккаунт «" + account + "»: некорректное название игры.");
             } else if (!Number.isFinite(n2) || n2 <= 0) {
@@ -1548,26 +1538,26 @@ async function verifyRevision() {
     return false;
   }
 }
-async function commitLedger(changes) {
+async function commitLedger(changes2) {
   if (isStorageBlocked() || !checkRevision()) throw new Error("Сохранение недоступно. Проверьте актуальные данные.");
   const next = { ...head, revision: newRevision() };
   try {
-    await ledger.write(head, next, changes);
+    await ledger.write(head, next, changes2);
   } catch (error2) {
     if (error2 instanceof RevisionConflict) conflict();
     throw error2;
   }
   head = next;
-  Object.assign(state, changes, { revision: next.revision });
+  Object.assign(state, changes2, { revision: next.revision });
   try {
     localStorage.setItem(SIGNAL_KEY, next.revision);
   } catch {
   }
   return true;
 }
-async function saveLedgerChange(changes, result) {
+async function saveLedgerChange(changes2, result) {
   try {
-    await commitLedger(changes);
+    await commitLedger(changes2);
     return result;
   } catch (error2) {
     reportStorageProblem(storageMessage(error2));
@@ -2000,16 +1990,16 @@ function buildAccountPayback(allGames, costData = {}) {
     fully: cost !== null && earned >= cost
   };
 }
-function steamWithdrawalUsd(row) {
-  const description = String(row?.description || "");
+function steamWithdrawalUsd(row2) {
+  const description = String(row2?.description || "");
   const fromDescription = accountTopupUsd(description);
   if (fromDescription) return fromDescription;
   if (!/пополнение\s+(?:баланса\s+)?steam/i.test(description)) return null;
   const amounts = [...description.matchAll(/(?:\$\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*\$)/g)].map((match) => Number(String(match[1] || match[2]).replace(",", "."))).filter(Number.isFinite);
-  if (amounts.length) return amounts.reduce((sum, amount) => sum + amount, 0);
-  if (/\$|usd/i.test(String(row?.amountRaw || ""))) {
-    const amount = Number(row?.amount);
-    if (Number.isFinite(amount) && amount > 0) return amount;
+  if (amounts.length) return amounts.reduce((sum, amount2) => sum + amount2, 0);
+  if (/\$|usd/i.test(String(row2?.amountRaw || ""))) {
+    const amount2 = Number(row2?.amount);
+    if (Number.isFinite(amount2) && amount2 > 0) return amount2;
   }
   return null;
 }
@@ -2020,14 +2010,14 @@ function amountCurrency(raw) {
   if (text.includes("₽") || text.includes("руб") || text.includes("rub")) return "RUB";
   return "";
 }
-function classifyFinanceOperation(row) {
-  const amount = Number(row?.amount);
-  const usd = steamWithdrawalUsd(row);
+function classifyFinanceOperation(row2) {
+  const amount2 = Number(row2?.amount);
+  const usd = steamWithdrawalUsd(row2);
   if (usd !== null && usd > 0) return { kind: "steam", amount: usd };
-  const description = String(row?.description || "").replace(/\s+/g, " ").trim();
-  if (/^заявка\s+обработана\.?$/i.test(description) && Number.isFinite(amount) && amount > 0) {
-    if (amountCurrency(row?.amountRaw) === "USD") return { kind: "ambiguous", amount: null };
-    return { kind: "card", amount: toKopecks(amount) / 100 };
+  const description = String(row2?.description || "").replace(/\s+/g, " ").trim();
+  if (/^заявка\s+обработана\.?$/i.test(description) && Number.isFinite(amount2) && amount2 > 0) {
+    if (amountCurrency(row2?.amountRaw) === "USD") return { kind: "ambiguous", amount: null };
+    return { kind: "card", amount: toKopecks(amount2) / 100 };
   }
   if (/заявка\s+обработана/i.test(description) || /пополнение\s+(?:аккаунта|(?:баланса\s+)?steam)/i.test(description)) {
     return { kind: "ambiguous", amount: null };
@@ -2049,11 +2039,11 @@ var SNAPSHOT = "Снимок минут (сверка).";
 var numeric = (v) => v != null && String(v).trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
 var minuteQty = (r) => numeric(r.quantity) === null || /₽|руб|\$/i.test(r.quantityRaw || "") ? null : Math.abs(Number(r.quantity));
 var isManual = (r) => String(r.id || "").startsWith(MANUAL_PREFIX);
-function financeKind(row) {
-  if (row.description === SNAPSHOT) return "snapshot";
-  const op = classifyFinanceOperation(row);
+function financeKind(row2) {
+  if (row2.description === SNAPSHOT) return "snapshot";
+  const op = classifyFinanceOperation(row2);
   if (op.kind !== "other") return op.kind;
-  const d = String(row.description || "").trim();
+  const d = String(row2.description || "").trim();
   if (/^перенос\s+времени\.?$/i.test(d)) return "transfer";
   if (/^(?:возврат|возвращение)\s+комиссии\.?$/i.test(d)) return "refund";
   if (/^(?:удержание|списание)\s+комиссии\.?$/i.test(d)) return "fee";
@@ -2065,23 +2055,23 @@ function buildFinanceLedger(sessions, finance) {
     const date3 = timestampKey(s.startedAt), value = numeric(s.duration);
     if (date3 && value > 0) events.push({ date: date3, kind: "earned", value });
   }
-  for (const row of finance) {
-    const date3 = timestampKey(row.timestamp);
-    if (date3) events.push({ date: date3, kind: financeKind(row), row });
+  for (const row2 of finance) {
+    const date3 = timestampKey(row2.timestamp);
+    if (date3) events.push({ date: date3, kind: financeKind(row2), row: row2 });
   }
   events.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : Number(!!a.row) - Number(!!b.row));
   let minutes = sessions.length || finance.some((r) => isManual(r) && financeKind(r) !== "snapshot") ? 0 : null;
   const firstOp = events.find((e) => e.row && e.kind !== "snapshot");
   let main = firstOp && !isManual(firstOp.row) ? null : minutes === null ? null : 0, actualAt = null, actualMinutes = null, snapshot = null, mainAt = null, mainCalculated = false;
   const rows = [], daily = /* @__PURE__ */ new Map(), issues = [], invalid = [];
-  const note = (event, text, manual = false) => {
+  const note2 = (event, text, manual = false) => {
     issues.push({ id: event.row?.id, message: text });
     (event.warnings ??= []).push(text);
     if (manual) invalid.push({ id: event.row.id, message: text });
   };
   const settle = (e, value) => {
     if (minutes === null || minutes + value < -1e-7) {
-      note(e, "Недостаточно подтверждённых накопленных минут.", isManual(e.row || {}));
+      note2(e, "Недостаточно подтверждённых накопленных минут.", isManual(e.row || {}));
       return false;
     }
     minutes = Math.max(0, minutes + value);
@@ -2122,9 +2112,9 @@ function buildFinanceLedger(sessions, finance) {
     const op = classifyFinanceOperation(r), entry = { ...e, manual, quantity: q, amount: op.amount, beforeMinutes: minutes, beforeMain: main };
     if (manual) {
       if (e.kind === "transfer") {
-        if (minutes === null || minutes < 1e3) note(e, "Для перевода необходимо не менее 1 000 накопленных минут.", true);
+        if (minutes === null || minutes < 1e3) note2(e, "Для перевода необходимо не менее 1 000 накопленных минут.", true);
         else if (q !== null && Math.abs(q - minutes) > 1e-7) {
-          note(e, "Количество минут в проведённом переводе отличается от начислений. Сверьте перевод с RG.", true);
+          note2(e, "Количество минут в проведённом переводе отличается от начислений. Сверьте перевод с RG.", true);
           minutes = null;
           unknownMain();
         } else {
@@ -2140,18 +2130,18 @@ function buildFinanceLedger(sessions, finance) {
         }
       } else if (e.kind === "card") {
         const debit = op.amount * 0.9 / RUB_PER_MINUTE;
-        if (main === null || Math.round(main * RUB_PER_MINUTE / 0.9 * 100) < Math.round(op.amount * 100)) note(e, "На счёте RG недостаточно подтверждённых средств для выплаты.", true);
+        if (main === null || Math.round(main * RUB_PER_MINUTE / 0.9 * 100) < Math.round(op.amount * 100)) note2(e, "На счёте RG недостаточно подтверждённых средств для выплаты.", true);
         else {
           main = Math.max(0, main - debit);
           mainAt = r.timestamp;
           mainCalculated = true;
         }
       } else if (e.kind === "steam" || e.kind === "fee") {
-        if (q === null || q <= 0) note(e, "Не указано количество списанных минут.", true);
+        if (q === null || q <= 0) note2(e, "Не указано количество списанных минут.", true);
         else settle(e, -q);
       } else if (e.kind === "refund") {
-        if (q === null || q <= 0) note(e, "Не указано количество возвращённых минут.", true);
-        else if (minutes === null) note(e, "Накопленный остаток не известен.", true);
+        if (q === null || q <= 0) note2(e, "Не указано количество возвращённых минут.", true);
+        else if (minutes === null) note2(e, "Накопленный остаток не известен.", true);
         else minutes += q;
       }
     } else {
@@ -2160,9 +2150,9 @@ function buildFinanceLedger(sessions, finance) {
         entry.creditMinutes = credit;
         entry.quantity = credit === null ? null : credit / 0.9;
         entry.feeMinutes = credit === null ? null : credit / 0.9 - credit;
-        if (minutes !== null && credit !== null && Math.abs(minutes * 0.9 - credit) > 0.02) note(e, "Перенос не совпадает с начислениями из доступных сессий; использован отчёт RG.");
+        if (minutes !== null && credit !== null && Math.abs(minutes * 0.9 - credit) > 0.02) note2(e, "Перенос не совпадает с начислениями из доступных сессий; использован отчёт RG.");
         minutes = 0;
-        if (credit === null) note(e, "Сумма переноса неизвестна. Сверьте зачисление и остаток с отчётом RG.");
+        if (credit === null) note2(e, "Сумма переноса неизвестна. Сверьте зачисление и остаток с отчётом RG.");
         if (after === null && credit === null) unknownMain();
         if (after === null && credit !== null) {
           main = before !== null ? before + credit : main === null ? null : main + credit;
@@ -2172,10 +2162,10 @@ function buildFinanceLedger(sessions, finance) {
           }
         }
       } else if (["steam", "fee", "refund"].includes(e.kind) && after === null) {
-        note(e, "Источник списания или возврата не подтверждён балансом RG.");
+        note2(e, "Источник списания или возврата не подтверждён балансом RG.");
         minutes = null;
         unknownMain();
-      } else if (e.kind === "ambiguous") note(e, "Не удалось однозначно определить валюту или вид выплаты.");
+      } else if (e.kind === "ambiguous") note2(e, "Не удалось однозначно определить валюту или вид выплаты.");
       if (after !== null) {
         main = after;
         actualAt = r.timestamp;
@@ -2183,7 +2173,7 @@ function buildFinanceLedger(sessions, finance) {
         mainAt = r.timestamp;
         mainCalculated = false;
       }
-      if (e.kind === "card" && after === null) note(e, "В заявке нет нового остатка; последний баланс RG сохранён.");
+      if (e.kind === "card" && after === null) note2(e, "В заявке нет нового остатка; последний баланс RG сохранён.");
     }
     if (e.kind === "card" && op.amount !== null) {
       const p = cardPayout(op.amount);
@@ -2219,11 +2209,11 @@ function buildFinanceLedger(sessions, finance) {
 }
 function latest(rows) {
   let result = null, last = "";
-  for (const row of rows) {
-    const time3 = timestampKey(row.timestamp) ?? "";
+  for (const row2 of rows) {
+    const time3 = timestampKey(row2.timestamp) ?? "";
     if (time3 >= last) {
       last = time3;
-      result = row;
+      result = row2;
     }
   }
   return result;
@@ -2232,8 +2222,8 @@ function buildPayoutSummary(rows) {
   let withdrawnSteamUsd = 0, withdrawnCardCount = 0;
   let feeKop = 0, netKop = 0, ambiguousCount = 0;
   const withdrawals = [];
-  for (const row of rows) {
-    const op = classifyFinanceOperation(row);
+  for (const row2 of rows) {
+    const op = classifyFinanceOperation(row2);
     if (op.kind === "card") {
       const payout = cardPayout(op.amount);
       withdrawnCardCount++;
@@ -2245,7 +2235,7 @@ function buildPayoutSummary(rows) {
       if (op.kind === "ambiguous") ambiguousCount++;
       continue;
     }
-    withdrawals.push(row);
+    withdrawals.push(row2);
   }
   return {
     withdrawnRub: (feeKop + netKop) / 100,
@@ -2276,14 +2266,14 @@ function manualOverlap(a, b) {
 }
 function manualOverlapCheck(existing) {
   const manual = /* @__PURE__ */ new Map();
-  for (const row of existing) if (isManual(row)) {
-    const time3 = timestampKey2(row.timestamp);
+  for (const row2 of existing) if (isManual(row2)) {
+    const time3 = timestampKey2(row2.timestamp);
     if (!manual.has(time3)) manual.set(time3, []);
-    manual.get(time3).push(row);
+    manual.get(time3).push(row2);
   }
-  return (row) => manual.size > 0 && !!manual.get(timestampKey2(row.timestamp))?.some((saved) => manualOverlap(saved, row));
+  return (row2) => manual.size > 0 && !!manual.get(timestampKey2(row2.timestamp))?.some((saved) => manualOverlap(saved, row2));
 }
-function createManualFinance({ kind, timestamp, amount = "", quantity = "", id }, now = /* @__PURE__ */ new Date()) {
+function createManualFinance({ kind, timestamp, amount: amount2 = "", quantity = "", id }, now = /* @__PURE__ */ new Date()) {
   const date3 = timestampKey2(timestamp), current = dayKey(now) + " " + now.toTimeString().slice(0, 8);
   if (!Object.hasOwn(descriptions, kind) || !date3 || date3 > current) return { error: "Укажите существующую дату и время, не позднее текущего момента." };
   const parse = (v, decimals, max) => {
@@ -2291,7 +2281,7 @@ function createManualFinance({ kind, timestamp, amount = "", quantity = "", id }
     const pattern = decimals ? /^\d{1,9}(?:\.\d{1,2})?$/ : /^\d{1,9}$/;
     return pattern.test(s) && Number(s) <= max ? Number(s) : null;
   };
-  const cash3 = parse(amount, true, 999999999), mins4 = parse(quantity, true, 999999999);
+  const cash3 = parse(amount2, true, 999999999), mins4 = parse(quantity, true, 999999999);
   if (["card", "steam"].includes(kind) && !(cash3 > 0)) return { error: "Укажите положительную сумму с точностью до двух знаков." };
   if (["steam", "fee", "refund"].includes(kind) && !(mins4 > 0)) return { error: "Укажите положительное количество минут." };
   if (kind === "snapshot" && mins4 === null) return { error: "Укажите остаток минут: ноль или положительное число." };
@@ -2354,18 +2344,6 @@ function ledgerPage(rows, tab, filter, page2, size = 7) {
   const last = Math.max(0, Math.ceil(list.length / size) - 1), index = Math.max(0, Math.min(last, page2));
   return { visible: list.slice(index * size, (index + 1) * size), total: list.length, page: index, last, size };
 }
-function investmentSummary(accounts, payouts, hasFinance) {
-  const known = accounts.filter((a) => a.payback.cost !== null), cost = known.reduce((n2, a) => n2 + a.payback.cost, 0), earned = known.reduce((n2, a) => n2 + a.payback.earned, 0);
-  return {
-    known: known.length,
-    total: accounts.length,
-    cost,
-    earned,
-    percent: cost > 0 ? earned / cost * 100 : null,
-    partial: known.length < accounts.length || known.some((a) => a.payback.partial),
-    net: known.length && hasFinance ? payouts.withdrawnNetRub - cost : null
-  };
-}
 
 // views/backup-storage.js?v=3
 var DB = "rentledger-import-snapshots";
@@ -2373,12 +2351,12 @@ var STORE2 = "timeline";
 var MANUAL = "manual";
 var SNAPSHOT_LIMIT = 5;
 var SNAPSHOT_NAMES = { "before-import": "Перед импортом", "before-undo": "Перед отменой импорта", "before-restore": "Перед возвратом записей", "before-recovery": "Перед восстановлением", "before-delete": "Перед удалением сессии", "before-finance-edit": "Перед правкой операции" };
-function backupPayload(source = state, now = /* @__PURE__ */ new Date()) {
-  return { format: "rg-analytics-backup", version: 1, exportedAt: now.toISOString(), sessions: source.sessions, finance: source.finance, importLog: historyForBackup(source.importLog, now.getTime()), accountCosts: source.accountCosts };
+function backupPayload(source2 = state, now = /* @__PURE__ */ new Date()) {
+  return { format: "rg-analytics-backup", version: 1, exportedAt: now.toISOString(), sessions: source2.sessions, finance: source2.finance, importLog: historyForBackup(source2.importLog, now.getTime()), accountCosts: source2.accountCosts };
 }
-function snapshotPayload(stage, source = state, now = /* @__PURE__ */ new Date()) {
+function snapshotPayload(stage, source2 = state, now = /* @__PURE__ */ new Date()) {
   if (!Object.hasOwn(SNAPSHOT_NAMES, stage)) throw new Error("Неизвестный вид снимка.");
-  return { stage, createdAt: now.toISOString(), backup: backupPayload(source, now) };
+  return { stage, createdAt: now.toISOString(), backup: backupPayload(source2, now) };
 }
 async function database(factory = globalThis.indexedDB) {
   if (!factory) throw new Error("В браузере недоступно локальное хранилище снимков.");
@@ -2480,8 +2458,8 @@ function saveManualBackup(backup, factory = globalThis.indexedDB) {
 var same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || historySignature(a) === historySignature(b);
 var key = (r) => r.id;
 var countCosts = (c) => Object.values(c || {}).reduce((n2, r) => n2 + (r.accountCost != null ? 1 : 0) + Object.keys(r.games || {}).length, 0);
-function planBackup(current, source, mode = "merge", { checkLedger = true } = {}) {
-  const incoming = core_default.validateBackup(source), base = core_default.validateBackup(current);
+function planBackup(current, source2, mode = "merge", { checkLedger = true } = {}) {
+  const incoming = core_default.validateBackup(source2), base = core_default.validateBackup(current);
   if (!incoming.ok || !base.ok) return { error: "Проверка копии не пройдена: " + (incoming.ok ? base.errors : incoming.errors).slice(0, 3).join(" ") };
   if (!["merge", "replace"].includes(mode)) return { error: "Неизвестный способ восстановления." };
   const a = base.value, b = incoming.value;
@@ -2493,9 +2471,9 @@ function planBackup(current, source, mode = "merge", { checkLedger = true } = {}
     const checkManual = x === a.finance && (x.some(isManual) || y.some(isManual));
     const remember = (r) => {
       const time3 = core_default.timestampKey(r.timestamp);
-      const group = byTime.get(time3) || [];
-      group.push(r);
-      byTime.set(time3, group);
+      const group2 = byTime.get(time3) || [];
+      group2.push(r);
+      byTime.set(time3, group2);
     };
     if (checkManual) x.forEach(remember);
     for (const r of y) if (!currentIds.has(r.id)) {
@@ -2601,17 +2579,17 @@ function backupChangeCount(current, baseline) {
   const plan = planBackup(baseline, current, "replace", { checkLedger: false });
   return plan.next ? plan.total || plan.historyAdded : null;
 }
-function reminderStatus({ base, current, stamp, days = 7, changes = 50, now = Date.now() }) {
+function reminderStatus({ base, current, stamp, days = 7, changes: changes2 = 50, now = Date.now() }) {
   const hasData = current.sessions.length || current.finance.length || Object.keys(current.accountCosts || {}).length || current.importLog.length;
   if (!base) return { count: null, warning: !!hasData };
   const count2 = backupChangeCount(current, base);
   const time3 = Date.parse(stamp || base.exportedAt);
-  return { count: count2, warning: count2 === null ? !!hasData : count2 > 0 && (!Number.isFinite(time3) || now - time3 >= days * 864e5 || count2 >= changes) };
+  return { count: count2, warning: count2 === null ? !!hasData : count2 > 0 && (!Number.isFinite(time3) || now - time3 >= days * 864e5 || count2 >= changes2) };
 }
-async function restoreGraphiteBackup({ source, mode, expectedRevision }, snapshot = saveImportSnapshot) {
+async function restoreGraphiteBackup({ source: source2, mode, expectedRevision }, snapshot = saveImportSnapshot) {
   return withStorageLock(async () => {
     if (isStorageBlocked() || state.revision !== expectedRevision || !await verifyRevision()) return { error: "Данные изменились. Проверьте копию повторно.", stale: true };
-    const plan = planBackup(backupPayload(), source, mode);
+    const plan = planBackup(backupPayload(), source2, mode);
     if (plan.error || !(plan.total || plan.historyAdded)) return { error: plan.error || "Данные совпадают." };
     try {
       checkLedgerSize(backupPayload(plan.next));
@@ -2722,23 +2700,23 @@ function analyzeImportSource(text, hint = "") {
   if (kind === "session" && signals.partial && !p.blocked) globalErrors.push("В отчёте найдено двойное время. Сформируйте отчёт за период, включающий сессии целиком.");
   return { kind, lines, layout, units, globalErrors, blocked: !!p.blocked || kind === "session" && signals.partial, inferred: session || finance };
 }
-function repairImportUnit(source, unit, replacement, omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set()) {
-  const lines = normalizedLines(replacement), expected = source.layout === "blocks" ? 4 : 1;
+function repairImportUnit(source2, unit, replacement, omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set()) {
+  const lines = normalizedLines(replacement), expected = source2.layout === "blocks" ? 4 : 1;
   if (lines.length !== expected) return { error: expected === 4 ? "Нужны четыре строки: дата и время, минуты, логин, игра." : "Исправление должно занимать одну строку отчёта." };
   const delta = lines.length - (unit.end - unit.start);
   const adjusted = (set) => new Set([...set].filter((k) => k !== unit.start).map((k) => k >= unit.end ? k + delta : k));
-  const text = [...source.lines.slice(0, unit.start), ...lines, ...source.lines.slice(unit.end)].join("\n");
-  const next = analyzeImportSource(text, source.kind);
-  if (next.kind !== source.kind || next.layout !== source.layout || next.blocked) return { error: "Формат изменился или отчёт неполный. Исправьте исходные данные на первом шаге." };
+  const text = [...source2.lines.slice(0, unit.start), ...lines, ...source2.lines.slice(unit.end)].join("\n");
+  const next = analyzeImportSource(text, source2.kind);
+  if (next.kind !== source2.kind || next.layout !== source2.layout || next.blocked) return { error: "Формат изменился или отчёт неполный. Исправьте исходные данные на первом шаге." };
   if (!next.units.some((x) => x.start === unit.start)) return { error: "Строка не распознана. Не удаляйте обязательные поля." };
   return { text, source: next, omitted: adjusted(omitted), included: adjusted(included) };
 }
 var balanceMismatch = (r) => r.balanceBefore !== null && r.quantity !== null && r.balanceAfter !== null && Math.abs(r.balanceBefore + r.quantity - r.balanceAfter) > 0.01;
-function buildImportReview(source, { sessions = [], finance = [], omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set() } = {}) {
-  const isSession = source.kind === "session", existing = isSession ? sessions : finance, key2 = isSession ? sessionKey : financeKey2;
+function buildImportReview(source2, { sessions = [], finance = [], omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set() } = {}) {
+  const isSession = source2.kind === "session", existing = isSession ? sessions : finance, key2 = isSession ? sessionKey : financeKey2;
   const known = new Set(existing.map(key2)), overlaps = isSession ? null : manualOverlapCheck(finance);
   const valid = [], duplicates = [], possible = [], bad = [], skipped = [];
-  for (const u of source.units) {
+  for (const u of source2.units) {
     if (omitted.has(u.start)) {
       skipped.push(u);
       continue;
@@ -2764,13 +2742,13 @@ function buildImportReview(source, { sessions = [], finance = [], omitted = /* @
     valid.push(u);
   }
   const minutes = isSession ? valid.reduce((sum, u) => sum + u.record.duration, 0) : 0;
-  const warnings = [], globalErrors = [...source.globalErrors];
+  const warnings = [], globalErrors = [...source2.globalErrors];
   let projected = null;
   if (isSession && valid.length && finance.some(isManual)) {
     const issue = sessionMutationIssue(sessions, sessions.concat(valid.map((u) => u.record)), finance);
     if (issue) globalErrors.push(issue);
   }
-  if (source.kind === "finance") {
+  if (source2.kind === "finance") {
     const mismatches = valid.filter((u) => balanceMismatch(u.record)).length;
     if (mismatches) warnings.push("В " + mismatches + " строках баланс до + количество не совпадает с балансом после. Значения RG не исправляются автоматически.");
     if (valid.length) {
@@ -2788,7 +2766,7 @@ function buildImportReview(source, { sessions = [], finance = [], omitted = /* @
     }
   }
   return {
-    kind: source.kind,
+    kind: source2.kind,
     valid,
     duplicates,
     possible,
@@ -2799,9 +2777,9 @@ function buildImportReview(source, { sessions = [], finance = [], omitted = /* @
     warnings,
     projected,
     globalErrors,
-    blocked: source.blocked || globalErrors.length > 0,
-    canApply: !source.blocked && !globalErrors.length && !bad.length && valid.length > 0,
-    total: source.units.length
+    blocked: source2.blocked || globalErrors.length > 0,
+    canApply: !source2.blocked && !globalErrors.length && !bad.length && valid.length > 0,
+    total: source2.units.length
   };
 }
 function importReviewFingerprint(review) {
@@ -2839,11 +2817,11 @@ var makeRows = (valid, existing) => {
   });
 };
 var stale = () => ({ error: "Данные изменились после проверки. Проверьте обновлённый список и подтвердите импорт снова.", stale: true });
-async function commitGraphiteImport({ source, omitted, included, expectedRevision, fingerprint }, snapshot = saveImportSnapshot) {
+async function commitGraphiteImport({ source: source2, omitted, included, expectedRevision, fingerprint }, snapshot = saveImportSnapshot) {
   return withStorageLock(async () => {
     if (isStorageBlocked()) return { error: "Локальные данные прочитаны не полностью. Импорт остановлен." };
     if (state.revision !== expectedRevision || !await verifyRevision()) return stale();
-    const reparsed = analyzeImportSource(source.lines.join("\n"), source.kind);
+    const reparsed = analyzeImportSource(source2.lines.join("\n"), source2.kind);
     const review = buildImportReview(reparsed, { sessions: state.sessions, finance: state.finance, omitted, included });
     if (!review.canApply || importReviewFingerprint(review) !== fingerprint) return stale();
     try {
@@ -2897,10 +2875,10 @@ function historyGroups(entries) {
   for (const e of entries) {
     const at = new Date(e.importedAt), month = at.getFullYear() + "-" + String(at.getMonth() + 1).padStart(2, "0"), day = month + "-" + String(at.getDate()).padStart(2, "0");
     if (!groups.has(month)) groups.set(month, { key: month, at, count: 0, days: /* @__PURE__ */ new Map() });
-    const group = groups.get(month);
-    group.count++;
-    if (!group.days.has(day)) group.days.set(day, { key: day, at, entries: [] });
-    group.days.get(day).entries.push(e);
+    const group2 = groups.get(month);
+    group2.count++;
+    if (!group2.days.has(day)) group2.days.set(day, { key: day, at, entries: [] });
+    group2.days.get(day).entries.push(e);
   }
   return [...groups.values()].map((g) => ({ ...g, days: [...g.days.values()] }));
 }
@@ -2911,14 +2889,14 @@ function financeHistoryIssue(sessions, before, after, nextSessions = sessions) {
   if (!before.some(isManual) && !after.some(isManual)) return null;
   return financialChangeIssue(buildFinanceLedger(sessions, before), buildFinanceLedger(nextSessions, after));
 }
-function planHistoryAction(entry, source = state, now = Date.now()) {
-  const { importLog: log, sessions, finance } = source, d = entry?.detail;
+function planHistoryAction(entry, source2 = state, now = Date.now()) {
+  const { importLog: log, sessions, finance } = source2, d = entry?.detail;
   if (!d) return error("В старом журнале сохранено только количество записей. Отмена недоступна.");
   if (d.pending) return error("Изменение не завершено. Перезагрузите страницу.");
   if (historyResolved(entry, log)) return error("Действие уже выполнено.");
   if (!["import", "edit", "cost", "snap", "manual", "delete", "rollback"].includes(d.kind)) return error("Для этого события повторная отмена недоступна.");
   if (deletion(entry) && !isTrashed(entry, log, now)) return error("Срок восстановления истёк.");
-  const current = source[d.field];
+  const current = source2[d.field];
   let next;
   if (d.field === "accountCosts") {
     if (!d.costs.length || d.costs.some((c) => sig(core_default.ownValue(current, c.account) ?? null) !== sig(c.after))) return later();
@@ -2963,9 +2941,8 @@ async function applyHistoryAction(id, snapshot = saveImportSnapshot) {
 }
 
 // ui.js?v=2
-var privateMode = () => globalThis.document?.documentElement?.hasAttribute?.("data-private") === true;
-var money = (value) => privateMode() ? "•••• ₽" : new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB" }).format(value);
-var usdMoney = (value) => privateMode() ? "•••• $" : new Intl.NumberFormat("ru-RU", { style: "currency", currency: "USD" }).format(value);
+var money = (value) => new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB" }).format(value);
+var usdMoney = (value) => new Intl.NumberFormat("ru-RU", { style: "currency", currency: "USD" }).format(value);
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
@@ -3063,7 +3040,7 @@ var {
   dayKey: dayKey2,
   monthKey
 } = core_default;
-var sumMinutes = (rows) => rows.reduce((sum, row) => sum + Number(row.duration || 0), 0);
+var sumMinutes = (rows) => rows.reduce((sum, row2) => sum + Number(row2.duration || 0), 0);
 var midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 var calendarDays = (start, end) => Math.round((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 864e5);
 function availableRange(sessions, finance) {
@@ -3074,13 +3051,13 @@ function availableRange(sessions, finance) {
     if (!first || d < first) first = d;
     if (!last || d > last) last = d;
   }
-  sessions.forEach((row) => collect(row.startedAt));
-  finance.forEach((row) => collect(row.timestamp));
+  sessions.forEach((row2) => collect(row2.startedAt));
+  finance.forEach((row2) => collect(row2.timestamp));
   return first ? { start: midnight(first), end: new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1) } : null;
 }
 function ranked(rows, all, key2, normalize2, multiplier) {
   const nameMap = displayMap(all, key2, normalize2);
-  return [...groupBy(rows, key2)].map(([name, group]) => ({ name: nameMap.get(name) || name, value: sumMinutes(group) * multiplier })).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "ru")).slice(0, 5);
+  return [...groupBy(rows, key2)].map(([name, group2]) => ({ name: nameMap.get(name) || name, value: sumMinutes(group2) * multiplier })).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "ru")).slice(0, 5);
 }
 function buildDashboardModel(sessionsData, financeData, mode, today = /* @__PURE__ */ new Date()) {
   const book = buildFinanceLedger(sessionsData, financeData);
@@ -3117,11 +3094,11 @@ function buildHomeTrend(model) {
   if (!range || !sessions.length) return { unit, points: [] };
   const key2 = (d) => unit === "day" ? dayKey2(d) : unit === "month" ? monthKey(d) : String(d.getFullYear());
   const totals = /* @__PURE__ */ new Map();
-  for (const row of sessions) {
-    const d = parseDateTime2(row.startedAt);
+  for (const row2 of sessions) {
+    const d = parseDateTime2(row2.startedAt);
     if (!d) continue;
     const k = key2(d);
-    totals.set(k, (totals.get(k) || 0) + Number(row.duration || 0));
+    totals.set(k, (totals.get(k) || 0) + Number(row2.duration || 0));
   }
   const start = range.start;
   const cursor = unit === "day" ? new Date(start) : unit === "month" ? new Date(start.getFullYear(), start.getMonth(), 1) : new Date(start.getFullYear(), 0, 1);
@@ -3137,21 +3114,21 @@ function buildHomeTrend(model) {
   }
   return { unit, points };
 }
-function accountShare(value, total2) {
-  return total2 > 0 ? Math.max(0, Math.min(100, value / total2 * 100)) : 0;
+function accountShare(value, total) {
+  return total > 0 ? Math.max(0, Math.min(100, value / total * 100)) : 0;
 }
 
 // views/balance.js?v=5
 function renderBalance(prefix, summary) {
   const { balanceRub, balanceAt, balanceMinutes, balanceFeeRub, balanceNetRub } = summary;
-  const amount = document.getElementById(prefix + "BalanceNow");
+  const amount2 = document.getElementById(prefix + "BalanceNow");
   const hint = document.getElementById(prefix + "BalanceHint");
   const estimate = document.getElementById(prefix + "BalanceEstimate");
-  if (amount) amount.textContent = privateMode() ? "•••• ₽" : balanceRub === null ? "Нет данных" : money(balanceRub);
+  if (amount2) amount2.textContent = balanceRub === null ? "Нет данных" : money(balanceRub);
   if (hint) {
-    hint.textContent = privateMode() ? "•••• мин" : balanceMinutes === null ? "В отчёте нет остатка минут" : balanceMinutes.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " мин · по данным на " + core_default.formatDateTime(balanceAt);
+    hint.textContent = balanceMinutes === null ? "В отчёте нет остатка минут" : balanceMinutes.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " мин · по данным на " + core_default.formatDateTime(balanceAt);
   }
-  if (estimate) estimate.textContent = privateMode() ? "Финансовые показатели скрыты" : balanceNetRub === null ? "" : "На карту ≈ " + money(balanceNetRub) + " · комиссия 3% " + money(balanceFeeRub);
+  if (estimate) estimate.textContent = balanceNetRub === null ? "" : "На карту ≈ " + money(balanceNetRub) + " · комиссия 3% " + money(balanceFeeRub);
 }
 
 // views/home-chart.js?v=3
@@ -3225,22 +3202,22 @@ function mountHomeTrend(holder, trend) {
     tip.style.setProperty("--tip-x", p.x / width * 100 + "%");
     tip.hidden = !show;
   }
-  const reveal2 = () => select(Number(control.value), true);
+  const reveal = () => select(Number(control.value), true);
   const reset = () => {
     if (document.activeElement === control) return;
     control.value = String(g.points.length - 1);
     select(Number(control.value), false);
   };
   select(g.points.length - 1, false);
-  control.addEventListener("input", reveal2);
-  control.addEventListener("focus", reveal2);
+  control.addEventListener("input", reveal);
+  control.addEventListener("focus", reveal);
   control.addEventListener("blur", reset);
   control.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse") return;
     const r = control.getBoundingClientRect();
     const relative = Math.max(0, Math.min(1, (event.clientX - r.left) / r.width));
     control.value = String(Math.round(relative * (g.points.length - 1)));
-    reveal2();
+    reveal();
   });
   control.addEventListener("pointerleave", reset);
 }
@@ -3264,7 +3241,6 @@ function mountGraphiteHome(periodBar) {
         <button class="button button-primary" type="button" data-open-page="sessions" data-focus-import="true">Импортировать сессии</button>
         <button class="button" type="button" data-open-page="finance" data-focus-import="true">Импортировать финансы</button>
       </div>
-      <p class="sub gh-private-empty" hidden>Чтобы начать импорт, включите отображение финансовых показателей.</p>
     </section>
     <section class="card gh-card gh-chart-card" id="gHomeChartCard" hidden aria-labelledby="gHomeChartTitle">
       <div class="gh-income-head">
@@ -3310,37 +3286,29 @@ function dateLabel(range) {
   return homeDates.formatRange(range.start, last);
 }
 function renderGraphiteHome(model) {
-  const hidden = privateMode(), show = model.hasData;
+  const show = model.hasData;
   for (const id of ["gHomeBalance", "gHomeChartCard", "gHomeMetrics", "gHomeRankCard"]) byId(id).hidden = !show;
   byId("gHomeEmpty").hidden = show;
-  byId("gHomeEmpty").querySelector(".gh-private-empty").hidden = !hidden;
   byId("dashboard").classList.toggle("gh-no-data", !show);
   renderBalance("gHome", model.balance);
-  byId("gHomeMinutes").textContent = hidden ? "•••• мин" : model.balance.balanceMinutes === null ? "Нет данных о минутах" : fmt(model.balance.balanceMinutes) + " мин";
-  byId("gHomeMinutes").title = hidden || !model.balance.balanceAt ? "" : (model.balance.calculated ? "Расчёт на " : "По данным на ") + core_default.formatDateTime(model.balance.balanceAt);
+  byId("gHomeMinutes").textContent = model.balance.balanceMinutes === null ? "Нет данных о минутах" : fmt(model.balance.balanceMinutes) + " мин";
+  byId("gHomeMinutes").title = !model.balance.balanceAt ? "" : (model.balance.calculated ? "Расчёт на " : "По данным на ") + core_default.formatDateTime(model.balance.balanceAt);
   byId("gHomeEarned").textContent = money(model.income);
-  byId("gHomeAverage").textContent = hidden ? "•••• ₽" : model.average === null ? "Нет данных" : money(model.average);
-  byId("gHomePayout").textContent = hidden ? "•••• ₽" : model.hasFinance ? money(model.payouts.withdrawnNetRub) : "Нет данных";
-  byId("gHomePayout").title = hidden || !model.hasFinance ? "" : "После комиссии 3%";
+  byId("gHomeAverage").textContent = model.average === null ? "Нет данных" : money(model.average);
+  byId("gHomePayout").textContent = model.hasFinance ? money(model.payouts.withdrawnNetRub) : "Нет данных";
+  byId("gHomePayout").title = !model.hasFinance ? "" : "После комиссии 3%";
   byId("gHomeDates").textContent = dateLabel(model.range);
-  byId("gHomeSessions").textContent = hidden ? "••••" : fmt(model.sessions.length);
-  byId("gHomeTotalMinutes").textContent = hidden ? "••••" : fmt(model.mins);
+  byId("gHomeSessions").textContent = fmt(model.sessions.length);
+  byId("gHomeTotalMinutes").textContent = fmt(model.mins);
   const change = byId("gHomeChange");
-  change.hidden = hidden || model.change === null;
+  change.hidden = model.change === null;
   change.textContent = change.hidden ? "" : (model.change > 0 ? "↗ " : model.change < 0 ? "↘ " : "") + fmt(Math.abs(model.change)) + " %";
   change.className = "gh-change " + (model.change < 0 ? "negative" : model.change > 0 ? "positive" : "");
-  byId("gHomeCompare").textContent = hidden ? "Финансовые показатели скрыты" : model.period.compare ? model.change === null ? "Нет данных для сравнения" : "Предыдущий период · " + money(model.prevIncome) : "";
-  byId("gHomeCompare").hidden = !hidden && !model.period.compare;
+  byId("gHomeCompare").textContent = model.period.compare ? model.change === null ? "Нет данных для сравнения" : "Предыдущий период · " + money(model.prevIncome) : "";
+  byId("gHomeCompare").hidden = !model.period.compare;
   const chart = byId("gHomeTrend");
-  if (hidden) {
-    chart.replaceChildren();
-    chart.classList.add("gh-chart-empty");
-    chart.textContent = "График скрыт";
-    byId("gHomeRanks").textContent = "Рейтинг скрыт";
-  } else {
-    mountHomeTrend(chart, buildHomeTrend(model));
-    byId("gHomeRanks").innerHTML = homeRankingHtml(model);
-  }
+  mountHomeTrend(chart, buildHomeTrend(model));
+  byId("gHomeRanks").innerHTML = homeRankingHtml(model);
 }
 
 // views/dashboard.js?v=21
@@ -3362,16 +3330,16 @@ function sessionMonthLabel(key2) {
 }
 function groupSessionsByMonth(rows) {
   const byMonth = /* @__PURE__ */ new Map();
-  for (const row of rows) {
-    const date3 = parseDateTime3(row.startedAt);
+  for (const row2 of rows) {
+    const date3 = parseDateTime3(row2.startedAt);
     const key2 = date3 ? monthKey2(date3) : "no-date";
-    let group = byMonth.get(key2);
-    if (!group) {
-      group = { key: key2, label: sessionMonthLabel(key2), sessions: [], minutes: 0 };
-      byMonth.set(key2, group);
+    let group2 = byMonth.get(key2);
+    if (!group2) {
+      group2 = { key: key2, label: sessionMonthLabel(key2), sessions: [], minutes: 0 };
+      byMonth.set(key2, group2);
     }
-    group.sessions.push(row);
-    group.minutes += Number(row.duration || 0);
+    group2.sessions.push(row2);
+    group2.minutes += Number(row2.duration || 0);
   }
   return [...byMonth.values()].sort((a, b) => {
     if (a.key === "no-date") return b.key === "no-date" ? 0 : 1;
@@ -3381,7 +3349,7 @@ function groupSessionsByMonth(rows) {
 }
 function sessionsForExactAccount(rows, account) {
   const key2 = accountKey3(account);
-  return (rows || []).filter((row) => accountKey3(row.account) === key2);
+  return (rows || []).filter((row2) => accountKey3(row2.account) === key2);
 }
 var accountScope = null;
 var accountScopeName = "";
@@ -3412,7 +3380,7 @@ function csvCell(value) {
 function buildSessionsCsv(rows) {
   const q = csvCell;
   const table = [["RentLedger CSV", "version=1", "formula-guard=apostrophe"], ["Дата и время", "Аккаунт", "Игра", "Минуты", "Начислено, ₽"], ...rows.map((x) => [x.startedAt, x.account, x.game, x.duration, (Number(x.duration) * RUB_PER_MINUTE4).toFixed(2).replace(".", ",")])];
-  return "\uFEFF" + table.map((row) => row.map(q).join(";")).join("\r\n");
+  return "\uFEFF" + table.map((row2) => row2.map(q).join(";")).join("\r\n");
 }
 function exportSessionsCsv(rows) {
   if (isStorageBlocked()) {
@@ -3436,24 +3404,24 @@ function exportSessionsCsv(rows) {
 var { accountKey: accountKey4, gameKey: gameKey3, getPeriodRange: getPeriodRange3, formatDateTime, validateAccountCosts: validateAccountCosts2 } = core_default;
 var fmt2 = (n2) => n2.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
 var cash = (n2) => new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB" }).format(n2);
-var labels = { name: "Аккаунт", income: "Начислено", count: "Сессии", minutes: "Минуты", rate: "Окупаемость" };
-var sortLabels = { name: "По логину", income: "По начислениям", count: "По сессиям", minutes: "По минутам", rate: "По окупаемости" };
+var labels = { name: "Аккаунт", income: "Начислено", cost: "Вложено", rate: "Окупаемость" };
+var sortLabels = { income: "По доходу", name: "По логину", cost: "По вложениям", rate: "По окупаемости" };
 var option = (key2, name) => '<option value="' + escapeHtml(key2) + '">' + escapeHtml(name) + "</option>";
 var btn = (action3, text) => '<button type="button" class="gac-action" data-gac-action="' + action3 + '">' + text + "</button>";
 var pair = (label, value) => '<div class="gac-pair"><span>' + label + "</span><b>" + value + "</b></div>";
 var arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-function sortAccountRows(rows, sort2 = "income", direction3 = -1, hidden = false) {
-  const key2 = hidden && ["income", "minutes", "rate", "count"].includes(sort2) ? "name" : sort2;
+function sortAccountRows(rows, sort2 = "income", direction3 = -1) {
+  const key2 = sort2;
   const dir = key2 !== sort2 ? 1 : direction3;
-  const value = (r) => key2 === "rate" ? r.payback.percent : r[key2];
+  const value = (r) => key2 === "rate" ? r.payback.percent : key2 === "cost" ? r.payback.cost : key2 === "income" ? r.payback.allEarned : r[key2];
   return [...rows].sort((a, b) => {
     const x = value(a), y = value(b);
     if (x === null || y === null) return Number(x === null) - Number(y === null) || a.name.localeCompare(b.name, "ru");
     return dir * (key2 === "name" ? x.localeCompare(y, "ru") : x - y) || a.name.localeCompare(b.name, "ru");
   });
 }
-function accountGamePage(games, query2 = "", page2 = 0, size = 10, hidden = false) {
-  const matched = games.filter((g) => gameKey3(g.name).includes(gameKey3(query2))).sort((a, b) => hidden ? a.name.localeCompare(b.name, "ru") : b.income - a.income || a.name.localeCompare(b.name, "ru"));
+function accountGamePage(games, query2 = "", page2 = 0, size = 10) {
+  const matched = games.filter((g) => gameKey3(g.name).includes(gameKey3(query2))).sort((a, b) => b.income - a.income || a.name.localeCompare(b.name, "ru"));
   const last = Math.max(0, Math.ceil(matched.length / size) - 1), index = Math.max(0, Math.min(last, page2));
   return { visible: matched.slice(index * size, (index + 1) * size), total: matched.length, page: index, last, size };
 }
@@ -3473,30 +3441,79 @@ function editOneAccountCost(costs, account, target, raw) {
   const checked = validateAccountCosts2(next);
   return checked.ok ? { ok: true, value: checked.value } : { ok: false, error: checked.errors[0] };
 }
-function paybackMarkup(p, hidden = false) {
-  if (hidden) return '<span class="gac-soft">••••</span>';
-  if (p.cost === null) return '<span class="gac-soft">Не указана</span>';
+function accountTotals(rows) {
+  const result = { invested: 0, remaining: 0, positive: 0, paid: 0, unknown: 0, partial: 0 };
+  for (const { payback: p } of rows) {
+    if (p.cost === null) {
+      result.unknown++;
+      continue;
+    }
+    if (p.cost === 0) continue;
+    result.positive++;
+    result.invested += p.cost;
+    result.remaining += p.remaining;
+    if (p.fully) result.paid++;
+    if (p.partial) result.partial++;
+  }
+  return result;
+}
+var gamesLabel = (n2) => fmt2(n2) + " " + (n2 % 100 >= 11 && n2 % 100 <= 14 ? "игр" : n2 % 10 === 1 ? "игра" : n2 % 10 >= 2 && n2 % 10 <= 4 ? "игры" : "игр");
+var coverage = (p) => p.partial ? "Частично · " + p.covered + " из " + gamesLabel(p.total) : "";
+var amount = (v) => v === null ? "—" : money(v);
+function bar(percent2, label) {
+  const width2 = Math.max(0, Math.min(100, percent2));
+  return `<i role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${width2.toFixed(1)}" aria-valuetext="${fmt2(percent2)}%"><em style="width:${width2}%"></em></i>`;
+}
+function paybackMarkup(p, game = false) {
+  if (p.cost === null) return '<span class="gac-soft">' + (game ? "Указать стоимость" : "Не указана стоимость") + "</span>";
   if (p.cost === 0) return '<span class="gac-soft">Без вложений</span>';
-  const width2 = Math.max(0, Math.min(100, p.percent)), value = fmt2(p.percent) + "%";
-  return '<span class="gac-progress' + (p.fully ? " gac-done" : "") + '"><i role="progressbar" aria-label="Окупаемость" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + width2.toFixed(1) + '" aria-valuetext="' + value + '"><em style="width:' + width2 + '%"></em></i><b>' + value + "</b>" + (p.partial ? "<small>частично</small>" : "") + "</span>";
+  const done = p.remaining === 0;
+  const status = done ? game ? "Окупилась" : "Окупился" : "Осталось " + cash(p.remaining);
+  return `<span class="gac-progress${done ? " gac-done" : ""}"><span>${status}</span><b>${fmt2(p.percent)}%</b>
+    ${bar(p.percent, "Окупаемость")}${p.partial ? "<small>" + coverage(p) + "</small>" : ""}</span>`;
 }
-function accountTrend(item, mode, now) {
-  const period = getPeriodRange3(mode, now), range = period.start ? { start: period.start, end: period.end } : availableRange(item.rows, []);
-  const days = range ? Math.round((Date.UTC(range.end.getFullYear(), range.end.getMonth(), range.end.getDate()) - Date.UTC(range.start.getFullYear(), range.start.getMonth(), range.start.getDate())) / 864e5) : 0;
-  return buildHomeTrend({ period, range, days, sessions: item.rows });
+function summaryHtml(rows) {
+  const t = accountTotals(rows), known = t.unknown < rows.length;
+  return `<section class="card gac-summary">
+    <div><span>Осталось окупить</span><strong class="gac-big">${amount(known ? t.remaining : null)}</strong>
+    <small>${t.partial ? "По известным вложениям · неполный учёт" : "По аккаунтам с указанной стоимостью"}</small></div>
+    <div><span>Окупились</span><strong>${t.positive ? t.paid + " из " + t.positive : "—"}</strong>
+    ${t.positive ? bar(t.paid / t.positive * 100, "Доля окупившихся аккаунтов") : ""}</div>
+    <div><span>Вложено</span><strong>${amount(known ? t.invested : null)}</strong><small>${t.unknown + " без стоимости"}</small></div>
+  </section>`;
 }
-function spark(trend) {
-  if (!trend.points.length) return "";
-  const points = trend.points, max = points.reduce((a, p) => Math.max(a, p.value), 1);
-  const coords3 = points.map((p, i) => (points.length === 1 ? 32 : 2 + i * 60 / (points.length - 1)).toFixed(2) + "," + (27 - p.value / max * 24).toFixed(2));
-  return '<svg class="gac-spark" viewBox="0 0 64 30" aria-hidden="true">' + (points.length === 1 ? '<circle cx="32" cy="' + (27 - points[0].value / max * 24) + '" r="2" fill="currentColor"/>' : '<polyline points="' + coords3.join(" ") + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>') + "</svg>";
+var search = (kind, value) => `<label class="gac-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+  <input type="search" aria-label="Найти ${kind}" placeholder="Найти ${kind}" autocomplete="off" value="${escapeHtml(value)}"></label>`;
+function accountTableHtml(rows, mode, now, sort2, direction3) {
+  const display = sortAccountRows(rows, sort2, direction3);
+  if (!display.length) return '<p class="gac-soft">Аккаунты не найдены</p>';
+  const header = Object.keys(labels).map((key2) => `<th scope="col" aria-sort="${key2 === sort2 ? direction3 === 1 ? "ascending" : "descending" : "none"}">
+    <button type="button" data-gac-sort="${key2}" ${""}>${labels[key2]}${key2 === sort2 ? direction3 === 1 ? " ↑" : " ↓" : ""}</button></th>`).join("");
+  return `<table aria-label="Показатели аккаунтов"><thead><tr>${header}</tr></thead><tbody>` + display.map(({ name, payback: p }) => `<tr data-account-card="${escapeHtml(name)}">
+      <td><button class="gac-open" type="button" data-gac-open="${escapeHtml(name)}" aria-label="Открыть ${escapeHtml(name)}">
+      <span class="gac-id"><strong>${escapeHtml(name)}</strong> <small>${gamesLabel(p.total)}</small></span>${arrow}</button></td>
+      <td><span class="gac-cap">Начислено</span><b>${amount(p.allEarned)}</b></td>
+      <td><span class="gac-cap">Вложено</span><b>${amount(p.cost)}</b></td>
+      <td><div class="gac-rate">${paybackMarkup(p)}${arrow}</div></td></tr>`).join("") + "</tbody></table>";
 }
-function accountTableHtml(rows, mode, now, hidden, sort2, direction3) {
-  const cell = (key2, html) => '<td><span class="gac-cap">' + labels[key2] + "</span>" + html + "</td>";
-  const secure = (key2) => hidden && key2 !== "name";
-  const display = sortAccountRows(rows, sort2, direction3, hidden);
-  return '<table aria-label="Показатели аккаунтов"><thead><tr>' + Object.keys(labels).map((key2) => '<th scope="col" aria-sort="' + (key2 === sort2 ? direction3 === 1 ? "ascending" : "descending" : "none") + '"><button type="button" data-gac-sort="' + key2 + '"' + (secure(key2) ? " disabled" : "") + ">" + labels[key2] + (key2 === sort2 ? direction3 === 1 ? " ↑" : " ↓" : "") + "</button></th>").join("") + "</tr></thead><tbody>" + display.map((item) => '<tr data-account-card="' + escapeHtml(item.name) + '"><td><button class="gac-open" type="button" data-gac-open="' + escapeHtml(item.name) + '" aria-label="Открыть ' + escapeHtml(item.name) + '"><span class="gac-badge">' + escapeHtml(Array.from(item.name)[0]?.toUpperCase() || "—") + '</span><span class="gac-id"><strong>' + escapeHtml(item.name) + "</strong><small>" + (item.lastAt ? escapeHtml(formatDateTime(item.lastAt)) : "Нет сессий") + '</small></span><span class="gac-arrow">' + arrow + "</span></button></td>" + cell("income", '<span class="gac-amount">' + (hidden ? "" : spark(accountTrend(item, mode, now))) + "<b>" + (hidden ? "•••• ₽" : money(item.income)) + "</b></span>") + cell("count", "<b>" + (hidden ? "••••" : fmt2(item.count)) + "</b>") + cell("minutes", "<b>" + (hidden ? "••••" : fmt2(item.minutes)) + "</b>") + cell("rate", paybackMarkup(item.payback, hidden)) + "</tr>").join("") + "</tbody></table>";
+function overview(item) {
+  const p = item.payback, positive = p.cost > 0, paid = positive && p.fully;
+  const note2 = p.partial ? coverage(p) + ". В расчёте только начисления игр с указанной ценой." : p.costSource === "account" ? "Общая стоимость аккаунта имеет приоритет. Цены игр повторно не прибавляются." : "";
+  return `<div class="gac-split"><section class="card gac-panel">
+    <div class="gac-head"><h3>Окупаемость</h3>${paid ? '<b class="gac-done">✓ Окупился</b>' : ""}</div>
+    ${positive ? `<strong class="gac-big ${paid ? "gac-done" : ""}">${fmt2(p.percent)}%</strong>
+    <div class="gac-soft">${p.partial ? coverage(p) : "Начисления относительно вложений"}</div>
+    <div class="gac-progress ${paid ? "gac-done" : ""}">${bar(p.percent, "Окупаемость")}</div>` : paybackMarkup(p)}
+    <div class="gac-pair-values"><div>Вложено<strong>${amount(p.cost)}</strong></div>
+      <div>${p.partial ? "По играм с ценой" : "Начислено"}<strong>${amount(p.cost === null ? p.allEarned : p.earned)}</strong></div></div>
+    ${positive ? `<div class="gac-result">${paid ? "Сверх стоимости" : "Осталось окупить"}<b class="${paid ? "gac-done" : ""}">${money(paid ? p.earned - p.cost : p.remaining)}</b></div>` : ""}
+    </section><section class="card gac-panel"><h3>Об аккаунте</h3>
+    ${pair("Игры в отчётах", fmt2(item.allGames.length))}
+    ${pair("Последняя сессия", item.lastAt ? '<button type="button" class="gac-last" data-account-sessions="' + escapeHtml(item.name) + '" aria-label="Сессии аккаунта, последняя ' + escapeHtml(formatDateTime(item.lastAt)) + '">' + escapeHtml(formatDateTime(item.lastAt)) + arrow + "</button>" : "—")}
+    ${pair("Расчёт", "За всё время")}${btn("costs", "Управлять вложениями" + arrow)}</section></div>
+    <p class="gac-note">Начисления до комиссий. ${note2}</p>`;
 }
+var accountQuery = "";
 var focus = "";
 var section = "summary";
 var sort = "income";
@@ -3504,9 +3521,7 @@ var direction = -1;
 var query = "";
 var page = 0;
 var costKey = null;
-var reveal = false;
 var lastMode = "";
-var lastHidden = false;
 var currentRows = [];
 var currentMode;
 var currentNow;
@@ -3517,7 +3532,6 @@ function resetGraphiteAccount() {
   query = "";
   page = 0;
   costKey = null;
-  reveal = false;
 }
 function selectGraphiteAccount(name, target = "summary") {
   resetGraphiteAccount();
@@ -3528,12 +3542,9 @@ function safeFocus(holder, selector) {
   holder.querySelector(selector)?.focus({ preventScroll: true });
 }
 function renderGraphiteAccounts(holder, rows, mode, now, refresh) {
-  const hidden = privateMode();
-  if (mode !== lastMode || hidden !== lastHidden) {
+  if (mode !== lastMode) {
     page = 0;
-    reveal = false;
     lastMode = mode;
-    lastHidden = hidden;
   }
   currentRows = rows;
   currentMode = mode;
@@ -3547,34 +3558,47 @@ function renderGraphiteAccounts(holder, rows, mode, now, refresh) {
     return;
   }
   if (!item) {
-    let open2 = function(name) {
-      selectGraphiteAccount(name);
-      redraw();
-      safeFocus(holder, ".gac-title");
-    };
-    const effective = hidden ? "name" : sort, dir = hidden && sort !== "name" ? 1 : direction;
-    holder.innerHTML = '<div class="gac-order"><span>Сортировка</span><select aria-label="Порядок аккаунтов">' + Object.entries(sortLabels).map(([k, v]) => '<option value="' + k + '"' + (k === effective ? " selected" : "") + (hidden && k !== "name" ? " disabled" : "") + ">" + v + "</option>").join("") + '</select></div><div class="gac-board">' + accountTableHtml(rows, mode, now, hidden, effective, dir) + '</div><p class="gac-note">Окупаемость учитывает начисления за всё время.</p>';
-    holder.querySelector(".gac-order select").onchange = (e) => {
-      sort = e.target.value;
+    const effective = sort, dir = direction;
+    holder.innerHTML = summaryHtml(rows) + `<div class="gac-order"><h2>Все аккаунты · ${rows.length}</h2>
+      ${search("аккаунт", accountQuery)}<select aria-label="Порядок аккаунтов">${Object.entries(sortLabels).map(([k, v]) => option(k, v)).join("")}</select>
+      </div><div class="gac-board"></div><p class="gac-note">Начисления за всё время до комиссий. Аккаунты без указанной стоимости не входят в расчёт окупаемости.</p>`;
+    const board = holder.querySelector(".gac-board"), order = holder.querySelector("select");
+    order.value = effective;
+    order.onchange = () => {
+      sort = order.value;
       direction = sort === "name" ? 1 : -1;
       redraw();
-      safeFocus(holder, ".gac-order select");
+      safeFocus(holder, "select");
     };
-    holder.querySelectorAll("[data-gac-sort]").forEach((button2) => button2.onclick = () => {
-      const key2 = button2.dataset.gacSort;
-      direction = sort === key2 ? -direction : key2 === "name" ? 1 : -1;
-      sort = key2;
-      redraw();
-      safeFocus(holder, '[data-gac-sort="' + key2 + '"]');
-    });
-    holder.querySelectorAll("[data-gac-open]").forEach((button2) => button2.onclick = () => open2(button2.dataset.gacOpen));
-    holder.querySelectorAll("tbody tr").forEach((row) => row.addEventListener("click", (e) => {
-      if (!e.target.closest("button")) open2(row.dataset.accountCard);
-    }));
+    const update = () => {
+      board.innerHTML = accountTableHtml(rows.filter((r) => accountKey4(r.name).includes(accountKey4(accountQuery))), mode, now, effective, dir);
+    };
+    holder.querySelector("input").oninput = (e) => {
+      accountQuery = e.target.value;
+      update();
+    };
+    board.onclick = (e) => {
+      const key2 = e.target.closest("[data-gac-sort]")?.dataset.gacSort;
+      if (key2) {
+        direction = sort === key2 ? -direction : key2 === "name" ? 1 : -1;
+        sort = key2;
+        redraw();
+        safeFocus(holder, '[data-gac-sort="' + key2 + '"]');
+        return;
+      }
+      const row2 = e.target.closest("[data-account-card]");
+      if (row2) {
+        selectGraphiteAccount(row2.dataset.accountCard);
+        redraw();
+        safeFocus(holder, ".gac-title");
+        window.scrollTo(0, 0);
+      }
+    };
+    update();
     return;
   }
-  const p = item.payback, masked = hidden ? "••••" : null;
-  holder.innerHTML = '<div class="gac-detail" data-section="' + section + '" data-account-card="' + escapeHtml(item.name) + '"><button class="gac-back" type="button" data-gac-action="back">← Все аккаунты</button><div class="gac-detail-head"><h2 class="gac-title" tabindex="-1">' + escapeHtml(item.name) + "</h2><span>" + (hidden ? "" : fmt2(item.allGames.length) + " игр") + '</span></div><div class="gac-tabs" role="group" aria-label="Данные аккаунта">' + [["summary", "Обзор"], ["games", "Игры"], ["costs", "Вложения"]].map(([key2, title2]) => '<button type="button" data-gac-section="' + key2 + '" aria-pressed="' + (section === key2) + '">' + title2 + "</button>").join("") + '</div><div class="gac-content"></div></div>';
+  const p = item.payback;
+  holder.innerHTML = '<div class="gac-detail" data-section="' + section + '" data-account-card="' + escapeHtml(item.name) + '"><button class="gac-back" type="button" data-gac-action="back">← Все аккаунты</button><div class="gac-detail-head"><h2 class="gac-title" tabindex="-1">' + escapeHtml(item.name) + "</h2><span>" + (gamesLabel(p.total) + " · за всё время") + '</span></div><div class="gac-tabs" role="group" aria-label="Данные аккаунта">' + [["summary", "Обзор"], ["games", "Игры"], ["costs", "Вложения"]].map(([key2, title2]) => '<button type="button" data-gac-section="' + key2 + '" aria-pressed="' + (section === key2) + '">' + title2 + "</button>").join("") + '</div><div class="gac-content"></div></div>';
   const content = holder.querySelector(".gac-content");
   holder.querySelector("[data-gac-action=back]").onclick = () => {
     const previous = item.name;
@@ -3582,46 +3606,40 @@ function renderGraphiteAccounts(holder, rows, mode, now, refresh) {
     redraw();
     [...holder.querySelectorAll("[data-gac-open]")].find((b) => b.dataset.gacOpen === previous)?.focus({ preventScroll: true });
   };
-  function switchSection(key2) {
+  function switchSection(key2, target = null) {
     section = key2;
     query = "";
     page = 0;
-    costKey = null;
-    reveal = false;
+    costKey = target;
     redraw();
     safeFocus(holder, '[data-gac-section="' + key2 + '"]');
   }
   holder.querySelectorAll("[data-gac-section]").forEach((button2) => button2.onclick = () => switchSection(button2.dataset.gacSection));
   if (section === "summary") {
-    const trend = accountTrend(item, mode, now);
-    const top2 = trend.points.reduce((best, p2) => p2.value > (best?.value || 0) ? p2 : best, null);
-    content.innerHTML = '<div class="gac-split"><section class="card gac-panel"><div class="gac-soft">Начислено за период</div><strong class="gac-big">' + money(item.income) + '</strong><div class="gh-chart gac-chart"></div>' + (hidden ? "" : pair("Лучший интервал", top2 ? escapeHtml(top2.detail) + " · " + money(top2.value) : "—")) + pair("Сессии", masked ?? fmt2(item.count)) + pair("Минуты", masked ?? fmt2(item.minutes)) + pair("В среднем за сессию", masked ?? (item.count ? fmt2(item.average) + " мин" : "—")) + btn("analytics", "Открыть в аналитике ↗") + '<button class="gac-action" type="button" data-account-sessions="' + escapeHtml(item.name) + '">Все сессии аккаунта</button></section><section class="card gac-panel"><h3>Об аккаунте</h3>' + pair("Последняя сессия", item.lastAt ? escapeHtml(formatDateTime(item.lastAt)) : "—") + pair("Игр за период", masked ?? fmt2(item.games.length)) + pair("Начислено за всё время", money(p.allEarned)) + '<p class="gac-soft gac-payback-label">Окупаемость за всё время</p>' + paybackMarkup(p, hidden) + btn("costs", hidden ? "Вложения" : p.cost === null ? "Указать стоимость" : "Посмотреть вложения") + "</section></div>";
-    const chart = content.querySelector(".gac-chart");
-    if (hidden) {
-      chart.textContent = "График скрыт";
-      chart.classList.add("gh-chart-empty");
-    } else {
-      mountHomeTrend(chart, trend);
-      const gradient = chart.querySelector("#ghArea");
-      if (gradient) {
-        gradient.id = "gacArea";
-        chart.querySelector('[fill="url(#ghArea)"]')?.setAttribute("fill", "url(#gacArea)");
-      }
-    }
+    content.innerHTML = overview(item);
     content.querySelector("[data-gac-action=costs]").onclick = () => switchSection("costs");
-    content.querySelector("[data-gac-action=analytics]").onclick = () => document.dispatchEvent(new CustomEvent("graphite-account-analytics", { detail: { account: item.name } }));
     return;
   }
   if (section === "games") {
-    content.innerHTML = '<input class="gac-query" type="search" aria-label="Найти игру" placeholder="Найти игру" autocomplete="off" value="' + escapeHtml(query) + '"><div class="card gac-feed"></div><div class="gac-pager"><button type="button" class="gac-action" data-gac-prev aria-label="Предыдущая страница">' + arrow + '</button><span aria-live="polite"></span><button type="button" class="gac-action" data-gac-next aria-label="Следующая страница">' + arrow + "</button></div>";
+    content.innerHTML = search("игру", query) + '<div class="card gac-feed"></div><div class="gac-pager"><button type="button" class="gac-action" data-gac-prev aria-label="Предыдущая страница">' + arrow + '</button><span aria-live="polite"></span><button type="button" class="gac-action" data-gac-next aria-label="Следующая страница">' + arrow + "</button></div>";
     const update = () => {
-      const data = accountGamePage(item.games, query, page, 10, hidden);
+      const data = accountGamePage(p.games, query, page, 10);
       page = data.page;
-      content.querySelector(".gac-feed").innerHTML = data.visible.map((g) => '<div class="gac-entry"><span><b>' + escapeHtml(g.name) + "</b><small>Сессии · " + (masked ?? fmt2(g.count)) + "</small></span><span><b>" + money(g.income) + "</b><small>" + (masked ?? fmt2(g.minutes)) + " мин</small></span></div>").join("") || '<p class="gac-soft">Игр за этот период не найдено</p>';
+      content.querySelector(".gac-feed").innerHTML = data.visible.map((g) => `<button class="gac-entry" type="button" data-game-cost="${escapeHtml(g.key)}">
+        <span class="gac-head"><strong>${escapeHtml(g.name)}${g.storedOnly ? " · без сессий" : ""}</strong>${arrow}</span>
+        <span><span class="gac-cap">Начислено</span><b>${amount(g.income)}</b></span>
+        <span><span class="gac-cap">Стоимость</span><b>${amount(g.cost)}</b></span>
+        ${paybackMarkup(g, true)}</button>`).join("") || '<p class="gac-soft">Игры не найдены</p>';
       content.querySelector(".gac-pager").hidden = data.total <= data.size;
       content.querySelector(".gac-pager span").textContent = page * data.size + 1 + "–" + (page * data.size + data.visible.length) + " из " + data.total;
       content.querySelector("[data-gac-prev]").disabled = page === 0;
       content.querySelector("[data-gac-next]").disabled = page === data.last;
+    };
+    content.querySelector(".gac-feed").onclick = (e) => {
+      const button2 = e.target.closest("[data-game-cost]");
+      if (!button2) return;
+      switchSection("costs", button2.dataset.gameCost);
+      window.scrollTo(0, 0);
     };
     content.querySelector("input").oninput = (e) => {
       query = e.target.value;
@@ -3639,15 +3657,6 @@ function renderGraphiteAccounts(holder, rows, mode, now, refresh) {
     update();
     return;
   }
-  if (hidden && !reveal) {
-    content.innerHTML = '<section class="card gac-panel"><h3>Вложения скрыты</h3><p class="gac-soft">Можно временно показать стоимость только в этой вкладке.</p>' + btn("reveal", "Показать только здесь") + "</section>";
-    content.querySelector("button").onclick = () => {
-      reveal = true;
-      redraw();
-      safeFocus(holder, "[data-gac-action=relock]");
-    };
-    return;
-  }
   const stored = core_default.ownValue(state.accountCosts, accountKey4(item.name)) || {}, costGames = new Map(item.allGames.map((g) => [g.key, g.name]));
   Object.keys(stored.games || {}).forEach((key2) => {
     if (!costGames.has(key2)) costGames.set(key2, key2 + " · сохранённая стоимость");
@@ -3656,12 +3665,7 @@ function renderGraphiteAccounts(holder, rows, mode, now, refresh) {
   if (!targets.includes(costKey)) costKey = null;
   const summary = p.cost === null ? "Нет данных" : cash(p.cost);
   const values = (target) => target === null ? stored.accountCost : core_default.ownValue(stored.games, target);
-  content.innerHTML = (hidden ? '<div class="gac-local"><span>Открыто только для ' + escapeHtml(item.name) + "</span>" + btn("relock", "Скрыть") + "</div>" : "") + '<div class="gac-split"><section class="card gac-panel"><h3>Вложения за всё время</h3><strong class="gac-big">' + summary + "</strong>" + paybackMarkup(p) + pair("Начислено за всё время", cash(p.allEarned)) + (p.partial ? pair("Начисления по учтённым играм", cash(p.earned)) : "") + (p.cost !== null && p.cost > 0 ? pair(p.fully ? "Сверх стоимости" : "Осталось окупить", cash(p.fully ? p.earned - p.cost : p.remaining)) : "") + pair("Общая стоимость аккаунта", stored.accountCost == null ? "Не указана" : cash(stored.accountCost)) + Object.entries(stored.games || {}).map(([key2, value]) => pair(escapeHtml(costGames.get(key2) || key2), cash(value))).join("") + '<p class="gac-soft">' + (p.costSource === "account" ? "Общая стоимость аккаунта имеет приоритет; начисления по всем сессиям." : p.partial ? "Частичный расчёт: учтено " + p.covered + " из " + p.total + " игр." : p.costSource === "games" ? "Расчёт по стоимости игр." : "Укажите стоимость, чтобы рассчитать окупаемость.") + " Начисления до комиссий." + (Object.keys(stored.games || {}).some((key2) => !item.allGames.some((g) => g.key === key2)) ? " Сохранённые стоимости игр без сессий не входят в расчёт по играм." : "") + '</p></section><form class="card gac-panel gac-form"><h3>Стоимость покупки</h3><label>Что купили<select aria-label="Что купили">' + option("0", "Аккаунт") + targets.slice(1).map((key2, i) => option(String(i + 1), costGames.get(key2))).join("") + '</select></label><label>Стоимость, ₽<input type="text" inputmode="decimal" autocomplete="off" aria-label="Стоимость, ₽" placeholder="Не указана"></label><p class="gac-soft gac-cost-hint"></p><p role="alert" class="gac-error"></p><button class="gac-action gac-primary" type="submit">Сохранить стоимость</button></form></div>';
-  if (hidden) content.querySelector("[data-gac-action=relock]").onclick = () => {
-    reveal = false;
-    redraw();
-    safeFocus(holder, "[data-gac-action=reveal]");
-  };
+  content.innerHTML = '<div class="gac-split gac-invest"><section class="card gac-panel"><h3>Вложения за всё время</h3><strong class="gac-big">' + summary + "</strong>" + paybackMarkup(p) + pair("Начислено за всё время", cash(p.allEarned)) + (p.partial ? pair("Начисления по учтённым играм", cash(p.earned)) : "") + (p.cost !== null && p.cost > 0 ? pair(p.fully ? "Сверх стоимости" : "Осталось окупить", cash(p.fully ? p.earned - p.cost : p.remaining)) : "") + pair("Общая стоимость аккаунта", stored.accountCost == null ? "Не указана" : cash(stored.accountCost)) + Object.entries(stored.games || {}).map(([key2, value]) => pair(escapeHtml(costGames.get(key2) || key2), cash(value))).join("") + '<p class="gac-soft">' + (p.costSource === "account" ? "Общая стоимость аккаунта имеет приоритет. Цены игр не прибавляются." : p.partial ? "Учтены начисления только тех игр, у которых указана стоимость." : p.costSource === "games" ? "Расчёт по стоимости игр." : "Укажите стоимость, чтобы рассчитать окупаемость.") + " Начисления до комиссий." + (Object.keys(stored.games || {}).some((key2) => !item.allGames.some((g) => g.key === key2)) ? " У игр без сессий начисления равны нулю." : "") + '</p></section><form class="card gac-panel gac-form"><h3>Стоимость покупки</h3><label>Что купили<select aria-label="Что купили">' + option("0", "Аккаунт") + targets.slice(1).map((key2, i) => option(String(i + 1), costGames.get(key2))).join("") + '</select></label><label>Стоимость, ₽<input type="text" inputmode="decimal" autocomplete="off" aria-label="Стоимость, ₽" placeholder="Не указана"></label><p class="gac-soft gac-cost-hint"></p><p role="alert" class="gac-error"></p><button class="gac-action gac-primary" type="submit">Сохранить стоимость</button></form></div>';
   const form = content.querySelector("form"), select = form.querySelector("select"), input = form.querySelector("input"), error2 = form.querySelector("[role=alert]");
   select.value = String(targets.indexOf(costKey));
   function load() {
@@ -3709,11 +3713,11 @@ function renderGraphiteAccounts(holder, rows, mode, now, refresh) {
 var { RUB_PER_MINUTE: RUB_PER_MINUTE5, accountKey: accountKey5, normalizeGame: normalizeGame2, gameKey: gameKey4, parseDateTime: parseDateTime4, getPeriodRange: getPeriodRange4, isInPeriod: isInPeriod2, monthKey: monthKey3, buildMonthWindow } = core_default;
 function buildAccountRows(sessions, periodMode = "30d", now = /* @__PURE__ */ new Date(), accountCosts = {}) {
   const period = getPeriodRange4(periodMode, now);
-  const periodRows = sessions.filter((row) => isInPeriod2(row.startedAt, period));
-  const periodTotals = periodRows.reduce((sum, row) => sum + Number(row.duration || 0) * RUB_PER_MINUTE5, 0);
+  const periodRows = sessions.filter((row2) => isInPeriod2(row2.startedAt, period));
+  const periodTotals = periodRows.reduce((sum, row2) => sum + Number(row2.duration || 0) * RUB_PER_MINUTE5, 0);
   const periodStats = new Map(buildAccountStats(periodRows).map(([name, stats]) => [accountKey5(name), stats]));
-  const allByAccount = groupBy(sessions, (row) => accountKey5(row.account));
-  const periodByAccount = groupBy(periodRows, (row) => accountKey5(row.account));
+  const allByAccount = groupBy(sessions, (row2) => accountKey5(row2.account));
+  const periodByAccount = groupBy(periodRows, (row2) => accountKey5(row2.account));
   const gameDisplay = /* @__PURE__ */ new Map();
   for (const session of sessions) {
     const key2 = gameKey4(session.game);
@@ -3728,39 +3732,39 @@ function buildAccountRows(sessions, periodMode = "30d", now = /* @__PURE__ */ ne
     const allRows = allByAccount.get(key2) || [];
     const last = allRows.slice().sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
     const gameMap = /* @__PURE__ */ new Map();
-    rows.forEach((row) => {
-      const gameMapKey = gameKey4(row.game);
+    rows.forEach((row2) => {
+      const gameMapKey = gameKey4(row2.game);
       const current = gameMap.get(gameMapKey) || {
-        name: gameDisplay.get(gameMapKey) || normalizeGame2(row.game) || "Без названия",
+        name: gameDisplay.get(gameMapKey) || normalizeGame2(row2.game) || "Без названия",
         count: 0,
         minutes: 0,
         income: 0
       };
       current.count++;
-      current.minutes += Number(row.duration || 0);
-      current.income += Number(row.duration || 0) * RUB_PER_MINUTE5;
+      current.minutes += Number(row2.duration || 0);
+      current.income += Number(row2.duration || 0) * RUB_PER_MINUTE5;
       gameMap.set(gameMapKey, current);
     });
     const games = [...gameMap.values()].sort((a, b) => b.income - a.income);
     const allGameMap = /* @__PURE__ */ new Map();
-    allRows.forEach((row) => {
-      const gameMapKey = gameKey4(row.game);
+    allRows.forEach((row2) => {
+      const gameMapKey = gameKey4(row2.game);
       const current = allGameMap.get(gameMapKey) || {
         key: gameMapKey,
-        name: gameDisplay.get(gameMapKey) || normalizeGame2(row.game) || "Без названия",
+        name: gameDisplay.get(gameMapKey) || normalizeGame2(row2.game) || "Без названия",
         count: 0,
         minutes: 0,
         income: 0
       };
       current.count++;
-      current.minutes += Number(row.duration || 0);
-      current.income += Number(row.duration || 0) * RUB_PER_MINUTE5;
+      current.minutes += Number(row2.duration || 0);
+      current.income += Number(row2.duration || 0) * RUB_PER_MINUTE5;
       allGameMap.set(gameMapKey, current);
     });
     const allGames = [...allGameMap.values()].sort((a, b) => b.income - a.income || a.name.localeCompare(b.name, "ru"));
     const costs = core_default.ownValue(accountCosts, key2);
     const payback = buildAccountPayback(mergeStoredGameCosts(allGames, costs?.games), costs);
-    const activeDays = new Set(rows.map((row) => String(row.startedAt || "").slice(0, 10)).filter(Boolean)).size;
+    const activeDays = new Set(rows.map((row2) => String(row2.startedAt || "").slice(0, 10)).filter(Boolean)).size;
     const count2 = Number(stats.count) || 0, minutes = Number(stats.minutes) || 0, income2 = Number(stats.income) || 0;
     return {
       name,
@@ -3788,7 +3792,7 @@ function mergeStoredGameCosts(sessionGames, savedGames = {}) {
   return games;
 }
 function renderAccounts(now = /* @__PURE__ */ new Date()) {
-  const periodMode = document.getElementById("globalPeriod")?.value || "30d";
+  const periodMode = "all";
   const accountRows = buildAccountRows(state.sessions, periodMode, now, state.accountCosts);
   renderGraphiteAccounts(document.getElementById("accountsContent"), accountRows, periodMode, now, renderAccounts);
 }
@@ -3867,7 +3871,7 @@ function mountOnboarding(home, controller, getRecords) {
   let previous = "";
   function refresh() {
     const { sessions, finance } = getRecords(), progress = controller.progress(sessions, finance);
-    const visible = progress.visible && !document.documentElement.hasAttribute("data-private");
+    const visible = progress.visible;
     section2.hidden = !visible;
     home.classList.toggle("gh-setup-active", visible);
     const key2 = String(progress.session) + String(progress.financial);
@@ -3898,7 +3902,7 @@ var topics = [
   ["income", "Чем начисления отличаются от выплат?", "Начисления рассчитываются по сессиям и относятся к выбранному периоду. Выплаты отражают операции финансового отчёта и ручные записи. Начисления не означают, что деньги уже поступили на карту.", "доход прибыль карта"],
   ["edit", "Как изменить или удалить сессию?", "Откройте «Сессии», найдите нужную запись и откройте её детали. Используйте доступные действия редактирования или удаления. Перед массовым удалением создайте резервную копию.", "исправить ошибка"],
   ["undo", "Как отменить импорт?", "После добавления используйте «Отменить импорт», если действие доступно в результате импорта. В «Истории» можно проверить события импорта. Перед массовыми исправлениями сохраните копию данных.", "отмена история"],
-  ["backup", "Как создать резервную копию?", "Откройте «Резервные копии» через «Настройки» или меню «Ещё». Создайте и скачайте JSON-файл. Храните его отдельно от браузера: очистка данных сайта или удаление PWA могут привести к потере локальных записей. Копия содержит полные данные, даже при скрытых суммах.", "экспорт скачать сохранение перенос"],
+  ["backup", "Как создать резервную копию?", "Откройте «Резервные копии» через «Настройки» или меню «Ещё». Создайте и скачайте JSON-файл. Храните его отдельно от браузера: очистка данных сайта или удаление PWA могут привести к потере локальных записей. Копия содержит полные данные.", "экспорт скачать сохранение перенос"],
   ["restore", "Как восстановить данные?", "В «Резервных копиях» выберите JSON-файл и проверьте сравнение. «Объединить» добавляет отсутствующие идентификаторы и сохраняет текущую версию при расхождениях. «Заменить всё» заменяет текущие записи данными из копии; требуется отдельное подтверждение. Перед изменением создаётся снимок текущих данных. До подтверждения записи не меняются.", "восстановление бэкап перенос импорт json"],
   ["offline", "Работает ли RentLedger без интернета?", "После первого успешного запуска и сохранения ресурсов приложения можно пользоваться локальными записями, импортировать скопированные отчёты и открывать помощь без сети. Для получения новых отчётов на RentalGames и отправки электронной почты нужна связь.", "офлайн pwa интернет сеть"],
   ["onboarding", "Как вернуться к инструкциям после пропуска настройки?", "Откройте «Настройки» → «Информация и поддержка» → «Помощь». Вы можете использовать инструкции в любое время, даже если настройка завершена или пропущена.", "начало работы онбординг настройка"]
@@ -3926,9 +3930,9 @@ function bindHelp(root) {
   const count2 = root.querySelector(".hp-count"), empty3 = root.querySelector(".hp-empty"), clear = root.querySelector(".hp-search [data-hp-clear]");
   function update() {
     const ids = new Set(filterHelp(input.value).map((topic) => topic[0]));
-    for (const row of rows) {
-      row.hidden = !ids.has(row.dataset.hpId);
-      if (row.hidden) row.open = false;
+    for (const row2 of rows) {
+      row2.hidden = !ids.has(row2.dataset.hpId);
+      if (row2.hidden) row2.open = false;
     }
     count2.textContent = "Найдено ответов: " + ids.size;
     empty3.hidden = ids.size !== 0;
@@ -3945,11 +3949,11 @@ function bindHelp(root) {
     } else if (button2.dataset.hpTopic) {
       input.value = "";
       update();
-      const row = rows.find((row2) => row2.dataset.hpId === button2.dataset.hpTopic);
-      if (row) {
-        row.open = true;
-        row.querySelector("summary").focus({ preventScroll: true });
-        row.scrollIntoView({ block: "nearest" });
+      const row2 = rows.find((row3) => row3.dataset.hpId === button2.dataset.hpTopic);
+      if (row2) {
+        row2.open = true;
+        row2.querySelector("summary").focus({ preventScroll: true });
+        row2.scrollIntoView({ block: "nearest" });
       }
     }
   });
@@ -3986,7 +3990,7 @@ function download(data) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1e3);
 }
-function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
+function mountGraphiteBackups(section2, { onRestored, chooseFile, onStatus }) {
   const wrap = document.createElement("div");
   wrap.className = "prefs pref-backups";
   const select = (key2, values, text) => '<span class="pref-select"><select aria-label="' + (key2 === "days" ? "По времени" : "По числу изменений") + '" data-bk-pref="' + key2 + '">' + values.map((v) => '<option value="' + v + '">' + text(v) + "</option>").join("") + "</select></span>";
@@ -4006,7 +4010,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
     storage = localStorage;
   } catch {
   }
-  let config = readReminderConfig(storage), baseline = null, snapshots = [], loaded = false, loadError = false, generation = 0, busy = false, step = "home", source = null, mode = "merge", expectedRevision = null, message = "", failed = false, agreed = false;
+  let config = readReminderConfig(storage), baseline = null, snapshots = [], loaded = false, loadError = false, generation = 0, busy = false, step = "home", source2 = null, mode = "merge", expectedRevision = null, message = "", failed = false, agreed = false;
   const setMessage = (value, error2 = false) => {
     message = value;
     failed = error2;
@@ -4015,21 +4019,33 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
   const counts = () => fmt3(state.sessions.length) + " сессий · " + fmt3(state.finance.length) + " операций";
   let warning = false, changeCount = null;
   function previewPlan() {
-    if (!source.cached || source.mode !== mode || source.revision !== state.revision) {
-      const { next, ...summary } = planBackup(backupPayload(), source.backup, mode);
-      source.cached = summary;
-      source.mode = mode;
-      source.revision = state.revision;
+    if (!source2.cached || source2.mode !== mode || source2.revision !== state.revision) {
+      const { next, ...summary } = planBackup(backupPayload(), source2.backup, mode);
+      source2.cached = summary;
+      source2.mode = mode;
+      source2.revision = state.revision;
     }
-    return source.cached;
+    return source2.cached;
   }
   function paint() {
-    const hidden = privateMode(), blocked = isStorageBlocked();
+    const blocked = isStorageBlocked();
     const status = $(".bk-status");
     status.hidden = !message;
     status.classList.toggle("bk-risk", failed);
-    status.textContent = hidden && failed ? "Не удалось завершить действие. Подробности скрыты." : message;
+    status.textContent = failed && message ? "Не удалось завершить действие." : message;
+    if (failed && message) {
+      const info2 = document.createElement("details"), label = document.createElement("summary");
+      label.textContent = "Подробности ошибки";
+      info2.append(label);
+      status.append(info2);
+      const detail = document.createElement("p"), reason = message;
+      info2.addEventListener("toggle", () => {
+        detail.textContent = info2.open ? reason : "";
+      });
+      info2.append(detail);
+    }
     const stamp = baseline?.exportedAt || getLastBackupStamp();
+    onStatus?.({ warning, changeCount, stamp, unavailable: blocked || loadError });
     reminder.hidden = !warning;
     reminder.querySelector("small").textContent = changeCount === null ? "Сохраните файл вне браузера" : fmt3(changeCount) + " изменений после копии";
     columns.hidden = ["create", "preview", "confirm"].includes(step);
@@ -4048,13 +4064,17 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
       main.innerHTML = toolbar("Восстановить из файла") + '<p class="bk-desc">Выберите JSON-файл с устройства или автоматический снимок ниже. Сначала покажем отличия.</p><div class="bk-buttons">' + btn2("file", icon("file") + "Выбрать JSON", "bk-primary", busy) + btn2("home", "Отмена", "", busy) + "</div>";
     } else if (step === "error") {
       main.innerHTML = toolbar("Не удалось проверить копию") + '<p class="bk-risk">Текущие данные не изменились.</p><div class="bk-buttons">' + btn2("file", "Выбрать другой файл", "bk-primary", busy) + btn2("home", "Назад", "", busy) + "</div>";
-    } else if (source) {
+    } else if (source2) {
       const plan = previewPlan(), replace = mode === "replace", confirm = step === "confirm", stale2 = state.revision !== expectedRevision;
       const table = plan.lines ? '<div class="bk-table-wrap"><table class="bk-table"><thead><tr><th>Данные</th><th>Сейчас</th><th>В копии</th><th>Будет</th></tr></thead><tbody>' + plan.lines.map(([k, a, b, c]) => "<tr><td>" + k + "</td><td>" + fmt3(a) + "</td><td>" + fmt3(b) + '</td><td class="' + (c > a ? "bk-plus" : c < a ? "bk-minus" : "") + '">' + fmt3(c) + "</td></tr>").join("") + "</tbody></table></div>" : "";
       const description = replace ? "Текущие записи будут заменены содержимым копии. Настройки и журнал действий сохранятся." : "Добавятся только записи с отсутствующими идентификаторами. При расхождениях останется текущая версия.";
       const summary = plan.stats ? "Добавится " + fmt3(plan.stats.added) + " · Изменится " + fmt3(plan.stats.changed) + " · Удалится " + fmt3(plan.stats.removed) + (plan.stats.kept ? " · Сохранится текущих версий " + fmt3(plan.stats.kept) : "") + (plan.historyAdded ? " · Записей журнала " + fmt3(plan.historyAdded) : "") : "";
       const canApply = !busy && !stale2 && !plan.error && !!(plan.total || plan.historyAdded);
-      main.innerHTML = toolbar(confirm ? replace ? "Подтвердите замену" : "Подтвердите объединение" : "Проверка и сравнение") + '<div class="bk-flag">' + icon("shield") + "<span>" + (hidden ? "Резервная копия" : escapeHtml(source.label) + " · " + escapeHtml(date(source.backup.exportedAt))) + "</span></div>" + (!confirm ? '<div class="bk-mode" role="group" aria-label="Способ восстановления">' + btn2("merge", "Объединить", "", busy, ' aria-pressed="' + (mode === "merge") + '"') + btn2("replace", "Заменить всё", "", busy, ' aria-pressed="' + replace + '"') + "</div>" : "") + '<p class="bk-desc">' + description + "</p>" + table + '<p class="' + (plan.error || stale2 || replace ? "bk-risk" : "bk-desc") + '">' + escapeHtml(stale2 ? "Данные изменились. Проверьте копию повторно." : (hidden && plan.error ? "Для восстановления нужна сверка. Подробности скрыты." : plan.error) || summary || "Данные совпадают.") + "</p>" + (plan.warning ? '<p class="bk-risk" role="status">' + escapeHtml(plan.warning) + "</p>" : "") + (hidden && plan.details?.length ? '<p class="bk-desc">Подробности изменений скрыты.</p>' : plan.details?.length ? '<details class="bk-details"><summary>Подробнее об отличиях · ' + fmt3(plan.total + plan.stats.kept) + "</summary>" + plan.details.map((x) => "<p>" + escapeHtml(x.label) + " · " + escapeHtml(x.kind) + "</p>").join("") + (plan.total + plan.stats.kept > plan.details.length ? "<p>Показаны первые " + plan.details.length + " отличий.</p>" : "") + "</details>" : "") + (confirm ? '<div class="bk-safe">' + icon("shield") + "<span>Перед изменением создадим снимок текущих данных. После восстановления сверим сохранённые записи.</span></div>" + (replace ? '<label class="bk-agree"><input type="checkbox" ' + (agreed ? "checked " : "") + (busy ? "disabled " : "") + ">Я понимаю, что записи вне копии будут удалены</label>" : "") : "") + '<div class="bk-buttons">' + (stale2 ? btn2("recheck", "Проверить заново", "bk-primary", busy) : confirm ? btn2("apply", busy ? "Восстановление…" : replace ? "Заменить данные" : "Объединить данные", replace ? "bk-danger" : "bk-primary", !canApply || replace && !agreed) : btn2("confirm", "Продолжить", "bk-primary", !canApply)) + btn2(confirm ? "preview" : "home", confirm ? "Назад" : "Отмена", "", busy) + (source.id && !confirm ? btn2("snapshot-download", "Скачать снимок", "", busy) : "") + "</div>";
+      main.innerHTML = toolbar(confirm ? replace ? "Подтвердите замену" : "Подтвердите объединение" : "Проверка и сравнение") + '<div class="bk-flag">' + icon("shield") + "<span>Резервная копия · " + escapeHtml(date(source2.backup.exportedAt)) + "</span></div>" + (!confirm ? '<div class="bk-mode" role="group" aria-label="Способ восстановления">' + btn2("merge", "Объединить", "", busy, ' aria-pressed="' + (mode === "merge") + '"') + btn2("replace", "Заменить всё", "", busy, ' aria-pressed="' + replace + '"') + "</div>" : "") + '<p class="bk-desc">' + description + "</p>" + table + '<p class="' + (plan.error || stale2 || replace ? "bk-risk" : "bk-desc") + '">' + escapeHtml(stale2 ? "Данные изменились. Проверьте копию повторно." : (plan.error ? "Для восстановления нужна сверка." : "") || summary || "Данные совпадают.") + "</p>" + (plan.warning ? '<p class="bk-risk" role="status">' + escapeHtml(plan.warning) + "</p>" : "") + '<details class="bk-details"><summary>' + (plan.details?.length ? "Подробнее об отличиях · " + fmt3(plan.total + plan.stats.kept) : "Подробнее о копии") + "</summary><div></div></details>" + (confirm ? '<div class="bk-safe">' + icon("shield") + "<span>Перед изменением создадим снимок текущих данных. После восстановления сверим сохранённые записи.</span></div>" + (replace ? '<label class="bk-agree"><input type="checkbox" ' + (agreed ? "checked " : "") + (busy ? "disabled " : "") + ">Я понимаю, что записи вне копии будут удалены</label>" : "") : "") + '<div class="bk-buttons">' + (stale2 ? btn2("recheck", "Проверить заново", "bk-primary", busy) : confirm ? btn2("apply", busy ? "Восстановление…" : replace ? "Заменить данные" : "Объединить данные", replace ? "bk-danger" : "bk-primary", !canApply || replace && !agreed) : btn2("confirm", "Продолжить", "bk-primary", !canApply)) + btn2(confirm ? "preview" : "home", confirm ? "Назад" : "Отмена", "", busy) + (source2.id && !confirm ? btn2("snapshot-download", "Скачать снимок", "", busy) : "") + "</div>";
+      const details = main.querySelector(".bk-details"), label = source2.label;
+      details.ontoggle = () => {
+        details.querySelector("div").innerHTML = details.open ? "<p>" + escapeHtml(label) + "</p>" + (plan.error ? "<p>" + escapeHtml(plan.error) + "</p>" : "") + (plan.details || []).map((x) => "<p>" + escapeHtml(x.label) + " · " + escapeHtml(x.kind) + "</p>").join("") + (plan.details?.length && plan.total + plan.stats.kept > plan.details.length ? "<p>Показаны первые " + plan.details.length + " отличий.</p>" : "") : "";
+      };
     }
     $(".bk-number").textContent = loaded && !loadError ? snapshots.length + " из " + SNAPSHOT_LIMIT : "—";
     $(".pref-snaps").innerHTML = loadError ? "Не удалось прочитать локальные снимки." : !loaded ? "Проверяем снимки…" : snapshots.length ? snapshots.map((s) => '<button type="button" class="pref-row" data-bk="snapshot" data-id="' + Number(s.id) + '"' + (busy ? " disabled" : "") + '><span class="pref-icon">' + icon("archive") + '</span><span class="pref-copy"><strong>' + escapeHtml(date(s.createdAt, true)) + "</strong><small>" + escapeHtml(SNAPSHOT_NAMES[s.stage] || "Локальный снимок") + " · " + fmt3(s.sessions) + " сесс. · " + fmt3(s.finance) + " оп.</small></span>" + icon("next") + "</button>").join("") : '<p class="bk-desc">Снимков пока нет.</p>';
@@ -4094,9 +4114,9 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
     if (!check2.ok) {
       step = "error";
       setMessage("Проверка не пройдена: " + check2.errors.slice(0, 3).join(" "), true);
-      source = null;
+      source2 = null;
     } else {
-      source = { backup, label, id };
+      source2 = { backup, label, id };
       step = "preview";
       mode = "merge";
       expectedRevision = state.revision;
@@ -4108,7 +4128,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
   }
   function fileError(error2) {
     step = "error";
-    source = null;
+    source2 = null;
     setMessage(error2, true);
     paint();
   }
@@ -4157,7 +4177,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
     if (["home", "create", "files", "preview", "confirm"].includes(action3)) {
       step = action3;
       agreed = false;
-      if (action3 === "home") source = null;
+      if (action3 === "home") source2 = null;
       paint();
     } else if (action3 === "file") {
       chooseFile();
@@ -4185,7 +4205,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
       }
     } else if (action3 === "snapshot-download") {
       try {
-        download(source.backup);
+        download(source2.backup);
         showToast("Снимок подготовлен к скачиванию");
       } catch (error2) {
         setMessage(error2.message, true);
@@ -4221,7 +4241,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
       paint();
       let result;
       try {
-        result = await restoreGraphiteBackup({ source: source.backup, mode, expectedRevision });
+        result = await restoreGraphiteBackup({ source: source2.backup, mode, expectedRevision });
       } catch (error2) {
         result = { error: error2.message };
       }
@@ -4235,7 +4255,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
         paint();
       } else {
         step = "home";
-        source = null;
+        source2 = null;
         setMessage("Восстановление завершено. Проверка пройдена. Предыдущее состояние доступно в снимках.");
         onRestored();
         await refresh();
@@ -4244,60 +4264,206 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile }) {
     if (action3 !== "file") main.querySelector("button")?.focus({ preventScroll: true });
   });
   paint();
-  return { refresh, preview, fileError, refreshPrivacy: paint, leave() {
+  return { refresh, preview, fileError, leave() {
     if (!busy) {
       step = "home";
-      source = null;
+      source2 = null;
       setMessage("");
       paint();
     }
   } };
 }
 
+// version.js?v=13
+var APP_VERSION = "1.1.6";
+
+// ui.js
+function escapeHtml2(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+var toastTimer2 = null;
+var toastDeadline2 = 0;
+var toastRemaining2 = 0;
+var toastActive2 = false;
+var getToast2 = () => document.getElementById("toast");
+function hideToast2() {
+  const toast = getToast2();
+  if (!toast) return;
+  clearTimeout(toastTimer2);
+  toastTimer2 = null;
+  toastActive2 = false;
+  toastRemaining2 = 0;
+  toast.classList.remove("show");
+}
+function toastPaused2(toast) {
+  return toast.matches(":hover") || toast.contains(document.activeElement);
+}
+function pauseToast2() {
+  if (!toastActive2 || !toastTimer2) return;
+  clearTimeout(toastTimer2);
+  toastTimer2 = null;
+  toastRemaining2 = Math.max(0, toastDeadline2 - Date.now());
+}
+function resumeToast2() {
+  const toast = getToast2();
+  if (!toast || !toastActive2 || toastTimer2 || toastRemaining2 <= 0 || toastPaused2(toast)) return;
+  toastDeadline2 = Date.now() + toastRemaining2;
+  toastTimer2 = setTimeout(hideToast2, toastRemaining2);
+}
+var toastElement2 = typeof document === "undefined" ? null : getToast2();
+if (toastElement2) {
+  toastElement2.addEventListener("mouseenter", pauseToast2);
+  toastElement2.addEventListener("mouseleave", resumeToast2);
+  toastElement2.addEventListener("focusin", pauseToast2);
+  toastElement2.addEventListener("focusout", (event) => {
+    if (!toastElement2.contains(event.relatedTarget)) resumeToast2();
+  });
+}
+
+// views/diagnostics.js?v=144
+var SHELL_GENERATION = "v144";
+var { sessionKey: sessionKey2, financeRecordError: financeRecordError2 } = core_default;
+function renderDiagnostics() {
+  const dup = groupBy(state.sessions, sessionKey2), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);
+  const financeFieldsOk = state.finance.every((x) => !financeRecordError2(x));
+  let html = '<div class="card"><div class="row"><span>Версия приложения</span><strong>' + escapeHtml2(APP_VERSION) + " · Оболочка " + SHELL_GENERATION + '</strong></div><div class="row"><span>Импортированные сессии</span><strong>' + state.sessions.length + '</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="' + (dups ? "warning" : "status-good") + '">' + dups + '</strong></div><div class="row"><span>Финансовые операции</span><strong>' + state.finance.length + '</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>' + countFinanceDuplicates(state.finance) + '</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="' + (financeFieldsOk ? "status-good" : "warning") + '">' + (financeFieldsOk ? "Пройдена" : "Есть проблемы") + "</strong></div></div>";
+  if (state.storageWarnings.length) html += '<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>' + state.storageWarnings.map((w) => '<li class="warning">' + escapeHtml2(w) + "</li>").join("") + "</ul></div>";
+  const quarantine = getQuarantineEntries(), kinds = Object.keys(quarantine);
+  if (kinds.length) {
+    const labels2 = { sessions: "Сессии", finance: "Финансовые операции", "import-log": "Журнал изменений", "account-costs": "Стоимость игр" };
+    html += '<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">' + kinds.map((kind) => '<button class="button" type="button" data-quarantine-download="' + escapeHtml2(kind) + '">' + escapeHtml2(labels2[kind] || kind) + " · " + quarantine[kind].length + " сохран.</button>").join("") + "</div></div>";
+  }
+  html += '<div class="card" style="margin-top:16px"><h2>Офлайн-режим</h2><div class="row"><span>Service Worker</span><strong id="pwaStatus" role="status">Проверка…</strong></div><div class="import-controls"><button class="button" id="pwaCheck" type="button">Проверить обновление</button></div><div class="sub" id="pwaUpdateNote"></div></div>';
+  document.getElementById("diagnosticsContent").innerHTML = html;
+  bindPwaDiagnostics(document.getElementById("pwaStatus"), document.getElementById("pwaUpdateNote"), document.getElementById("pwaCheck"));
+}
+function bindPwaDiagnostics(status, note2, button2, checkNow = false) {
+  const sw = typeof navigator === "undefined" ? null : navigator.serviceWorker;
+  if (!sw) {
+    status.textContent = "Недоступен";
+    note2.textContent = "Откройте приложение в поддерживаемом браузере по HTTPS.";
+    button2.disabled = true;
+    return;
+  }
+  async function refresh(check2 = false) {
+    try {
+      const registration = await sw.getRegistration();
+      if (!registration) {
+        status.textContent = "Не зарегистрирован";
+        note2.textContent = "Для офлайн-запуска нужна успешная установка. Проверьте подключение и перезагрузите страницу.";
+        return;
+      }
+      if (check2) await registration.update();
+      status.textContent = sw.controller?.state === "activated" ? "Активен" : registration.installing ? "Устанавливается" : "Ожидает активации";
+      note2.textContent = registration.waiting ? "Обновление готово. Завершите редактирование, закройте все окна RentLedger и откройте приложение снова." : registration.installing ? "Загружается новая версия. Повторите проверку после установки." : checkNow && check2 && !registration.waiting && sw.controller ? "Проверка завершена. Обновлений не найдено." : sw.controller ? "Страница контролируется Service Worker." : "Откройте приложение повторно после установки.";
+    } catch (error2) {
+      status.textContent = sw.controller ? "Активен" : "Не удалось проверить";
+      note2.textContent = "Проверка обновления не удалась. Проверьте подключение.";
+    }
+  }
+  button2.onclick = async () => {
+    button2.disabled = true;
+    try {
+      await refresh(true);
+    } finally {
+      button2.disabled = false;
+    }
+  };
+  if (checkNow) button2.onclick();
+  else refresh();
+}
+
 // views/graphite-settings.js?v=11
-var glyphs = { check: "m5 12 4 4L19 6", calendar: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2M8 17h2", eye: "M3 3l18 18M6 7q-2 1-4 5 6 10 14 6M10 5q7-2 12 7l-2 3", drive: "M5 5h14l3 10v4H2v-4zM2 15h20m-5 2h2", next: "m9 6 6 6-6 6", down: "m6 9 6 6 6-6", diagnostics: "M2 12h5l3-9 4 18 3-9h5" };
+var glyphs = {
+  check: "m5 12 4 4L19 6",
+  calendar: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2M8 17h2",
+  shield: "m12 3 9 4v5q0 5-9 10-9-5-9-10V7z",
+  update: "M20 5v6h-6m6 0a8 8 0 1 0-3 7",
+  help: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 10a3 3 0 1 1 4 2.8q-1 .3-1 1.7M12 17h.01",
+  terms: "M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h5",
+  mail: "M3 5h18v14H3zM3 6l9 7 9-7",
+  support: "M12 21 4 13C-2 6 6 0 12 6c6-6 14 0 8 7Z",
+  drive: "M5 5h14l3 10v4H2v-4zM2 15h20m-5 2h2",
+  next: "m9 6 6 6-6 6",
+  diagnostics: "M2 12h5l3-9 4 18 3-9h5"
+};
 var icon2 = (k) => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' + glyphs[k] + '"/></svg>';
 var mini = (kind) => '<span class="pref-demo pref-' + kind + '"><span class="pref-window"><span class="pref-rail"><i></i><i></i><i></i><i></i><i></i></span><span class="pref-main"><i></i><i></i><span class="pref-mini-chart"><svg viewBox="0 0 124 30" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M2 26 17 20 30 23 43 12 55 18 69 8 82 14 96 4 110 9 122 2" stroke="currentColor"/></svg></span></span></span></span>';
 var themes = { light: "Светлая", dark: "Тёмная", system: "Системная" };
-function settingsMarkup() {
-  return '<div class="prefs"><section aria-labelledby="pref-theme-header"><h2 id="pref-theme-header">Тема оформления</h2><div class="pref-themes" role="group" aria-label="Тема оформления">' + Object.entries(themes).map(([v, label]) => '<button type="button" data-pref-theme="' + v + '" aria-pressed="false"><span class="pref-sample" aria-hidden="true">' + (v === "dark" ? "" : mini("day")) + (v === "light" ? "" : mini("night")) + '</span><span class="pref-caption">' + label + '<span class="pref-dot">' + icon2("check") + "</span></span></button>").join("") + '</div></section><section aria-labelledby="pref-data-header"><h2 id="pref-data-header">Отображение данных</h2><div class="pref-panel"><label class="pref-row pref-period"><span class="pref-icon">' + icon2("calendar") + '</span><span class="pref-copy"><strong>Период по умолчанию</strong><small>Для Главной, Аналитики, Аккаунтов и Финансов</small></span><span class="pref-select"><select aria-label="Период по умолчанию">' + Object.entries(PERIOD_LABELS).map(([v, l]) => '<option value="' + v + '">' + l + "</option>").join("") + "</select>" + icon2("down") + '</span></label><button class="pref-row pref-privacy" type="button" role="switch" aria-checked="false" aria-label="Скрывать финансовые показатели" aria-describedby="pref-privacy-info"><span class="pref-icon">' + icon2("eye") + '</span><span class="pref-copy"><strong>Скрывать финансовые показатели</strong><small id="pref-privacy-info">Суммы, начисленные минуты, остатки и окупаемость скрыты.</small></span><span class="pref-switch" aria-hidden="true"></span></button></div></section><section aria-labelledby="pref-store-header"><h2 id="pref-store-header">Управление данными</h2><div class="pref-panel"><button class="pref-row" type="button" data-open-page="backups" aria-label="Резервные копии"><span class="pref-icon">' + icon2("drive") + '</span><span class="pref-copy"><strong>Резервные копии</strong><small class="pref-backup-status"></small></span>' + icon2("next") + '</button><button class="pref-row" type="button" data-open-page="diagnostics"><span class="pref-icon">' + icon2("diagnostics") + '</span><span class="pref-copy"><strong>Диагностика</strong></span>' + icon2("next") + '</button></div></section><section aria-labelledby="pref-metrica-header"><h2 id="pref-metrica-header">Аналитика использования</h2><div class="pref-panel"><div class="pref-row"><span class="pref-copy"><strong>Яндекс Метрика (необязательно)</strong><small>Только просмотры разделов и технические данные соединения. Логины, суммы, история и содержимое полей не отправляются. Отказ не ограничивает работу RentLedger.</small><small class="pref-metrica-status" role="status"></small></span></div><button class="pref-row" type="button" data-g-action="consent"><span class="pref-copy"><strong>Условия согласия на аналитику</strong></span></button><button class="pref-row" type="button" data-metrica-choice="yes" disabled><span class="pref-copy"><strong>Разрешить аналитику</strong></span></button><button class="pref-row" type="button" data-metrica-choice="no"><span class="pref-copy"><strong>Отказаться / отозвать согласие</strong></span></button></div></section><section aria-labelledby="pref-info-header"><h2 id="pref-info-header">Информация и поддержка</h2><div class="pref-panel">' + [["terms", "Условия использования"], ["privacy", "Конфиденциальность"], ["help", "Помощь"]].map(
-    ([action3, label]) => '<button class="pref-row" type="button" data-g-action="' + action3 + '" aria-haspopup="dialog"><span class="pref-copy"><strong>' + label + "</strong></span>" + icon2("next") + "</button>"
-  ).join("") + '</div></section><div class="pref-auto" role="status">' + icon2("check") + "<span></span></div></div>";
+function row(glyph2, title2, attrs, sub = "", value = "") {
+  const tag = attrs.startsWith("href") ? "a" : "button";
+  return `<${tag} class="pref-row" ${tag === "button" ? 'type="button"' : ""} ${attrs}>
+   <span class="pref-icon">${icon2(glyph2)}</span><span class="pref-copy"><strong>${title2}</strong>${sub ? "<small>" + sub + "</small>" : ""}</span>
+   ${value ? '<span class="pref-value">' + value + "</span>" : ""}${icon2("next")}</${tag}>`;
 }
-function mountGraphiteSettings(section2, { preferences: preferences2, chooseTheme, choosePeriod, togglePrivacy, metrica: metrica2 }) {
+var group = (key2, label, body, note2 = "") => `<section aria-labelledby="pref-${key2}"><h2 id="pref-${key2}">${label}</h2><div class="pref-panel">${body}</div>${note2}</section>`;
+var sheet = (key2, title2, body) => `<dialog class="g-dialog pref-sheet" id="pref-${key2}-panel" aria-labelledby="pref-${key2}-title">
+ <div class="g-dialog-head"><h2 id="pref-${key2}-title">${title2}</h2><button type="button" data-pref-close aria-label="Закрыть">×</button></div>${body}</dialog>`;
+function settingsMarkup() {
+  const samples = Object.entries(themes).map(([v, label]) => `<button type="button" data-pref-theme="${v}" aria-pressed="false">
+   <span class="pref-sample" aria-hidden="true">${v === "dark" ? "" : mini("day")}${v === "light" ? "" : mini("night")}</span>
+   <span class="pref-caption">${label}<span class="pref-dot">${icon2("check")}</span></span></button>`).join("");
+  const appearance = '<div class="pref-themes" role="group" aria-label="Тема оформления">' + samples + "</div>" + row("calendar", "Период по умолчанию", 'data-pref-open="period" aria-haspopup="dialog"', "", '<span class="pref-current"></span>');
+  const privacy = row("shield", "Аналитика использования", 'data-pref-open="metrics" aria-haspopup="dialog"', "Яндекс Метрика", '<span class="pref-metric-state"></span>');
+  const data = row("drive", "Резервные копии", 'data-open-page="backups"', '<span class="pref-backup-status"></span>') + row("diagnostics", "Диагностика", 'data-open-page="diagnostics"');
+  const about = row("update", "Проверить обновления", 'data-pref-open="update" aria-haspopup="dialog"', "Текущая версия", APP_VERSION) + row("help", "Помощь", 'data-g-action="help" aria-haspopup="dialog"') + row("shield", "Политика конфиденциальности", 'data-g-action="privacy" aria-haspopup="dialog"') + row("terms", "Условия использования", 'data-g-action="terms" aria-haspopup="dialog"') + row("mail", "Обратная связь", 'href="mailto:rentledger@mail.ru"') + row("support", "Поддержать автора", 'href="https://yoomoney.ru/fundraise/1ME8QDJ4L19.261227" data-support-link target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"');
+  return '<div class="prefs"><div>' + group("appearance", "Оформление", appearance) + group("privacy", "Конфиденциальность", privacy, '<p class="pref-caption-note">Аналитика необязательна и не влияет на работу приложения.</p>') + group("data", "Данные", data) + "</div><div>" + group("about", "О приложении", about) + '<p class="pref-auto" role="status"></p></div></div>' + sheet("period", "Период по умолчанию", Object.entries(PERIOD_LABELS).map(([v, l]) => `<button type="button" data-pref-period value="${v}">${l}${icon2("check")}</button>`).join("")) + sheet("metrics", "Аналитика использования", `<p>Яндекс Метрика получает сведения о просмотрах разделов и технические данные соединения. Логины, суммы, история и содержимое полей не отправляются. Отказ не ограничивает работу RentLedger.</p>
+    <p class="pref-metrica-status" role="status"></p>
+    <button type="button" data-g-action="consent">Условия согласия на аналитику</button>
+    <button type="button" data-metrica-choice="yes">Разрешить аналитику</button>
+    <button type="button" data-metrica-choice="no">Отказаться / отозвать согласие</button>`) + sheet("update", "Проверка обновлений", `<p>RentLedger ${APP_VERSION}</p><strong class="pref-worker"></strong><p role="status" class="pref-update-note"></p><button type="button" data-pref-check>Проверить ещё раз</button>`);
+}
+function mountGraphiteSettings(section2, { preferences: preferences2, chooseTheme, choosePeriod, metrica: metrica2 }) {
   section2.innerHTML = settingsMarkup();
-  const $ = (s) => section2.querySelector(s), period = $(".pref-period select"), privacy = $(".pref-privacy");
+  const $ = (s) => section2.querySelector(s);
   function refresh() {
     section2.querySelectorAll("[data-pref-theme]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.prefTheme === preferences2.theme)));
-    period.value = preferences2.period;
-    privacy.setAttribute("aria-checked", String(preferences2.privacy));
-    $(".pref-backup-status").textContent = backupStatusLabel(getLastBackupStamp());
-    const allow = $('[data-metrica-choice="yes"]');
-    allow.disabled = !metrica2 || metrica2.choice === "yes";
-    $(".pref-metrica-status").textContent = metrica2?.failed ? "Не удалось сохранить выбор. Сбор остановлен в этом окне. Проверьте настройки хранилища." : !metrica2?.enabled ? metrica2?.choice === "yes" ? "Выбор сохранён. Сбор отключён до согласования политики; перед запуском потребуется подтверждение." : metrica2?.choice === "no" ? "Отказ сохранён. Сбор отключён." : "Сбор отключён до согласования политики конфиденциальности." : metrica2.allowed ? "Согласие предоставлено." : metrica2.choice === "no" ? "Отказ сохранён. Аналитика отключена." : "Аналитика отключена; согласие не предоставлено.";
+    section2.querySelectorAll("[data-pref-period]").forEach((b) => b.setAttribute("aria-pressed", String(b.value === preferences2.period)));
+    $(".pref-current").textContent = { month: "Месяц", all: "Всё" }[preferences2.period] || PERIOD_LABELS[preferences2.period];
+    const state2 = metrica2?.allowed ? "Включена" : "Отключена";
+    $(".pref-metric-state").textContent = state2;
+    $(".pref-metrica-status").textContent = metrica2?.failed ? "Не удалось сохранить выбор. Сбор остановлен в этом окне. Проверьте настройки хранилища." : !metrica2?.enabled && metrica2?.choice === "yes" ? "Выбор сохранён. На этом адресе сбор отключён. Перед запуском потребуется подтверждение." : metrica2?.choice === "no" ? "Отказ сохранён. Аналитика отключена." : "Аналитика " + state2.toLowerCase() + ".";
+    $('[data-metrica-choice="yes"]').disabled = !metrica2 || metrica2.choice === "yes";
     const status = $(".pref-auto");
     status.classList.toggle("pref-error", preferences2.unavailable);
-    status.querySelector("span").textContent = preferences2.unavailable ? "Хранилище недоступно. Изменения могут действовать только до перезагрузки." : "Изменения сохраняются автоматически";
+    status.textContent = preferences2.unavailable ? "Хранилище недоступно. Изменения могут действовать только до перезагрузки." : "Изменения настроек сохраняются автоматически.";
   }
-  section2.querySelectorAll("[data-pref-theme]").forEach((b) => b.addEventListener("click", () => {
-    chooseTheme(b.dataset.prefTheme);
-    refresh();
-  }));
-  period.addEventListener("change", () => {
-    choosePeriod(period.value);
-    refresh();
+  function backupStatus({ warning, changeCount, stamp, unavailable }) {
+    const el = $(".pref-backup-status");
+    el.classList.toggle("pref-error", warning || unavailable);
+    el.textContent = unavailable ? "Не удалось проверить" : warning ? "Требуется обновить" : !stamp ? "Ещё не создана" : changeCount === 0 ? "Актуальна" : backupStatusLabel(stamp);
+  }
+  section2.addEventListener("click", (event) => {
+    const target = event.target;
+    if (target.matches("dialog")) {
+      const r = target.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) target.close();
+      return;
+    }
+    const b = target.closest("button");
+    if (!b) return;
+    const { prefTheme, prefOpen, metricaChoice } = b.dataset;
+    if (prefTheme) {
+      chooseTheme(prefTheme);
+      refresh();
+    }
+    if (prefOpen) {
+      const dialog = $("#pref-" + prefOpen + "-panel");
+      dialog.showModal();
+      dialog.scrollTop = 0;
+      if (prefOpen === "update") bindPwaDiagnostics($(".pref-worker"), $(".pref-update-note"), $("[data-pref-check]"), true);
+    }
+    if (b.hasAttribute("data-pref-period")) {
+      choosePeriod(b.value);
+      refresh();
+      b.closest("dialog").close();
+    }
+    if (b.hasAttribute("data-pref-close")) b.closest("dialog").close();
+    if (metricaChoice) metrica2?.choose(metricaChoice === "yes");
   });
-  privacy.addEventListener("click", () => {
-    togglePrivacy();
-    refresh();
-  });
-  section2.querySelectorAll("[data-metrica-choice]").forEach((button2) => button2.addEventListener("click", () => {
-    metrica2?.choose(button2.dataset.metricaChoice === "yes");
-    refresh();
-  }));
   metrica2?.subscribe(refresh);
   refresh();
-  return { refresh };
+  return { refresh, backupStatus };
 }
 
 // views/comparison.js?v=5
@@ -4327,28 +4493,28 @@ function add(stat, minutes) {
 var finish = (stat) => ({ ...stat, income: incomeForMinutes(stat.minutes), average: stat.count ? stat.minutes / stat.count : null });
 var empty = () => finish(fresh());
 function aggregate(rows) {
-  const total2 = fresh(), maps = { game: /* @__PURE__ */ new Map(), account: /* @__PURE__ */ new Map() }, days = /* @__PURE__ */ new Set();
-  for (const row of rows) {
-    add(total2, row.minutes);
-    days.add(dayKey3(row.date));
+  const total = fresh(), maps = { game: /* @__PURE__ */ new Map(), account: /* @__PURE__ */ new Map() }, days = /* @__PURE__ */ new Set();
+  for (const row2 of rows) {
+    add(total, row2.minutes);
+    days.add(dayKey3(row2.date));
     for (const cut of ["game", "account"]) {
-      const key2 = row[cut], stat = maps[cut].get(key2) || fresh();
-      add(stat, row.minutes);
+      const key2 = row2[cut], stat = maps[cut].get(key2) || fresh();
+      add(stat, row2.minutes);
       maps[cut].set(key2, stat);
     }
   }
-  return { ...finish(total2), maps, activeDays: days.size, accounts: maps.account.size, games: maps.game.size };
+  return { ...finish(total), maps, activeDays: days.size, accounts: maps.account.size, games: maps.game.size };
 }
 function buildAnalytics(rows, mode, filters = {}, today = /* @__PURE__ */ new Date()) {
   const period = getPeriodRange5(mode, today);
   const names3 = { account: /* @__PURE__ */ new Map(), game: /* @__PURE__ */ new Map() }, current = [], previous = [];
   let first = null, last = null;
-  for (const row of rows) {
-    const date3 = parseDateTime5(row.startedAt), minutes = Number(row.duration);
-    const account = accountKey6(row.account), game = gameKey5(row.game);
+  for (const row2 of rows) {
+    const date3 = parseDateTime5(row2.startedAt), minutes = Number(row2.duration);
+    const account = accountKey6(row2.account), game = gameKey5(row2.game);
     if (!date3 || !Number.isFinite(minutes) || minutes <= 0 || !account || !game) continue;
-    if (!names3.account.has(account)) names3.account.set(account, normalizeAccount3(row.account));
-    if (!names3.game.has(game)) names3.game.set(game, normalizeGame3(row.game));
+    if (!names3.account.has(account)) names3.account.set(account, normalizeAccount3(row2.account));
+    if (!names3.game.has(game)) names3.game.set(game, normalizeGame3(row2.game));
     if (!first || date3 < first) first = date3;
     if (!last || date3 > last) last = date3;
     if (filters.account && account !== filters.account || filters.game && game !== filters.game) continue;
@@ -4381,13 +4547,13 @@ function buildAnalytics(rows, mode, filters = {}, today = /* @__PURE__ */ new Da
     options
   };
 }
-var contributionValue = (stat, hidden) => hidden ? stat.count : stat.income;
-var contributionDelta = (item, hidden) => contributionValue(item.active, hidden) - contributionValue(item.prior, hidden);
-function contributionPage(items, { compare, hidden = false, expanded = false, query: query2 = "", sort: sort2 = "impact", page: page2 = 0 } = {}) {
-  const value = (item) => contributionValue(item.active, hidden);
-  const diff = (item) => contributionDelta(item, hidden);
-  const fallback = compare ? "impact" : hidden ? "sessions" : "amount";
-  const allowed = [...compare ? ["impact", "up", "down"] : [], ...!hidden ? ["amount"] : [], "sessions", "az"];
+var contributionValue = (stat) => stat.income;
+var contributionDelta = (item) => contributionValue(item.active) - contributionValue(item.prior);
+function contributionPage(items, { compare, expanded = false, query: query2 = "", sort: sort2 = "impact", page: page2 = 0 } = {}) {
+  const value = (item) => contributionValue(item.active);
+  const diff = (item) => contributionDelta(item);
+  const fallback = compare ? "impact" : "amount";
+  const allowed = [...compare ? ["impact", "up", "down"] : [], "amount", "sessions", "az"];
   const selected = expanded && allowed.includes(sort2) ? sort2 : fallback;
   const order = {
     impact: (a, b) => Math.abs(diff(b)) - Math.abs(diff(a)),
@@ -4430,10 +4596,10 @@ var keyFor = (d, grain) => grain === "month" ? monthKey4(d) : grain === "year" ?
 function series(rows, range, grain) {
   if (!range) return [];
   const totals = /* @__PURE__ */ new Map();
-  for (const row of rows) {
-    const key2 = keyFor(bucketStart(row.date, grain, range.start), grain);
+  for (const row2 of rows) {
+    const key2 = keyFor(bucketStart(row2.date, grain, range.start), grain);
     const stat = totals.get(key2) || fresh();
-    add(stat, row.minutes);
+    add(stat, row2.minutes);
     totals.set(key2, stat);
   }
   const points = [];
@@ -4449,14 +4615,36 @@ function buildAnalyticsTrend(model, grain) {
   return { grain: safe, current: series(model.current, model.range, safe), previous: series(model.previous, model.priorRange, safe) };
 }
 function incomeShares(model, cut) {
-  const total2 = model.now.income;
-  if (!total2) return [];
+  const total = model.now.income;
+  if (!total) return [];
   const parts = model.groups[cut].filter((item) => item.active.income > 0).map((item) => ({ key: item.key, name: item.name, income: item.active.income })).sort((a, b) => b.income - a.income || alphabet(a, b));
   if (parts.length > 5) {
     const rest = parts.splice(5);
     parts.push({ key: null, name: "Остальные (" + rest.length + ")", income: rest.reduce((sum, x) => sum + x.income, 0) });
   }
-  return parts.map((part) => ({ ...part, share: part.income / total2 }));
+  return parts.map((part) => ({ ...part, share: part.income / total }));
+}
+function activityStats({ range, current, days, now }) {
+  const size = Math.max(1, Math.ceil(days / 31));
+  const buckets = Array.from({ length: Math.ceil(days / size) }, (_, i) => ({
+    ...fresh(),
+    start: addDays(range.start, i * size),
+    end: addDays(range.start, Math.min(days, (i + 1) * size))
+  }));
+  const daily = /* @__PURE__ */ new Map();
+  for (const { date: date3, minutes } of current) {
+    const offset = calendarDays2(range.start, date3);
+    const day = daily.get(offset) || { ...fresh(), start: midnight2(date3), end: addDays(date3, 1) };
+    add(day, minutes);
+    daily.set(offset, day);
+    add(buckets[Math.floor(offset / size)], minutes);
+  }
+  let best = null, peak = 0;
+  for (const day of daily.values()) {
+    if (!best || day.minutes > best.minutes || day.minutes === best.minutes && day.start < best.start) best = day;
+    peak = Math.max(peak, day.count);
+  }
+  return { buckets: buckets.map(finish), best: best && finish(best), peak, mean: days ? now.count / days : null };
 }
 
 // views/analytics-chart.js?v=2
@@ -4465,7 +4653,13 @@ function rangeLabel(range) {
   if (!range) return "За всё время";
   const last = new Date(range.end.getTime() - 1);
   const showYear = range.start.getFullYear() !== last.getFullYear() || last.getFullYear() !== (/* @__PURE__ */ new Date()).getFullYear();
-  const date3 = (d) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "short", ...showYear ? { year: "2-digit" } : {} });
+  if (range.start.getFullYear() !== last.getFullYear() || range.start.getMonth() !== last.getMonth()) {
+    const numeric2 = (d) => d.toLocaleDateString("ru-RU", { year: "2-digit", month: "2-digit", day: "2-digit" });
+    return numeric2(range.start) + "–" + numeric2(last);
+  }
+  const date3 = (d) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "short", ...showYear ? { year: "2-digit" } : {} }).replace(/ г\.$/, "");
+  if (range.start.getMonth() === last.getMonth() && range.start.getFullYear() === last.getFullYear() && range.start.getDate() !== last.getDate())
+    return range.start.getDate() + "–" + date3(last);
   return date3(range.start) === date3(last) ? date3(range.start) : date3(range.start) + " – " + date3(last);
 }
 var tick = (n2) => Math.abs(n2) >= 1e3 ? number(n2 / 1e3) + " тыс." : n2.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -4473,9 +4667,9 @@ var shortDate = (d, grain) => d.toLocaleDateString("ru-RU", grain === "year" ? {
 var coords2 = (p) => p.x.toFixed(2) + " " + p.y.toFixed(2);
 function analyticsGeometry(trend, metric, width2) {
   const count2 = Math.max(trend.current.length, trend.previous.length);
-  const height2 = width2 < 450 ? 194 : 244, left2 = width2 < 450 ? 43 : 53, right2 = 12, top2 = 10, bottom2 = 30;
-  const plotWidth2 = width2 - left2 - right2, base = height2 - bottom2, plotHeight2 = base - top2;
   const axis = homeAxis([...trend.current, ...trend.previous].map((point) => point[metric]));
+  const height2 = width2 < 450 ? 168 : 228, left2 = axis.max >= 1e3 ? 64 : 48, right2 = 10, top2 = 10, bottom2 = 30;
+  const plotWidth2 = width2 - left2 - right2, base = height2 - bottom2, plotHeight2 = base - top2;
   const x = (i) => count2 === 1 ? left2 + plotWidth2 / 2 : left2 + plotWidth2 * i / (count2 - 1);
   const project = (points) => points.map((point, i) => ({ ...point, x: x(i), y: base - point[metric] / axis.max * plotHeight2, value: point[metric] }));
   return {
@@ -4495,29 +4689,25 @@ function analyticsGeometry(trend, metric, width2) {
 }
 function line(points) {
   if (!points.length) return "";
-  let d = "M " + coords2(points[0]);
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i], dx = (b.x - a.x) / 3;
-    d += " C " + coords2({ x: a.x + dx, y: a.y }) + ", " + coords2({ x: b.x - dx, y: b.y }) + ", " + coords2(b);
-  }
-  return d;
+  return "M " + points.map(coords2).join(" L ");
 }
 function analyticsSvg(g, grain, metric) {
   const { width: width2, height: height2, left: left2, right: right2, top: top2, base, plotHeight: plotHeight2, axis, current, previous, count: count2, x } = g;
   if (!count2) return "";
   const ticks = Array.from({ length: 5 }, (_, i) => {
     const y = base - i * plotHeight2 / 4;
-    return '<path class="ga-grid" d="M' + left2 + " " + y + "H" + (width2 - right2) + '"/><text x="' + (left2 - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + tick(axis.step * i) + "</text>";
+    return '<path class="ga-grid" d="M' + left2 + " " + y + "H" + (width2 - right2) + '"/><text x="' + (left2 - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + tick(axis.step * i) + (metric === "income" && axis.max < 1e3 ? " ₽" : "") + "</text>";
   }).join("");
-  const n2 = Math.min(count2, width2 < 450 ? 3 : 6), indices = Array.from({ length: n2 }, (_, i) => Math.round(i * (count2 - 1) / Math.max(1, n2 - 1)));
+  const compact2 = grain === "day" && count2 <= 31 && current.length === count2 && current[0].start.getDate() === 1;
+  const n2 = Math.min(count2, compact2 ? 5 : width2 < 450 ? 3 : 6), indices = Array.from({ length: n2 }, (_, i) => Math.round(i * (count2 - 1) / Math.max(1, n2 - 1)));
   const dates = indices.map((i, j) => {
     const p = current[i] || previous[i];
-    return '<text x="' + x(i) + '" y="' + (height2 - 7) + '" text-anchor="' + (n2 === 1 ? "middle" : j === 0 ? "start" : j === n2 - 1 ? "end" : "middle") + '">' + escapeHtml(shortDate(p.start, grain)) + "</text>";
+    return '<text x="' + x(i) + '" y="' + (height2 - 7) + '" text-anchor="' + (n2 === 1 ? "middle" : j === 0 ? "start" : j === n2 - 1 ? "end" : "middle") + '">' + compact2 ? p.start.getDate() : escapeHtml(shortDate(p.start, grain)) + "</text>";
   }).join("");
   const path = line(current), prior = line(previous);
   const area = current.length > 1 ? path + " L " + coords2({ x: current.at(-1).x, y: base }) + " L " + coords2({ x: current[0].x, y: base }) + " Z" : "";
   const draw = (pts, path2, cls) => pts.length === 1 ? '<circle class="' + cls + '-point" cx="' + pts[0].x + '" cy="' + pts[0].y + '" r="4"/>' : pts.length ? '<path class="' + cls + '" d="' + path2 + '"/>' : "";
-  return '<svg class="ga-svg" viewBox="0 0 ' + width2 + " " + height2 + '" role="img" aria-label="' + (metric === "income" ? "Начисления в рублях" : "Длительность в тарифных минутах") + '"><defs><linearGradient id="gaArea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--ga-accent)" stop-opacity=".2"/><stop offset="1" stop-color="var(--ga-accent)" stop-opacity=".015"/></linearGradient></defs>' + ticks + (area ? '<path d="' + area + '" fill="url(#gaArea)"/>' : "") + draw(previous, prior, "ga-prior") + draw(current, path, "ga-line") + '<path class="ga-cross" visibility="hidden" d="M' + left2 + " " + top2 + "V" + base + '"/><circle class="ga-current-dot" r="4" visibility="hidden"/><circle class="ga-prior-dot" r="4" visibility="hidden"/>' + dates + "</svg>";
+  return '<svg class="ga-svg" viewBox="0 0 ' + width2 + " " + height2 + '" role="img" aria-label="' + (metric === "income" ? "Начисления в рублях" : "Длительность в тарифных минутах") + '"><defs><linearGradient id="gaArea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--ga-accent)" stop-opacity=".08"/><stop offset="1" stop-color="var(--ga-accent)" stop-opacity=".015"/></linearGradient></defs>' + ticks + (area ? '<path d="' + area + '" fill="url(#gaArea)"/>' : "") + draw(previous, prior, "ga-prior") + draw(current, path, "ga-line") + '<path class="ga-cross" visibility="hidden" d="M' + left2 + " " + top2 + "V" + base + '"/><circle class="ga-current-dot" r="4" visibility="hidden"/><circle class="ga-prior-dot" r="4" visibility="hidden"/>' + dates + "</svg>";
 }
 function mountAnalyticsTrend(holder, trend, metric) {
   holder.replaceChildren();
@@ -4546,7 +4736,7 @@ function mountAnalyticsTrend(holder, trend, metric) {
       dot.setAttribute("visibility", p && (show || dot === currentDot) ? "visible" : "hidden");
     }
   }
-  const reveal2 = () => select(Number(control.value), true);
+  const reveal = () => select(Number(control.value), true);
   const reset = () => {
     if (document.activeElement !== control) {
       control.value = String(g.count - 1);
@@ -4554,14 +4744,14 @@ function mountAnalyticsTrend(holder, trend, metric) {
     }
   };
   select(g.count - 1, false);
-  control.addEventListener("input", reveal2);
-  control.addEventListener("focus", reveal2);
+  control.addEventListener("input", reveal);
+  control.addEventListener("focus", reveal);
   control.addEventListener("blur", reset);
   control.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse") return;
     const rect = control.getBoundingClientRect();
     control.value = String(Math.round(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * (g.count - 1)));
-    reveal2();
+    reveal();
   });
   control.addEventListener("pointerleave", reset);
 }
@@ -4572,42 +4762,54 @@ var signed = (value, format) => {
   const formatted = format(Math.abs(value));
   return (formatted === format(0) ? "" : value > 0 ? "+" : value < 0 ? "−" : "") + formatted;
 };
-var tone = (delta, hidden) => hidden || delta === 0 ? "neutral" : delta > 0 ? "positive" : "negative";
-var direction2 = (compare, hidden) => compare ? hidden ? "Изменение числа сессий" : "Изменение начислений" : hidden ? "Количество сессий" : "Начисления за период";
+var tone = (delta) => delta === 0 ? "neutral" : delta > 0 ? "positive" : "negative";
+var direction2 = (compare) => compare ? "Изменение начислений" : "Начисления за период";
 var percent = (n2) => fmt4(n2) + "%";
 var groupLabels = { game: "игры", account: "аккаунты" };
 var sortLabels2 = { impact: "По величине изменения", up: "Сначала рост", down: "Сначала снижение", amount: "По начислениям", sessions: "По сессиям", az: "По названию" };
 var grainLabels = { day: "По дням", week: "По 7 дням", month: "По месяцам", year: "По годам" };
-var grainNames = { day: "день", week: "7 дней", month: "месяц", year: "год" };
 var arrow2 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 var option2 = (key2, name) => '<option value="' + escapeHtml(key2) + '">' + escapeHtml(name) + "</option>";
-function explain(now, before, compare, hidden) {
-  if (!compare) return "Сравнение недоступно для периода «Всё».";
-  if (!now.count && !before.count) return "За оба периода нет записей по выбранным фильтрам.";
-  if (!now.count) return "В текущем периоде нет записей по выбранным фильтрам.";
-  if (!before.count) return "В предыдущем периоде нет записей по выбранным фильтрам.";
-  const n2 = now.count - before.count, avg = now.average - before.average;
-  const sessions = n2 === 0 ? "Число сессий не изменилось" : "Сессий стало на " + fmt4(Math.abs(n2)) + (n2 > 0 ? " больше" : " меньше");
-  if (hidden) return sessions + ".";
-  return sessions + (n2 * avg < 0 ? ", но " : ", ") + (Math.abs(avg) < 0.05 ? "среднее число минут не изменилось" : "в среднем на сессию " + fmt4(Math.abs(avg)) + " мин " + (avg > 0 ? "больше" : "меньше")) + ".";
+var comparable = (model) => model.period.compare && model.before.count > 0;
+var column = (label, value, detail, style = "neutral") => "<div><span>" + label + '</span><strong class="ga-' + style + '">' + value + "</strong><span>" + detail + "</span></div>";
+function comparisonSummary(model) {
+  const { now, before, period, range, priorRange } = model;
+  const format = money, a = contributionValue(now), b = contributionValue(before);
+  if (!comparable(model)) {
+    const note2 = !now.count ? "Нет записей по выбранным фильтрам" : period.compare ? "В предыдущем периоде нет записей" : "";
+    return (now.count ? "<strong>" + format(a) + "</strong>" : "") + "<span>" + rangeLabel(range) + "</span>" + (note2 ? "<span>" + note2 + "</span>" : "");
+  }
+  const delta = a - b, style = tone(format(Math.abs(delta)) === format(0) ? 0 : delta);
+  return '<strong class="ga-' + style + '">' + signed(delta, format) + "</strong>" + (b ? '<b class="ga-' + style + '">' + signed(delta / b * 100, percent) + "</b>" : "") + '<div class="ga-pair">' + column("Предыдущий период", format(b), rangeLabel(priorRange)) + column("Текущий период", format(a), rangeLabel(range)) + "</div>" + (!now.count ? "<span>В текущем периоде нет записей</span>" : "");
 }
-function comparisonSummary(model, hidden) {
-  const { now, before, period } = model, compare = period.compare;
-  const value = (stat) => contributionValue(stat, hidden), format = hidden ? fmt4 : money;
-  const a = value(now), b = value(before), delta = a - b;
-  return '<strong class="ga-' + tone(delta, hidden) + '">' + (compare ? signed(delta, format) : format(a)) + "</strong>" + (compare && b ? '<b class="ga-' + tone(delta, hidden) + '">' + signed(delta / b * 100, percent) + "</b>" : "") + (compare ? "<span>" + format(b) + " → " + format(a) + "</span>" : "");
+function changes({ now, before }) {
+  const count2 = now.count - before.count, avg = now.count ? now.average - before.average : null;
+  return '<h3>Что изменилось</h3><div class="ga-pair">' + column("Сессии", signed(count2, fmt4), fmt4(before.count) + " → " + fmt4(now.count), tone(count2, false)) + column(
+    "В среднем за сессию",
+    avg === null ? "—" : signed(avg, fmt4) + " мин",
+    fmt4(before.average) + " → " + (avg === null ? "—" : fmt4(now.average) + " мин"),
+    tone(avg === null || fmt4(Math.abs(avg)) === "0" ? 0 : avg, false)
+  ) + "</div>";
 }
-function contributionRowsHtml(model, cut, page2, hidden) {
-  const compare = model.period.compare, format = hidden ? fmt4 : money, total2 = contributionValue(model.now, hidden);
-  const amplitude = model.groups[cut].reduce((max, item) => Math.max(max, Math.abs(contributionDelta(item, hidden))), 1e-10);
+function activityHtml(model) {
+  const { now, days } = model, { buckets, best, peak, mean } = activityStats(model);
+  const metric = (value, label2) => "<div><strong>" + value + "</strong><span>" + label2 + "</span></div>";
+  const row2 = (label2, value) => "<div><dt>" + label2 + "</dt><dd>" + value + "</dd></div>";
+  const dates = buckets.length ? [buckets[0].start, ...buckets.length > 3 ? [buckets[Math.floor(buckets.length / 2)].start] : [], ...days > 1 ? [new Date(+model.range.end - 1)] : []] : [];
+  const label = (b) => rangeLabel(b) + " · Сессии " + fmt4(b.count) + (" · " + fmt4(b.minutes) + " мин · " + money(b.income));
+  return '<h3>Активность</h3><div class="ga-metrics">' + metric(fmt4(now.activeDays) + "<small> / " + fmt4(days) + "</small>", "Активные дни") + metric(fmt4(now.games), "Игры") + metric(fmt4(now.accounts), "Аккаунты") + '</div><div class="ga-calendar">' + buckets.map((b) => '<button type="button" class="' + (b.count ? "ga-recorded" : "") + '" aria-label="' + label(b) + '"></button>').join("") + '</div><div class="ga-scale">' + dates.map((start) => "<span>" + rangeLabel({ start, end: /* @__PURE__ */ new Date(+start + 1) }) + "</span>").join("") + '</div><div class="ga-readout" role="status">Светлые деления — есть записи. Пробелы в истории не означают простой.</div><h3>Показатели периода</h3><dl>' + row2("Лучший день" + (best ? "<small>" + rangeLabel(best) + "</small>" : ""), best ? money(best.income) : "—") + row2("Сессий в среднем за день", mean === null ? "—" : fmt4(mean)) + row2("Макс. сессий за день", fmt4(peak)) + row2("Макс. минут за сессию", now.count ? fmt4(now.maxMinutes) + " мин" : "—") + "</dl>";
+}
+function contributionRowsHtml(model, cut, page2) {
+  const compare = comparable(model), format = money, total = contributionValue(model.now);
+  const amplitude = model.groups[cut].reduce((max, item) => Math.max(max, Math.abs(contributionDelta(item))), 1e-10);
   const detail = (label, old, current) => "<div><span>" + label + "</span><b>" + (compare ? old + " → " : "") + current + "</b></div>";
   const duration = (stat) => stat.average === null ? "—" : fmt4(stat.average) + " мин";
   if (!page2.visible.length) return '<p class="ga-empty-list">' + (page2.total ? "Нет совпадений" : "Нет записей по выбранным фильтрам") + "</p>";
-  return '<div class="ga-cols"><span>' + (cut === "game" ? "Игра" : "Аккаунт") + "</span><span>" + (compare ? "Пред. период" : "") + "</span><span>Текущий период</span><span>" + (compare ? "Изменение" : "Доля") + "</span></div>" + page2.visible.map((item) => {
-    const a = item.active, b = item.prior, delta = contributionDelta(item, hidden), v = contributionValue(a, hidden);
-    const share = total2 > 0 ? v / total2 * 100 : 0, w = compare ? 50 * Math.abs(delta) / amplitude : share;
+  return '<div class="ga-cols"><span>' + (cut === "game" ? "Игра" : "Аккаунт") + "</span><span>" + (compare ? "Изменение" : "Начислено") + "</span></div>" + page2.visible.map((item) => {
+    const a = item.active, b = item.prior, delta = contributionDelta(item), v = contributionValue(a);
+    const share = total > 0 ? v / total * 100 : 0, w = compare ? 50 * Math.abs(delta) / amplitude : share;
     const left2 = compare ? delta < 0 ? 50 - w : 50 : 0;
-    return '<details class="ga-item"><summary><span class="ga-name">' + escapeHtml(item.name) + '</span><span class="ga-old">' + (compare ? format(contributionValue(b, hidden)) : "") + '</span><span class="ga-now">' + format(v) + '</span><span class="ga-change ga-' + tone(compare ? delta : 0, hidden) + '"><i class="' + (compare ? "ga-axis" : "ga-share-track") + '" aria-hidden="true"><em style="left:' + left2 + "%;width:" + w + '%"></em></i><b>' + (compare ? signed(delta, format) : percent(share)) + '</b></span></summary><div class="ga-extra">' + (hidden ? "" : detail("Начисления", money(b.income), money(a.income))) + detail("Сессии", fmt4(b.count), fmt4(a.count)) + (hidden ? "" : detail("В среднем за сессию", duration(b), duration(a)) + detail("Всего минут", fmt4(b.minutes), fmt4(a.minutes))) + '<button type="button" class="ga-button ga-focus" data-ga-focus="' + escapeHtml(item.key) + '">' + (hidden ? "Отфильтровать" : "Показать на графике") + "</button></div></details>";
+    return '<details class="ga-item"><summary><span class="ga-name">' + escapeHtml(item.name) + '</span><span class="ga-change ga-' + tone(compare && format(Math.abs(delta)) !== format(0) ? delta : 0) + '"><i class="' + (compare ? "ga-axis" : "ga-share-track") + '" aria-hidden="true"><em style="left:' + left2 + "%;width:" + w + '%"></em></i><b>' + (compare ? signed(delta, format) : format(v)) + '</b></span></summary><div class="ga-extra">' + detail("Начисления", money(b.income), money(a.income)) + detail("Сессии", fmt4(b.count), fmt4(a.count)) + (detail("В среднем за сессию", duration(b), duration(a)) + detail("Всего минут", fmt4(b.minutes), fmt4(a.minutes))) + '<button type="button" class="ga-button ga-focus" data-ga-focus="' + escapeHtml(item.key) + '">Показать на графике</button></div></details>';
   }).join("");
 }
 function mountGraphiteAnalytics(root, { sessions, period }) {
@@ -4618,9 +4820,23 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
       <select aria-label="Игра" data-ga-filter="game"><option value="">Все игры</option></select>
       <button class="ga-button ga-reset" type="button" hidden>Сбросить фильтры</button>
     </div></div>
+    <div class="ga-layout">
     <section class="card ga-comparison" aria-labelledby="ga-comparison-title">
-      <div class="ga-heading"><h2 id="ga-comparison-title"></h2><span class="ga-dates"></span></div>
-      <div class="ga-summary" aria-live="polite"></div><p class="ga-explain"></p><p class="ga-rounding" hidden>Из-за округления разница отображаемых сумм может отличаться на копейку.</p>
+      <h2 id="ga-comparison-title"></h2>
+      <div class="ga-summary" aria-live="polite"></div>
+      <p class="ga-rounding" hidden>Из-за округления разница отображаемых сумм может отличаться на копейку.</p>
+      <div class="ga-panel">
+        <div class="ga-chart-head">
+          <div class="ga-tabs ga-segments" role="group" aria-label="Показатель">
+            <button type="button" data-ga-mode="income">Начисления</button><button type="button" data-ga-mode="minutes">Минуты</button>
+          </div>
+          <label class="ga-grain-label"><span aria-hidden="true"></span>${arrow2}<select aria-label="Детализация" class="ga-grain"></select></label>
+        </div>
+        <div class="ga-key"></div><div class="ga-trend"></div>
+      </div>
+      <div class="ga-changes"></div>
+    </section>
+    <section class="card ga-contributions">
       <div class="ga-controls"><h2 class="ga-contribution-title">Вклад в изменение</h2>
         <div class="ga-segments" role="group" aria-label="Сравнить по"><button type="button" data-ga-cut="game">Игры</button><button type="button" data-ga-cut="account">Аккаунты</button></div>
       </div>
@@ -4633,23 +4849,17 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
       <div class="ga-list"></div>
       <button type="button" class="ga-button ga-rest" hidden><span></span><b></b>${arrow2}</button>
     </section>
-    <section class="card ga-panel" aria-label="График">
-      <div class="ga-tabs" role="group" aria-label="Показатель">
-        <button type="button" data-ga-mode="income">Начисления</button><button type="button" data-ga-mode="minutes">Длительность</button><button type="button" data-ga-mode="share">Доли дохода</button>
-      </div>
-      <div class="ga-chart-head"><div class="ga-total" aria-live="polite"></div>
-        <select aria-label="Детализация" class="ga-grain"></select>
-        <select aria-label="Группировка дохода" class="ga-group" hidden><option value="account">По аккаунтам</option><option value="game">По играм</option></select>
-      </div>
-      <div class="ga-key"></div><div class="ga-trend"></div>
+    </div>
+    <details class="card ga-stats"><summary>Расширенная статистика${arrow2}</summary>
+      <div class="ga-dates"></div>
+      <div class="ga-stats-grid"><div class="ga-activity"></div>
+      <div class="ga-distribution"><h3>Доход по играм</h3><p class="ga-note">Доля в начислениях за период</p>
       <div class="ga-donut" hidden><div class="ga-ring"><svg viewBox="0 0 200 200" aria-hidden="true"></svg><div><strong></strong><span></span></div></div><div class="ga-legend" role="group" aria-label="Выбрать долю"></div></div>
-      <div class="ga-empty" hidden></div>
-    </section>
-    <details class="ga-stats"><summary>Все показатели за период</summary><div class="ga-stats-grid"></div></details>
-    <p class="ga-note">Минуты взяты из отчёта RentalGames; повышенный тариф уже учтён в их количестве.</p>`;
+      </div></div>
+    </details>`;
   const q = (selector) => root.querySelector(selector), qa = (selector) => [...root.querySelectorAll(selector)];
-  const settings = { account: "", game: "", cut: "game", mode: "income", group: "account", grain: null, expanded: false, query: "", sort: "impact", page: 0 };
-  let model, hidden = false, lastMode2, lastHidden2, trend, chartWidth = 0;
+  const settings = { account: "", game: "", cut: "game", mode: "income", grain: null, expanded: false, query: "", sort: "impact", page: 0 };
+  let model, lastMode2, trend, chartWidth = 0;
   const pressed = (selector, key2) => qa(selector).forEach((button2) => button2.setAttribute("aria-pressed", String(Object.values(button2.dataset)[0] === key2)));
   const syncOptions = (select, html, value) => {
     if (select.innerHTML !== html) select.innerHTML = html;
@@ -4663,14 +4873,12 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
     q(".ga-query").value = "";
   }
   function refresh() {
-    const mode = period(), privacy = privateMode();
-    if (mode !== lastMode2 || privacy !== lastHidden2) {
+    const mode = period();
+    if (mode !== lastMode2) {
       resetLibrary();
       if (mode !== lastMode2) settings.grain = null;
       lastMode2 = mode;
-      lastHidden2 = privacy;
     }
-    hidden = privacy;
     model = buildAnalytics(sessions(), mode, settings);
     let invalid = false;
     for (const cut of ["account", "game"]) {
@@ -4686,45 +4894,52 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
     }
     q(".ga-reset").hidden = !settings.account && !settings.game;
     if (!grainOptions(model).includes(settings.grain)) settings.grain = defaultGrain(model);
-    q("#ga-comparison-title").textContent = direction2(model.period.compare, hidden);
-    q(".ga-dates").textContent = (model.period.compare ? rangeLabel(model.priorRange) + " → " : "") + rangeLabel(model.range);
-    q(".ga-summary").innerHTML = comparisonSummary(model, hidden);
-    q(".ga-explain").textContent = explain(model.now, model.before, model.period.compare, hidden);
+    q("#ga-comparison-title").textContent = direction2(comparable(model));
+    q(".ga-dates").textContent = rangeLabel(model.range);
+    q(".ga-summary").innerHTML = comparisonSummary(model);
+    q(".ga-changes").hidden = !comparable(model);
+    q(".ga-changes").innerHTML = comparable(model) ? changes(model) : "";
+    q(".ga-activity").innerHTML = activityHtml(model);
+    drawRing();
     const cents = (value) => Math.round(value * 100);
-    q(".ga-rounding").hidden = hidden || !model.period.compare || cents(model.now.income - model.before.income) === cents(model.now.income) - cents(model.before.income);
+    q(".ga-rounding").hidden = !model.period.compare || cents(model.now.income - model.before.income) === cents(model.now.income) - cents(model.before.income);
     renderLibrary();
     renderChart();
   }
   function renderLibrary() {
-    const compare = model.period.compare, cut = settings.cut, items = model.groups[cut], large = items.length > 5;
+    const compare = comparable(model), cut = settings.cut, items = model.groups[cut], large = items.length > 5;
     if (!large) settings.expanded = false;
-    const page2 = contributionPage(items, { ...settings, compare, hidden });
+    const page2 = contributionPage(items, { ...settings, compare });
     settings.page = page2.page;
     settings.sort = page2.sort;
-    q(".ga-contribution-title").textContent = compare ? "Вклад в изменение" : "За период";
+    q(".ga-contribution-title").textContent = compare ? "Вклад в изменение" : "Рейтинг по начислениям";
     pressed("[data-ga-cut]", cut);
     q(".ga-library-top").hidden = !large;
     q(".ga-library-search").hidden = !settings.expanded;
-    q(".ga-library-caption").textContent = settings.expanded ? "Все " + groupLabels[cut] + " · " + items.length : compare ? "5 крупнейших изменений" : hidden ? "Топ-5 по сессиям" : "Топ-5 по начислениям";
+    q(".ga-library-caption").textContent = settings.expanded ? "Все " + groupLabels[cut] + " · " + items.length : compare ? "5 крупнейших изменений" : "Топ-5 по начислениям";
     q(".ga-library-toggle").textContent = settings.expanded ? "Свернуть" : "Все " + groupLabels[cut] + " · " + items.length;
+    q(".ga-library-toggle").insertAdjacentHTML("beforeend", arrow2);
     q(".ga-library-toggle").setAttribute("aria-expanded", String(settings.expanded));
     q(".ga-query").placeholder = cut === "game" ? "Найти игру" : "Найти аккаунт";
     syncOptions(q(".ga-sort"), page2.allowed.map((key2) => option2(key2, sortLabels2[key2])).join(""), settings.sort);
     q(".ga-count").textContent = page2.matched ? page2.page * page2.size + 1 + "–" + (page2.page * page2.size + page2.visible.length) + " из " + page2.matched : "Нет совпадений";
     q(".ga-prev").disabled = page2.page === 0;
     q(".ga-next").disabled = page2.page === page2.lastPage;
-    q(".ga-list").innerHTML = contributionRowsHtml(model, cut, page2, hidden);
+    q(".ga-list").innerHTML = contributionRowsHtml(model, cut, page2);
     const rest = q(".ga-rest");
     rest.hidden = !large || settings.expanded;
     rest.querySelector("span").textContent = "Остальные (" + (items.length - page2.visible.length) + ")";
-    rest.querySelector("b").textContent = compare ? signed(page2.remainder, hidden ? fmt4 : money) : (hidden ? fmt4 : money)(page2.remainder);
+    rest.querySelector("b").textContent = compare ? signed(page2.remainder, money) : money(page2.remainder);
     if (settings[cut]) qa("[data-ga-focus]").forEach((button2) => {
       if (button2.dataset.gaFocus === settings[cut]) button2.textContent = "Снять фильтр";
     });
   }
   function drawRing() {
-    const parts = incomeShares(model, settings.group), ring = q(".ga-ring svg"), legend = q(".ga-legend");
+    const parts = incomeShares(model, "game"), ring = q(".ga-ring svg"), legend = q(".ga-legend");
     let start = 0;
+    q(".ga-distribution").hidden = !parts.length;
+    q(".ga-donut").hidden = !parts.length;
+    q(".ga-ring strong").textContent = q(".ga-ring span").textContent = "";
     ring.innerHTML = parts.map((p, i) => {
       const length = p.share * 100, gap = parts.length === 1 ? 0 : Math.min(0.6, length * 0.15);
       const arc = '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--text)" stroke-opacity="' + (1 - 0.145 * i) + '" stroke-width="23" pathLength="100" stroke-dasharray="' + Math.max(0, length - gap) + " " + (100 - length + gap) + '" stroke-dashoffset="' + (-start - gap / 2) + '" transform="rotate(-90 100 100)"/>';
@@ -4753,38 +4968,30 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
     }
   }
   function renderChart() {
-    const share = settings.mode === "share", minutes = settings.mode === "minutes", compare = model.period.compare, empty3 = !model.now.count && !model.before.count;
-    root.dataset.gaMode = settings.mode;
-    pressed("[data-ga-mode]", settings.mode);
-    syncOptions(q(".ga-grain"), grainOptions(model).map((key2) => option2(key2, grainLabels[key2])).join(""), settings.grain);
-    q(".ga-grain").hidden = share;
-    q(".ga-group").hidden = !share;
-    q(".ga-group").value = settings.group;
-    trend = buildAnalyticsTrend(model, settings.grain);
-    q(".ga-total").textContent = hidden ? "••••" : minutes ? fmt4(model.now.minutes) + " мин" : money(model.now.income);
-    const blocked = hidden || empty3 || share && !model.now.count;
-    q(".ga-key").hidden = blocked || share || !compare;
-    q(".ga-key").innerHTML = q(".ga-key").hidden ? "" : "<span>" + escapeHtml(rangeLabel(model.range)) + "</span><span>" + escapeHtml(rangeLabel(model.priorRange)) + "</span>";
-    q(".ga-trend").hidden = blocked || share;
-    q(".ga-donut").hidden = blocked || !share;
-    q(".ga-empty").hidden = !blocked;
-    q(".ga-empty").textContent = hidden ? "Финансовые показатели скрыты" : empty3 ? "Нет записей по выбранным фильтрам" : "Нет начислений в текущем периоде";
+    const blocked = !model.now.count && !model.before.count;
+    q(".ga-panel").hidden = q(".ga-trend").hidden = blocked;
     q(".ga-trend").replaceChildren();
-    q(".ga-ring svg").replaceChildren();
-    q(".ga-legend").replaceChildren();
-    q(".ga-ring strong").textContent = "";
-    q(".ga-ring span").textContent = "";
-    if (!blocked) {
-      if (share) drawRing();
-      else drawTrend();
-    }
-    const now = model.now, n2 = trend.current.length, mean = n2 ? now.income / n2 : null, maxIncome = trend.current.reduce((max, p) => Math.max(max, p.income), 0);
-    const maxCount = trend.current.reduce((max, p) => Math.max(max, p.count), 0), grain = grainNames[trend.grain];
-    const cash3 = (v) => hidden ? "•••• ₽" : v === null ? "—" : money(v);
-    const time3 = (v) => hidden ? "••••" : v === null ? "—" : fmt4(v) + " мин";
-    const stat = (title2, total2, pairs) => '<article class="card"><h2>' + title2 + "</h2><strong>" + total2 + "</strong><dl>" + pairs.map(([label, value]) => "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>").join("") + "</dl></article>";
-    q(".ga-stats-grid").innerHTML = stat("Начисления", cash3(now.income), [["В среднем за " + grain, cash3(mean)], ["Макс. за " + grain, cash3(maxIncome)]]) + stat("Сессии", fmt4(now.count), [["В среднем за " + grain, n2 ? fmt4(now.count / n2) : "—"], ["Макс. за " + grain, fmt4(maxCount)]]) + stat("Длительность", time3(now.minutes), [["В среднем за сессию", time3(now.average)], ["Самая долгая сессия", time3(now.count ? now.maxMinutes : null)]]) + stat("Аккаунты и игры", fmt4(now.accounts) + " акк.", [["Уникальных игр", fmt4(now.games)], ["Дней с сессиями", fmt4(now.activeDays) + " из " + fmt4(model.days)]]);
+    q(".ga-key").replaceChildren();
+    if (blocked) return;
+    pressed("[data-ga-mode]", settings.mode);
+    syncOptions(q(".ga-grain"), grainOptions(model).map((key3) => option2(key3, grainLabels[key3])).join(""), settings.grain);
+    q(".ga-grain-label span").textContent = grainLabels[settings.grain];
+    trend = buildAnalyticsTrend(model, settings.grain);
+    if (!comparable(model)) trend.previous = [];
+    const key2 = (range, title2) => {
+      const month = range.start.toLocaleDateString("ru-RU", { month: "long" });
+      return "<span>" + (model.period.mode === "month" ? month[0].toUpperCase() + month.slice(1) : title2) + "</span>";
+    };
+    q(".ga-key").innerHTML = comparable(model) ? key2(model.range, "Текущий период") + key2(model.priorRange, "Предыдущий период") : "";
+    drawTrend();
   }
+  function showActivity(event) {
+    const button2 = event.target.closest(".ga-calendar button");
+    if (!button2) return;
+    qa(".ga-calendar button").forEach((b) => b.classList.toggle("ga-selected", b === button2));
+    q(".ga-readout").textContent = button2.getAttribute("aria-label");
+  }
+  for (const type of ["pointerover", "focusin", "click"]) q(".ga-activity").addEventListener(type, showActivity);
   qa("[data-ga-filter]").forEach((select) => select.addEventListener("change", () => {
     settings[select.dataset.gaFilter] = select.value;
     resetLibrary();
@@ -4838,11 +5045,9 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
     settings.mode = "income";
     resetLibrary();
     refresh();
-    if (!hidden) {
-      const tab = q('[data-ga-mode="income"]');
-      tab.focus({ preventScroll: true });
-      q(".ga-panel").scrollIntoView({ block: "nearest" });
-    } else q('[data-ga-filter="' + cut + '"]').focus();
+    const tab = q('[data-ga-mode="income"]');
+    tab.focus({ preventScroll: true });
+    q(".ga-panel").scrollIntoView({ block: "nearest" });
   });
   qa("[data-ga-mode]").forEach((button2) => button2.onclick = () => {
     settings.mode = button2.dataset.gaMode;
@@ -4850,10 +5055,6 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
   });
   q(".ga-grain").onchange = (event) => {
     settings.grain = event.target.value;
-    renderChart();
-  };
-  q(".ga-group").onchange = (event) => {
-    settings.group = event.target.value;
     renderChart();
   };
   new ResizeObserver(() => {
@@ -4920,20 +5121,62 @@ var empty2 = (text) => '<p class="gf-empty">' + h(text) + "</p>";
 var paths = { earned: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0", card: "M3 5h18v14H3zM3 10h18", steam: "M8 8h8c3 0 5 4 5 8l-1 2-4-3H8l-4 3-1-2c0-4 2-8 5-8ZM7 10v4m-2-2h4m7 0h.1m3 0h.1", transfer: "M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4", fee: "M5 19 19 5M8 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0", refund: "M4 10a8 8 0 1 1 3 8M4 4v6h6", other: "M4 4h16v16H4zm4 5h8m-8 5h6", ambiguous: "M12 3 2 21h20ZM12 9v5m0 3h.01", next: "m9 6 6 6-6 6", plus: "M12 4v16M4 12h16", wallet: "M3 6h18v13H3zm12 5h6v5h-6z" };
 var icon3 = (kind) => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (paths[kind] || paths.other) + '"/></svg>';
 var glyph = (kind) => '<span class="gf-glyph">' + icon3(kind) + "</span>";
-var total = (kind, label, v, sub = "") => '<div class="gf-total">' + glyph(kind) + "<div><span>" + h(label) + "</span><strong>" + h(v) + "</strong>" + (sub ? "<small>" + h(sub) + "</small>" : "") + "</div></div>";
 var button = (action3, label) => '<button type="button" data-gf-action="' + action3 + '">' + label + "</button>";
-function walletMarkup(book, hidden = false) {
-  if (hidden) return '<div class="gf-wallet-grid"><div><span>Накоплено</span><strong>•••• мин</strong></div><div><span>Баланс RG</span><strong>•••• ₽</strong></div></div>';
-  const snapshot = book.snapshot;
-  const diff = snapshot && snapshot.expected !== null ? snapshot.value - snapshot.expected : null;
-  const status = !snapshot ? "Снимок минут не сохранён" : diff === null ? "Нет расчётного остатка на дату снимка" : Math.abs(diff) < 5e-3 ? "Остаток совпал со снимком" : "Расхождение на дату снимка: " + (diff > 0 ? "+" : "") + mins(diff);
-  return '<div class="gf-wallet-grid"><div><span>' + icon3("earned") + " Накоплено</span><strong>" + h(mins(book.minutes)) + "</strong><small>" + (book.minutes === null ? "Нет подтверждённого остатка" : h("≈ " + money(book.minutes * RUB_PER_MINUTE6) + " до комиссий")) + "</small></div><div><span>" + icon3("wallet") + " Баланс RG</span><strong>" + h(cash2(book.mainRub)) + "</strong><small>" + (book.mainGrossRub === null ? "Остаток основного счёта не известен" : h("До возврата 10%; с возвратом: " + money(book.mainGrossRub))) + '</small></div></div><div class="gf-recon"><div><span class="' + (diff !== null && Math.abs(diff) > 5e-3 ? "gf-warning" : "") + '">' + h(status) + "</span><small>" + h(snapshot ? formatDateTime2(snapshot.date) : "Расчёт по сессиям и операциям") + "</small></div>" + button("snapshot", "Сверить") + "</div>" + (book.actualAt ? '<p class="gf-note">' + (book.mainCalculated ? "Расчёт после последнего остатка RG: " : "Последний остаток из RG: ") + h(mins(book.actualMinutes)) + " · " + h(formatDateTime2(book.actualAt)) + "</p>" : '<p class="gf-note">Расчётный баланс. Для фактического остатка импортируйте финансовую историю RG.</p>');
+var note = (text) => '<p class="gf-note">' + h(text) + "</p>";
+var big = (value) => '<strong class="gf-big">' + h(value) + "</strong>";
+var source = (book) => !book.mainAt ? "Нет данных о счёте" : book.mainCalculated ? "расчётный остаток" : "остаток из RG";
+function walletMarkup(book) {
+  const main = book.mainAt ? mins(book.main) + " · " + source(book) : source(book);
+  const pending = book.minutes == null ? "Нет данных о накоплениях" : "≈ " + money(book.minutes * RUB_PER_MINUTE6) + " · ещё не перенесено";
+  return `<div class="gf-wallet-grid">
+    <div><span>${icon3("wallet")} На счёте RG</span><strong>${h(cash2(book.mainAt ? book.mainRub : null))}</strong><small>${h(main)}</small></div>
+    <div><span>${icon3("earned")} Накоплено</span><strong>${book.minutes == null ? "Нет данных" : fmt5(book.minutes) + " <small>мин</small>"}</strong><small>${h(pending)}</small></div>
+  </div>` + button("balance", "Подробнее о балансе" + icon3("next"));
 }
-function payoutTiles(p, hidden) {
-  return total("card", "На карту", hidden ? "•••• ₽" : money(p.withdrawnNetRub), "После комиссии") + total("steam", "В Steam", hidden ? "•••• $" : usdMoney(p.withdrawnSteamUsd));
+function balanceDetails(book) {
+  const b = graphiteBalance([], [], book);
+  if (b.balanceNetRub === null) return empty2("Для расчёта выплаты нужен остаток счёта RG. Импортируйте финансовую историю.");
+  return note("Ориентировочно на карту") + big(cash2(b.balanceNetRub)) + pair2("Остаток счёта RG", cash2(book.mainRub)) + pair2("Возврат 10% при выводе", "+" + cash2(b.balanceRub - book.mainRub)) + pair2("До комиссии за вывод", cash2(b.balanceRub)) + pair2("Комиссия 3%", "−" + cash2(b.balanceFeeRub)) + note("Основа расчёта — " + source(book) + " на " + formatDateTime2(book.mainAt) + ". Неперенесённые минуты сюда не входят. Фактическая сумма зависит от условий заявки.");
 }
-function operationMarkup(entry, hidden = false, feeFilter = false) {
-  if (hidden) return "";
+function reconciliation(book) {
+  const snap = book.snapshot, diff = snap?.expected != null ? snap.value - snap.expected : null;
+  const count2 = book.rows.filter((r) => r.invalid || r.warnings?.length || r.kind === "ambiguous").length;
+  const mismatch = diff !== null && Math.abs(diff) >= 5e-3;
+  const status = mismatch ? "Расхождение со снимком" : !snap ? "Снимок минут не сохранён" : diff === null ? "Нечего сравнить со снимком" : "Остаток совпал со снимком";
+  return { count: count2, diff, mismatch, status, summary: [count2 ? "Требуют проверки · " + count2 : "", mismatch || !count2 ? status : ""].filter(Boolean).join(" · ") };
+}
+function reconcileDetails(book) {
+  const { count: count2, diff, status } = reconciliation(book), snap = book.snapshot;
+  return (book.actualAt ? pair2("Последний остаток из RG", mins(book.actualMinutes)) + note(formatDateTime2(book.actualAt)) : note("Нет подтверждённого остатка RG.")) + pair2("Накоплено сейчас", mins(book.minutes)) + (snap ? pair2("Снимок · " + formatDateTime2(snap.date), mins(snap.value)) + pair2("Расчёт на дату снимка", mins(snap.expected)) + pair2("Расхождение", mins(diff)) : "") + note(status + ". Снимок нужен только для сравнения и не меняет остатки.") + (count2 ? button("review", "Записи для проверки · " + count2 + icon3("next")) : "") + button("snapshot", "Сохранить снимок минут");
+}
+function payoutAmount(p, kind) {
+  if (kind === "card") return p.withdrawnCardCount ? cash2(p.withdrawnNetRub) : "Нет выплат";
+  return p.withdrawnSteamCount ? dollars(p.withdrawnSteamUsd) : "Нет пополнений";
+}
+function payoutDetails(book, kind) {
+  const p = buildPayoutSummary(book.confirmed);
+  if (!(kind === "card" ? p.withdrawnCardCount : p.withdrawnSteamCount)) {
+    return empty2(payoutAmount(p, kind)) + button(kind + "-log", "Показать операции" + icon3("next"));
+  }
+  const steam = book.rows.filter((r) => r.kind === "steam" && !r.invalid);
+  const quantity = steam.length && steam.every((r) => Number.isFinite(r.quantity)) ? steam.reduce((sum, r) => sum + r.quantity, 0) : null;
+  return big(payoutAmount(p, kind)) + (kind === "card" ? pair2("Заявки до комиссии", cash2(p.withdrawnRub)) + pair2("Комиссия за вывод", cash2(p.withdrawnFeeRub)) + pair2("Выплаты", fmt5(p.withdrawnCardCount)) + note("Возврат 10% уже учтён в обработанных заявках. Комиссия 3% округляется по каждой выплате.") : pair2("Списано минут", mins(quantity)) + pair2("Пополнения", fmt5(p.withdrawnSteamCount))) + button(kind + "-log", "Показать операции" + icon3("next"));
+}
+function overview2(book) {
+  const p = buildPayoutSummary(book.confirmed);
+  const tile = (kind, title2, sub) => `<button type="button" class="gf-total" data-gf-action="${kind}" ${""}>
+    ${glyph(kind)}<span><span>${title2}</span><strong>${h(payoutAmount(p, kind))}</strong><small>${sub}</small></span>${icon3("next")}</button>`;
+  const status = reconciliation(book);
+  const check2 = `<button type="button" class="card gf-check" data-gf-action="reconcile">
+    ${glyph(status.count || status.mismatch ? "ambiguous" : "earned")}<span><b>Сверка данных</b>
+    <small class="${status.count || status.mismatch ? "gf-warning" : ""}">${h(status.summary)}</small></span>${icon3("next")}</button>`;
+  return '<div class="gf-overview">' + card("Средства в RentalGames", walletMarkup(book)) + card("Получено за всё время", tile("card", "На карту", "После комиссии") + tile("steam", "В Steam", "Зачислено в кошелёк")) + check2 + "</div>" + (book?.actualAt ? note("Последний остаток из RG · " + formatDateTime2(book.actualAt)) : "");
+}
+function journalPage(rows, filter, page2) {
+  const movements = filter === "all" ? rows.filter((r) => r.kind !== "earned") : rows;
+  return ledgerPage(movements, "ledger", filter, page2);
+}
+function operationMarkup(entry, feeFilter = false) {
   const r = entry.row, k = entry.kind, q = entry.quantity, desc = r?.description || operationLabels[k], label = operationLabels[k], actual = !!r && !entry.manual;
   let v = "—", sub = "", detail = "";
   if (k === "earned") {
@@ -4942,7 +5185,7 @@ function operationMarkup(entry, hidden = false, feeFilter = false) {
     detail = pair2("Сессии", fmt5(entry.count)) + pair2("Начислено", cash2(q * RUB_PER_MINUTE6));
   } else if (k === "card") {
     v = feeFilter ? "−" + cash2(entry.feeRub) : cash2(entry.net);
-    sub = feeFilter ? "Комиссия 3%" : "На карту после комиссии";
+    sub = feeFilter ? "Комиссия 3%" : "После комиссии";
     detail = pair2("Заявка до комиссии", cash2(entry.amount)) + pair2("Комиссия 3%", cash2(entry.feeRub)) + pair2("На карту", cash2(entry.net));
   } else if (k === "steam") {
     v = dollars(entry.amount);
@@ -4964,60 +5207,7 @@ function operationMarkup(entry, hidden = false, feeFilter = false) {
   detail += pair2("Накоплено после", mins(entry.minutes)) + pair2("Баланс RG после", entry.main === null ? "Нет данных" : cash2(entry.main * RUB_PER_MINUTE6));
   for (const warning of entry.warnings || []) detail += '<p class="gf-warning">' + h(warning) + "</p>";
   if (r) detail += '<div class="gf-row-actions"><button type="button" data-gf-edit="' + h(r.id) + '">Редактировать</button><button type="button" class="gf-danger" data-finance-delete="' + h(r.id) + '" aria-label="Удалить операцию ' + h(formatDateTime2(entry.date)) + '">Удалить</button></div>';
-  return '<details class="gf-line"><summary><span class="gf-identity">' + glyph(k) + "<span><b>" + h(k === "other" ? desc : label) + "</b><small>" + h(formatDateTime2(entry.date)) + (entry.manual ? " · вручную" : "") + '</small></span></span><span class="gf-right"><b>' + h(v) + "</b><small>" + h(sub) + "</small></span>" + icon3("next") + '</summary><div class="gf-detail">' + detail + "</div></details>";
-}
-function payoutMarkup(period) {
-  const p = period.payouts, rows = period.rows.filter((r) => !r.invalid);
-  const sum = (kind, field) => rows.filter((r) => r.kind === kind && !r.invalid && Number.isFinite(r[field])).reduce((n2, r) => n2 + r[field], 0);
-  const count2 = (kind) => rows.filter((r) => r.kind === kind).length;
-  const known = (kind, field) => rows.some((r) => r.kind === kind && Number.isFinite(r[field]));
-  const value = (kind, field, format) => known(kind, field) ? format(sum(kind, field)) : count2(kind) ? "Нет данных" : format(0);
-  return '<div class="gf-equal">' + card("Получено на карту", '<strong class="gf-big">' + h(money(p.withdrawnNetRub)) + "</strong>" + pair2("Заявки до комиссии", money(p.withdrawnRub)) + pair2("Комиссия за вывод", money(p.withdrawnFeeRub)) + pair2("Выплаты", fmt5(p.withdrawnCardCount))) + card("Зачислено в Steam", '<strong class="gf-big">' + h(usdMoney(p.withdrawnSteamUsd)) + "</strong>" + pair2("Списано минут", value("steam", "quantity", mins)) + pair2("Пополнения", fmt5(p.withdrawnSteamCount))) + "</div>" + card("Переводы и комиссии", pair2("Зачислено на счёт RG", value("transfer", "creditMinutes", (v) => money(v * RUB_PER_MINUTE6))) + pair2("Комиссия переноса (10%, расчёт)", value("transfer", "feeMinutes", mins)) + pair2("Отдельные удержания", value("fee", "quantity", mins)) + pair2("Возвращено минут", value("refund", "quantity", mins)) + '<p class="gf-note">Возврат 10% уже включён в обработанные заявки. Комиссия 3% округляется по каждой выплате. Steam показан отдельно.</p>');
-}
-function resultMarkup(accounts, payouts, hasFinance, hidden = false) {
-  if (hidden) return card("Финансовый результат скрыт", empty2("Покажите финансовые показатели для просмотра результата."));
-  const s = investmentSummary(accounts, payouts, hasFinance);
-  const partialGames = accounts.filter((a) => a.payback.costSource === "games");
-  const coverage = s.partial ? " · Частичный расчёт" + (partialGames.some((a) => a.payback.partial) ? " · учтено " + partialGames.reduce((n2, a) => n2 + a.payback.covered, 0) + " из " + partialGames.reduce((n2, a) => n2 + a.payback.total, 0) + " игр" : "") : "";
-  const meter = s.percent === null ? "" : '<div class="gf-meter" role="progressbar" aria-label="Окупаемость" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(Math.min(100, s.percent)) + '"><i style="width:' + Math.min(100, s.percent) + '%"></i></div>';
-  const top2 = s.known === 0 ? "Нет данных" : s.cost === 0 ? "Без вложений" : fmt5(s.percent) + "%";
-  const listed = accounts.map((a) => '<button type="button" class="gf-account" data-gf-invest="' + h(a.name) + '"><span><b>' + h(a.name) + "</b><small>Начислено " + h(money(a.payback.allEarned)) + "</small></span><span><b>" + h(a.payback.cost === null ? "Указать стоимость" : money(a.payback.cost)) + "</b><small>" + h(a.payback.partial ? "Частично" : a.payback.cost === null ? "Не указана" : a.payback.cost === 0 ? "Без вложений" : a.payback.fully ? "Окупился" : fmt5(a.payback.percent) + "%") + "</small></span>" + icon3("next") + "</button>").join("");
-  return '<div class="gf-equal">' + card("Окупаемость", '<p class="gf-note">За всё время · аккаунты ' + s.known + " из " + s.total + h(coverage) + '</p><strong class="gf-big">' + h(top2) + "</strong>" + meter + pair2("Указанные вложения", s.known ? money(s.cost) : "Нет данных") + pair2("Начислено по учтённым вложениям", s.known ? money(s.earned) : "Нет данных") + pair2(s.earned >= s.cost ? "Сверх вложений" : "Осталось окупить", s.known ? money(Math.abs(s.earned - s.cost)) : "Нет данных")) + card("Денежный результат", '<p class="gf-note">За всё время · выплаты на карту минус известные затраты</p><strong class="gf-big">' + h(cash2(s.net)) + "</strong>" + pair2("На карту после комиссии", hasFinance ? money(payouts.withdrawnNetRub) : "Нет данных") + pair2("Вложения", s.known ? money(s.cost) : "Нет данных") + pair2("Отдельно в Steam", hasFinance ? usdMoney(payouts.withdrawnSteamUsd) : "Нет данных") + '<p class="gf-note">' + (s.partial ? "Расчёт неполный: укажите недостающие вложения. " : "") + "Остатки и Steam в рублёвый результат не входят.</p>") + "</div>" + card("Вложения по аккаунтам", listed || empty2("Импортируйте сессии, чтобы появились аккаунты."));
-}
-function mountCurve(holder, points, unit) {
-  const valid = points.filter((p) => p.value !== null);
-  if (!valid.length) {
-    holder.innerHTML = empty2("Нет данных об остатке за выбранный период.");
-    return;
-  }
-  const W = 600, H = 160, left2 = 8, right2 = 592, base = 144, peak = Math.max(1, ...valid.map((p) => p.value));
-  const coords3 = points.map((p, i) => ({ x: points.length === 1 ? 300 : left2 + i * (right2 - left2) / (points.length - 1), y: p.value === null ? null : base - Math.max(0, p.value) / peak * 128, p }));
-  const path = coords3.map((p, i) => p.y === null ? "" : (i === 0 || coords3[i - 1].y === null ? "M" : "L") + p.x.toFixed(2) + " " + p.y.toFixed(2)).join(" ");
-  const labels2 = [.../* @__PURE__ */ new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
-  const labelFormat = unit === "year" ? { year: "numeric" } : unit === "month" ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" };
-  const label = (p) => new Date(p.date.slice(0, 10)).toLocaleDateString("ru-RU", { ...labelFormat, timeZone: "UTC" });
-  holder.innerHTML = '<div class="gf-reading"><strong></strong><span></span></div><div class="gf-plot"><svg viewBox="0 0 ' + W + " " + H + '" aria-hidden="true" preserveAspectRatio="none">' + [16, 80, 144].map((y) => '<path class="gf-gridline" d="M8 ' + y + 'H592"/>').join("") + '<path class="gf-curve" d="' + path + '"/><line class="gf-cross" y1="8" y2="144"/><circle class="gf-dot" r="4"/></svg><input type="range" min="0" max="' + (points.length - 1) + '" value="' + (points.length - 1) + '" aria-label="Остаток минут по точкам графика"></div><div class="gf-scale">' + labels2.map((i) => "<span>" + h(label(points[i])) + "</span>").join("") + '</div><p class="gf-note">Расчёт на конец доступных ' + (unit === "month" ? "месяцев" : unit === "year" ? "лет" : "дней") + " с записями.</p>";
-  const slider = holder.querySelector("input"), dot = holder.querySelector(".gf-dot"), cross = holder.querySelector(".gf-cross");
-  function pick(i) {
-    const c = coords3[i], v = mins(c.p.value), d = formatDateTime2(c.p.date);
-    holder.querySelector(".gf-reading strong").textContent = v;
-    holder.querySelector(".gf-reading span").textContent = d;
-    slider.value = i;
-    slider.setAttribute("aria-valuetext", d + " · " + v);
-    cross.setAttribute("x1", c.x);
-    cross.setAttribute("x2", c.x);
-    dot.setAttribute("cx", c.x);
-    dot.setAttribute("cy", c.y ?? base);
-    dot.setAttribute("visibility", c.y === null ? "hidden" : "visible");
-  }
-  slider.addEventListener("input", () => pick(Number(slider.value)));
-  slider.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "mouse") {
-      const b = slider.getBoundingClientRect();
-      pick(Math.round(Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)) * (points.length - 1)));
-    }
-  });
-  pick(points.length - 1);
+  return '<details class="gf-line"><summary><span class="gf-identity">' + glyph(k) + "<span><b>" + h(k === "other" ? desc : label) + "</b><small>" + h(formatDateTime2(entry.date)) + (entry.manual ? " · вручную" : "") + '</small></span></span><span class="gf-date">' + h(formatDateTime2(entry.date)) + (entry.manual ? " · вручную" : "") + '</span><span class="gf-right"><b>' + h(v) + "</b><small>" + h(sub) + "</small></span>" + icon3("next") + '</summary><div class="gf-detail">' + detail + "</div></details>";
 }
 var localTimestamp = () => {
   const d = /* @__PURE__ */ new Date();
@@ -5026,9 +5216,9 @@ var localTimestamp = () => {
 function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAccounts, requestImport }) {
   const root = document.createElement("div");
   root.className = "gf";
-  root.innerHTML = '<div class="gf-nav"><div class="gf-tabs" role="group" aria-label="Разделы финансов">' + [["overview", "Обзор"], ["payouts", "Выплаты"], ["ledger", "Операции"], ["result", "Результат"]].map(([key2, title2]) => '<button type="button" data-gf-tab="' + key2 + '" aria-pressed="' + (key2 === "overview") + '">' + title2 + "</button>").join("") + '</div><button type="button" class="gf-primary" data-gf-action="add">' + icon3("plus") + ' Операция</button></div><div class="gf-notice" role="status" hidden></div><section class="gf-editor card" hidden></section><div class="gf-view"><section class="card gf-wallet"></section><div class="gf-period-slot"></div><div class="gf-body"></div></div>';
+  root.innerHTML = '<div class="gf-nav"><div class="gf-tabs" role="group" aria-label="Разделы финансов">' + [["overview", "Обзор"], ["ledger", "Операции"]].map(([key2, title2]) => '<button type="button" data-gf-tab="' + key2 + '" aria-pressed="' + (key2 === "overview") + '">' + title2 + "</button>").join("") + '</div></div><div class="gf-notice" role="status" hidden></div><section class="gf-editor card" hidden></section><div class="gf-view"><div class="gf-period-slot" hidden></div><div class="gf-body"></div></div><dialog class="g-dialog gf-sheet" aria-labelledby="gf-title"></dialog>';
   section2.prepend(root);
-  const $ = (selector) => root.querySelector(selector), editor = $(".gf-editor"), view = $(".gf-view"), body = $(".gf-body"), wallet = $(".gf-wallet"), slot = $(".gf-period-slot");
+  const $ = (selector) => root.querySelector(selector), editor = $(".gf-editor"), view = $(".gf-view"), body = $(".gf-body"), sheet2 = $(".gf-sheet"), slot = $(".gf-period-slot");
   const management = document.createElement("details");
   management.className = "gf-management";
   management.innerHTML = '<summary>Управление данными</summary><div class="gf-management-actions"><button type="button" class="button" data-gf-action="import">Импорт финансовых операций</button></div>';
@@ -5037,13 +5227,52 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
   management.append(clearConfirm);
   view.append(management);
   bindFinanceJournalEvents(body);
-  let tab = "overview", filter = "all", page2 = 0, lastMode2 = "", book = null;
+  bindFinanceJournalEvents(sheet2);
+  const choices = document.querySelector(".g-period .g-choices").cloneNode(true);
+  const picker = document.createElement("div");
+  picker.className = "g-period";
+  picker.setAttribute("role", "group");
+  picker.setAttribute("aria-label", "Период операций");
+  const tools = document.createElement("div"), typeFilter = document.createElement("select");
+  tools.className = "gf-tools";
+  typeFilter.className = "gf-filter";
+  typeFilter.setAttribute("aria-label", "Вид операции");
+  const options = [["all", "Все операции"], ["earned", "Начисления"], ["transfer", "Переводы на счёт"], ["card", "На карту"], ["steam", "Steam"], ["fees", "Комиссии"], ["fee", "Удержания"], ["refund", "Возвраты"], ["ambiguous", "Требуют проверки"], ["other", "Другие операции"]];
+  for (const [key2, label] of options) typeFilter.add(new Option(label, key2));
+  picker.append(choices);
+  tools.append(picker, typeFilter);
+  view.insertBefore(tools, body);
+  let mode = "all";
+  picker.onclick = (e) => {
+    const b = e.target.closest("[data-range]");
+    if (!b) return;
+    mode = b.dataset.range;
+    page2 = 0;
+    refresh();
+  };
+  function dismiss() {
+    if (sheet2.open) sheet2.close();
+    sheet2.replaceChildren();
+  }
+  function details(title2, content) {
+    sheet2.innerHTML = '<div class="g-dialog-head"><h2 id="gf-title">' + h(title2) + '</h2><button type="button" aria-label="Закрыть" data-gf-action="close">×</button></div>' + content;
+    sheet2.showModal();
+    sheet2.scrollTop = 0;
+  }
+  body.addEventListener("click", (e) => {
+    const summary = e.target.closest(".gf-line summary");
+    if (!summary || !matchMedia("(max-width:700px)").matches) return;
+    e.preventDefault();
+    details(summary.querySelector("b").textContent, note(summary.querySelector("small").textContent) + big(summary.querySelector(".gf-right b").textContent) + summary.nextElementSibling.innerHTML);
+  });
+  let tab = "overview", filter = "all", page2 = 0, book = null;
   const notice = (message) => {
     const el = $(".gf-notice");
     el.textContent = message;
     el.hidden = !message;
   };
   function closeEditor() {
+    dismiss();
     editor.hidden = true;
     editor.replaceChildren();
     view.hidden = false;
@@ -5062,58 +5291,38 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
     refresh();
   }
   function refresh() {
-    const hidden = privateMode(), mode = period();
-    if (mode !== lastMode2) {
-      page2 = 0;
-      lastMode2 = mode;
-    }
+    dismiss();
     root.querySelectorAll("[data-gf-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.gfTab === tab)));
-    $(".gf-primary").disabled = hidden;
+    choices.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === mode)));
+    management.hidden = tab !== "ledger";
+    tools.hidden = tab !== "ledger";
     const clear = management.querySelector("#clearFinanceData");
     if (clear) clear.disabled = !state.finance.length;
     const count2 = management.querySelector("#clearFinanceCount");
     if (count2) count2.textContent = fmt5(state.finance.length);
-    if (hidden) {
-      closeEditor();
-      notice("");
-      book = null;
-      wallet.hidden = tab !== "overview";
-      wallet.innerHTML = walletMarkup({}, true);
-      slot.hidden = tab === "result";
-      body.innerHTML = tab === "overview" ? '<div class="gf-split">' + card("Остаток минут", empty2("Финансовые показатели скрыты")) + card("Выплаты", '<div class="gf-payout-tiles">' + payoutTiles({}, true) + "</div>") + "</div>" + card("Последние операции", empty2("Финансовые показатели скрыты")) : card(tab === "result" ? "Финансовый результат скрыт" : tab === "payouts" ? "Выплаты" : "Журнал операций", empty2("Финансовые показатели скрыты"));
-      return;
-    }
     book = buildFinanceLedger(state.sessions, state.finance);
-    const selected = financePeriod(book, state.finance, mode), p = selected.payouts;
-    wallet.hidden = tab !== "overview";
-    wallet.innerHTML = tab === "overview" ? walletMarkup(book) : "";
-    slot.hidden = tab === "result";
-    if (tab === "result") {
-      const accounts = buildAccountRows(state.sessions, "all", /* @__PURE__ */ new Date(), state.accountCosts);
-      body.innerHTML = resultMarkup(accounts, buildPayoutSummary(book.confirmed), book.confirmed.some((r) => financeKind(r) !== "snapshot"));
+    if (tab === "overview") {
+      body.innerHTML = overview2(book);
       return;
     }
-    const issues = book.issues.length ? '<p class="gf-note gf-warning" role="status">Записей для сверки: ' + new Set(book.issues.map((x) => x.id)).size + ". Фактические остатки из RG не заменяются расчётом.</p>" : "";
-    const main = tab === "overview" ? '<div class="gf-split">' + card("Остаток минут", '<div class="gf-chart"></div>') + card("Выплаты", '<div class="gf-payout-tiles">' + payoutTiles(p, false) + "</div>" + button("payouts", "Подробнее о выплатах " + icon3("next"))) + "</div>" : tab === "payouts" ? payoutMarkup(selected) : "";
-    const list = ledgerPage(selected.rows, tab, filter, page2);
+    const selected = financePeriod(book, state.finance, mode);
+    const list = journalPage(selected.rows, filter, page2);
     page2 = list.page;
-    const title2 = tab === "overview" ? "Последние операции" : tab === "payouts" ? "История выплат" : "Журнал операций";
-    const tools = tab === "overview" ? button("ledger", "Все операции " + icon3("next")) : tab === "ledger" ? '<select class="gf-filter" aria-label="Вид операции">' + [["all", "Все операции"], ["earned", "Начисления"], ["transfer", "Переводы на счёт"], ["card", "На карту"], ["steam", "Steam"], ["fees", "Комиссии"], ["ambiguous", "Требуют проверки"], ["other", "Другие операции"]].map(([k, v]) => '<option value="' + k + '"' + (k === filter ? " selected" : "") + ">" + v + "</option>").join("") + "</select>" : "";
+    typeFilter.value = filter;
     const pages = list.last ? '<div class="gf-pages"><button type="button" data-gf-action="prev" aria-label="Предыдущая страница" ' + (!page2 ? "disabled" : "") + '>‹</button><span aria-live="polite">' + (page2 * list.size + 1) + "–" + Math.min((page2 + 1) * list.size, list.total) + " из " + list.total + '</span><button type="button" data-gf-action="next" aria-label="Следующая страница" ' + (page2 === list.last ? "disabled" : "") + ">›</button></div>" : "";
-    body.innerHTML = issues + main + '<section class="card gf-box gf-log"><div class="gf-head"><h2>' + title2 + "</h2>" + tools + "</div>" + (list.visible.length ? list.visible.map((r) => operationMarkup(r, false, filter === "fees")).join("") : empty2("За выбранный период операций нет.")) + pages + "</section>";
-    if (tab === "overview") mountCurve(body.querySelector(".gf-chart"), selected.points, selected.unit);
+    body.innerHTML = '<section class="card gf-log" aria-label="Журнал операций">' + (list.visible.length ? '<div class="gf-columns"><span>Операция</span><span>Дата и время</span><span>Сумма</span></div>' + list.visible.map((r) => operationMarkup(r, filter === "fees")).join("") : empty2("За выбранный период операций нет.")) + pages + "</section>" + note("Начисления доступны в фильтре журнала. Ручная запись хранится локально и не перемещает деньги в RentalGames.");
   }
-  function startEditor(kind = "card", row = null) {
-    if (privateMode()) return;
+  function startEditor(kind = "card", row2 = null) {
+    dismiss();
     notice("");
     editor.hidden = false;
     view.hidden = true;
-    const actual = row && !isManual(row), snapshot = kind === "snapshot";
-    const title2 = snapshot ? "Сверка минут" : row ? "Редактировать операцию" : "Записать операцию";
-    const time3 = row ? row.timestamp.replace(" ", "T") : localTimestamp();
-    editor.innerHTML = "<h2>" + title2 + '</h2><p class="gf-note">' + (snapshot ? "Снимок используется только для сравнения. Расчётный баланс не изменится." : actual ? "Изменяйте только фактические данные из отчёта RG." : "Локальная запись. Деньги и минуты в RentalGames не перемещаются. Не дублируйте операцию при следующем импорте.") + '</p><form class="gf-form"><div class="gf-fields">' + (actual ? '<label>Описание RG<input name="description" required maxlength="500" value="' + h(row.description) + '"></label>' : !snapshot ? '<label>Операция<select name="kind">' + ["card", "steam", "transfer", "fee", "refund"].map((k) => '<option value="' + k + '"' + (k === kind ? " selected" : "") + ">" + operationLabels[k] + "</option>").join("") + "</select></label>" : "") + '<label>Дата и время<input name="timestamp" type="datetime-local" step="1" required ' + (snapshot ? "readonly " : "") + 'value="' + h(time3) + '" max="' + localTimestamp() + '"></label>' + (actual ? ["balanceBeforeRaw", "quantityRaw", "balanceAfterRaw", "amountRaw"].map((key2, i) => "<label>" + ["Баланс до", "Количество", "Баланс после", "Сумма"][i] + '<input name="' + key2 + '" value="' + h(row[key2] || "-") + '" maxlength="80" required></label>').join("") : '<label class="gf-amount-field"><span></span><input name="amount" inputmode="decimal" maxlength="14" placeholder="0,00" value="' + h(row?.amount ?? "") + '"></label><label class="gf-quantity-field"><span></span><input name="quantity" inputmode="decimal" maxlength="14" placeholder="0" value="' + h(row?.quantity ?? "") + '"></label>') + '</div><div class="gf-preview" aria-live="polite"></div><p class="gf-error" role="alert"></p><div class="gf-submit">' + button("cancel", "Отмена") + '<button type="submit" class="gf-primary">' + (snapshot ? "Сохранить снимок" : "Сохранить") + "</button></div></form>";
+    const actual = row2 && !isManual(row2), snapshot = kind === "snapshot";
+    const title2 = snapshot ? "Сверка минут" : "Редактировать операцию";
+    const time3 = row2 ? row2.timestamp.replace(" ", "T") : localTimestamp();
+    editor.innerHTML = "<h2>" + title2 + '</h2><p class="gf-note">' + (snapshot ? "Снимок используется только для сравнения. Расчётный баланс не изменится." : actual ? "Изменяйте только фактические данные из отчёта RG." : "Локальная запись. Деньги и минуты в RentalGames не перемещаются. Не дублируйте операцию при следующем импорте.") + '</p><form class="gf-form"><div class="gf-fields">' + (actual ? '<label>Описание RG<input name="description" required maxlength="500" value="' + h(row2.description) + '"></label>' : !snapshot ? '<label>Операция<select name="kind">' + ["card", "steam", "transfer", "fee", "refund"].map((k) => '<option value="' + k + '"' + (k === kind ? " selected" : "") + ">" + operationLabels[k] + "</option>").join("") + "</select></label>" : "") + '<label>Дата и время<input name="timestamp" type="datetime-local" step="1" required ' + (snapshot ? "readonly " : "") + 'value="' + h(time3) + '" max="' + localTimestamp() + '"></label>' + (actual ? ["balanceBeforeRaw", "quantityRaw", "balanceAfterRaw", "amountRaw"].map((key2, i) => "<label>" + ["Баланс до", "Количество", "Баланс после", "Сумма"][i] + '<input name="' + key2 + '" value="' + h(row2[key2] || "-") + '" maxlength="80" required></label>').join("") : '<label class="gf-amount-field"><span></span><input name="amount" inputmode="decimal" maxlength="14" placeholder="0,00" value="' + h(row2?.amount ?? "") + '"></label><label class="gf-quantity-field"><span></span><input name="quantity" inputmode="decimal" maxlength="14" placeholder="0" value="' + h(row2?.quantity ?? "") + '"></label>') + '</div><div class="gf-preview" aria-live="polite"></div><p class="gf-error" role="alert"></p><div class="gf-submit">' + button("cancel", "Отмена") + '<button type="submit" class="gf-primary">' + (snapshot ? "Сохранить снимок" : "Сохранить") + "</button></div></form>";
     const form = editor.querySelector("form"), fields = form.elements, preview = editor.querySelector(".gf-preview"), error2 = editor.querySelector(".gf-error"), submit = form.querySelector("[type=submit]");
-    const id = row?.id || "gf-manual-" + crypto.randomUUID();
+    const id = row2?.id || "gf-manual-" + crypto.randomUUID();
     let activeKind = fields.kind?.value;
     function candidate() {
       const type = snapshot ? "snapshot" : fields.kind?.value || kind;
@@ -5121,7 +5330,7 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
         const values = [fields.timestamp.value.replace("T", " "), fields.description.value, fields.balanceBeforeRaw.value, fields.quantityRaw.value, fields.balanceAfterRaw.value, fields.amountRaw.value];
         if (values.some((v) => /[|\r\n\t]/.test(v))) return { error: "Недопустимый разделитель в поле." };
         const p = parseFinance3(values.join(" | "));
-        return p.errors.length || p.records.length !== 1 ? { error: "Проверьте дату и значения полей." } : { row: { ...row, ...p.records[0], id } };
+        return p.errors.length || p.records.length !== 1 ? { error: "Проверьте дату и значения полей." } : { row: { ...row2, ...p.records[0], id } };
       }
       if (fields.kind && type !== activeKind) {
         fields.amount.value = "";
@@ -5142,7 +5351,7 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
         error2.textContent = c.error;
         return null;
       }
-      if (row && !state.finance.some((x) => x.id === row.id && financeKey3(x) === financeKey3(row))) {
+      if (row2 && !state.finance.some((x) => x.id === row2.id && financeKey3(x) === financeKey3(row2))) {
         error2.textContent = "Операция изменилась в другой вкладке. Откройте её заново.";
         return null;
       }
@@ -5150,7 +5359,7 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
         error2.textContent = "Похожая операция уже существует в журнале. Проверьте дубликаты.";
         return null;
       }
-      const next = row ? state.finance.map((x) => x.id === id ? c.row : x) : [...state.finance, c.row], base = buildFinanceLedger(state.sessions, state.finance), trial = buildFinanceLedger(state.sessions, next);
+      const next = row2 ? state.finance.map((x) => x.id === id ? c.row : x) : [...state.finance, c.row], base = buildFinanceLedger(state.sessions, state.finance), trial = buildFinanceLedger(state.sessions, next);
       const previousInvalid = new Set(base.invalid.map((x) => x.id)), bad = trial.invalid.find((x) => x.id === id || !previousInvalid.has(x.id));
       if (bad) {
         error2.textContent = bad.message + (bad.id !== id ? " Последующая ручная операция станет некорректной." : "");
@@ -5181,12 +5390,11 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
     validate();
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (privateMode()) return;
       const saved = await withStorageLock(async () => {
-        if (privateMode() || isStorageBlocked() || !await verifyRevision()) return false;
+        if (isStorageBlocked() || !await verifyRevision()) return false;
         const next = validate();
         if (!next) return false;
-        if (row) {
+        if (row2) {
           const rev = state.revision;
           try {
             await saveImportSnapshot("before-finance-edit");
@@ -5196,20 +5404,20 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
           }
           if (state.revision !== rev || !await verifyRevision()) return false;
         }
-        return saveHistoryChange("finance", next, { kind: row ? "edit" : snapshot ? "snap" : "manual", type: snapshot ? "Сверка минут" : "Финансы" });
+        return saveHistoryChange("finance", next, { kind: row2 ? "edit" : snapshot ? "snap" : "manual", type: snapshot ? "Сверка минут" : "Финансы" });
       });
       if (!saved) return;
       selectTab(snapshot ? "overview" : "ledger");
       if (!snapshot) {
         const savedRow = state.finance.find((x) => x.id === id);
-        if (!inFinancePeriod(savedRow.timestamp, core_default.getPeriodRange(period()))) setPeriod("all");
-        const selected = financePeriod(buildFinanceLedger(state.sessions, state.finance), state.finance, period());
-        const index = selected.rows.slice().reverse().findIndex((x) => x.row?.id === id);
+        if (!inFinancePeriod(savedRow.timestamp, core_default.getPeriodRange(mode))) mode = "all";
+        const selected = financePeriod(buildFinanceLedger(state.sessions, state.finance), state.finance, mode);
+        const index = selected.rows.filter((r) => r.kind !== "earned").reverse().findIndex((x) => x.row?.id === id);
         page2 = Math.max(0, Math.floor(index / 7));
       }
       emitDataChanged();
-      notice(snapshot ? "Снимок сохранён. Баланс не изменился." : row ? "Изменения сохранены." : "Операция записана.");
-      if (row) {
+      notice(snapshot ? "Снимок сохранён. Баланс не изменился." : row2 ? "Изменения сохранены." : "Операция записана.");
+      if (row2) {
         showToast("Операция изменена", "Отменить", async () => {
           const result = await applyHistoryAction(saved.id);
           emitDataChanged();
@@ -5232,16 +5440,29 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
       return;
     }
     if (b.dataset.gfEdit) {
-      const row = state.finance.find((r) => String(r.id) === b.dataset.gfEdit);
-      if (row) startEditor(financeKind(row), row);
+      const row2 = state.finance.find((r) => String(r.id) === b.dataset.gfEdit);
+      if (row2) startEditor(financeKind(row2), row2);
       return;
     }
-    switch (b.dataset.gfAction) {
+    const action3 = b.dataset.gfAction;
+    if (action3 === "close") {
+      dismiss();
+      return;
+    }
+    if (action3 === "balance") return details("Подробнее о балансе", balanceDetails(book));
+    if (action3 === "card" || action3 === "steam") return details(action3 === "card" ? "Получено на карту" : "Зачислено в Steam", payoutDetails(book, action3));
+    if (action3 === "reconcile") return details("Сверка данных", reconcileDetails(book));
+    if (["card-log", "steam-log", "review"].includes(action3)) {
+      filter = action3 === "review" ? "ambiguous" : action3.split("-")[0];
+      mode = "all";
+      page2 = 0;
+      selectTab("ledger", false);
+      window.scrollTo(0, 0);
+      return;
+    }
+    switch (action3) {
       case "import":
         openImport();
-        break;
-      case "add":
-        startEditor();
         break;
       case "snapshot":
         startEditor("snapshot");
@@ -5249,12 +5470,6 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
       case "cancel":
         closeEditor();
         refresh();
-        break;
-      case "ledger":
-        selectTab("ledger");
-        break;
-      case "payouts":
-        selectTab("payouts");
         break;
       case "prev":
         page2--;
@@ -5268,17 +5483,14 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
         break;
     }
   });
-  root.addEventListener("change", (e) => {
-    if (e.target.matches(".gf-filter")) {
-      filter = e.target.value;
-      page2 = 0;
-      refresh();
-      body.querySelector(".gf-filter")?.focus();
-    }
+  typeFilter.addEventListener("change", () => {
+    filter = typeFilter.value;
+    page2 = 0;
+    refresh();
   });
   return { refresh, slot, openImport, showLedger() {
+    mode = "all";
     selectTab("ledger");
-    setPeriod("all");
   }, leave: () => {
     closeEditor();
     notice("");
@@ -5286,11 +5498,11 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
 }
 
 // views/graphite-sessions.js?v=7
-var { parseDateTime: parseDateTime7, formatDateTime: formatDateTime3, sessionRecordError: sessionRecordError2, sessionKey: sessionKey2, RUB_PER_MINUTE: RUB_PER_MINUTE7, dayKey: dayKey5, MAX_SESSION_MINUTES } = core_default;
+var { parseDateTime: parseDateTime7, formatDateTime: formatDateTime3, sessionRecordError: sessionRecordError2, sessionKey: sessionKey3, RUB_PER_MINUTE: RUB_PER_MINUTE7, dayKey: dayKey5, MAX_SESSION_MINUTES } = core_default;
 var SESSION_PAGE_SIZE = 8;
 var n = (x) => Number(x).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
-var mins2 = (x, masked) => masked ? "••••" : n(x);
-var income = (x, masked) => masked ? "•••• ₽" : (x * RUB_PER_MINUTE7).toLocaleString("ru-RU", { style: "currency", currency: "RUB" });
+var mins2 = (x) => n(x);
+var income = (x) => (x * RUB_PER_MINUTE7).toLocaleString("ru-RU", { style: "currency", currency: "RUB" });
 var shortMonths = "янв фев мар апр мая июн июл авг сен окт ноя дек".split(" ");
 var paths2 = { left: "m15 6-6 6 6 6", right: "m9 6 6 6-6 6", down: "m6 9 6 6 6-6", search: "M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm6-2 5 5", close: "m6 6 12 12M18 6 6 18", edit: "m4 16 12-12 4 4L8 20H4Z", trash: "M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7" };
 var icon4 = (k) => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths2[k] + '"/></svg>';
@@ -5299,8 +5511,8 @@ var pad = (n2) => String(n2).padStart(2, "0");
 var time = (d) => [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(":");
 function sessionJournal(rows, { query: query2 = "", account = null } = {}) {
   const terms = fold(query2).split(" ").filter(Boolean);
-  const source = account ? sessionsForExactAccount(rows, account) : rows;
-  const filtered = source.filter((r) => {
+  const source2 = account ? sessionsForExactAccount(rows, account) : rows;
+  const filtered = source2.filter((r) => {
     const index = fold(r.account + " " + r.game);
     return terms.every((t) => index.includes(t));
   }).map((r, i) => ({ r, i, date: parseDateTime7(r.startedAt) })).sort((a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity) || a.i - b.i).map((x) => x.r);
@@ -5326,31 +5538,31 @@ function editSessionRecord(old, fields, rows) {
   const next = { ...old, startedAt: date3 + " " + (clock.length === 5 ? clock + ":00" : clock), duration: Number(fields.minutes), account: String(fields.account || "").trim(), game: String(fields.game || "").trim() };
   const error2 = sessionRecordError2(next);
   if (error2) return { error: error2 };
-  if (sessionKey2(next) !== sessionKey2(old) && rows.some((r) => r.id !== old.id && sessionKey2(r) === sessionKey2(next))) return { error: "Такая сессия уже существует. Проверьте данные." };
+  if (sessionKey3(next) !== sessionKey3(old) && rows.some((r) => r.id !== old.id && sessionKey3(r) === sessionKey3(next))) return { error: "Такая сессия уже существует. Проверьте данные." };
   return { next };
 }
 var prop = (label, value) => "<span><small>" + escapeHtml(label) + "</small>" + escapeHtml(value) + "</span>";
 var action = (key2, label, glyph2 = "") => '<button type="button" data-ss-act="' + key2 + '">' + (glyph2 ? icon4(glyph2) : "") + escapeHtml(label) + "</button>";
-function sessionDetailMarkup(r, mode = "", masked = false) {
+function sessionDetailMarkup(r, mode = "") {
   if (mode === "delete") return '<div class="ss-detail"><strong>Удалить эту сессию?</strong><div class="ss-actions">' + action("cancel", "Отмена") + action("confirm", "Удалить сессию") + "</div></div>";
   const d = parseDateTime7(r.startedAt);
-  if (mode === "edit" && !masked && d) return '<form class="ss-detail ss-edit"><div class="ss-form"><label>Аккаунт<input name="account" required value="' + escapeHtml(r.account) + '"></label><label>Игра<input name="game" required value="' + escapeHtml(r.game) + '"></label><label>Дата<input name="date" type="date" required value="' + dayKey5(d) + '"></label><label>Начало<input name="time" type="time" step="1" required value="' + time(d) + '"></label><label>Начислено минут<input name="minutes" type="number" step="any" min="0.000000001" max="' + MAX_SESSION_MINUTES + '" required value="' + escapeHtml(r.duration) + '"></label></div><div class="ss-error" role="alert"></div><div class="ss-actions"><button type="submit" class="ss-main">Сохранить</button>' + action("cancel", "Отмена") + "</div></form>";
-  return '<div class="ss-detail"><div class="ss-info">' + prop("Начало", formatDateTime3(r.startedAt, true)) + prop("Начислено минут", mins2(r.duration, masked)) + prop("Доход", income(r.duration, masked)) + '</div><div class="ss-actions"><button type="button" data-account-link="' + escapeHtml(r.account) + '">Открыть аккаунт</button>' + (!masked ? action("edit", "Редактировать", "edit") : "") + action("delete", "Удалить", "trash") + "</div></div>";
+  if (mode === "edit" && d) return '<form class="ss-detail ss-edit"><div class="ss-form"><label>Аккаунт<input name="account" required value="' + escapeHtml(r.account) + '"></label><label>Игра<input name="game" required value="' + escapeHtml(r.game) + '"></label><label>Дата<input name="date" type="date" required value="' + dayKey5(d) + '"></label><label>Начало<input name="time" type="time" step="1" required value="' + time(d) + '"></label><label>Начислено минут<input name="minutes" type="number" step="any" min="0.000000001" max="' + MAX_SESSION_MINUTES + '" required value="' + escapeHtml(r.duration) + '"></label></div><div class="ss-error" role="alert"></div><div class="ss-actions"><button type="submit" class="ss-main">Сохранить</button>' + action("cancel", "Отмена") + "</div></form>";
+  return '<div class="ss-detail"><div class="ss-info">' + prop("Начало", formatDateTime3(r.startedAt, true)) + prop("Начислено минут", mins2(r.duration)) + prop("Доход", income(r.duration)) + '</div><div class="ss-actions"><button type="button" data-account-link="' + escapeHtml(r.account) + '">Открыть аккаунт</button>' + action("edit", "Редактировать", "edit") + action("delete", "Удалить", "trash") + "</div></div>";
 }
-function sessionRowMarkup(r, selected = null, mode = "", masked = false) {
+function sessionRowMarkup(r, selected = null, mode = "") {
   const d = parseDateTime7(r.startedAt), open2 = selected === String(r.id);
-  return '<div class="ss-item"><button type="button" class="ss-grid ss-entry" aria-expanded="' + open2 + '" data-ss-id="' + escapeHtml(r.id) + '"><span>' + (d ? d.getDate() + " " + shortMonths[d.getMonth()] : "Без даты") + "<small>" + (d ? time(d).slice(0, 5) : "—") + '</small></span><span class="ss-game">' + escapeHtml(r.game) + '<small class="ss-compact">' + escapeHtml(r.account) + '</small></span><span class="ss-wide">' + escapeHtml(r.account) + '</span><span class="ss-wide ss-right">' + mins2(r.duration, masked) + '</span><span class="ss-right ss-amount">' + income(r.duration, masked) + '<small class="ss-compact">' + mins2(r.duration, masked) + ' мин</small></span><span class="ss-chevron">' + icon4("right") + "</span></button>" + (open2 ? sessionDetailMarkup(r, mode, masked) : "") + "</div>";
+  return '<div class="ss-item"><button type="button" class="ss-grid ss-entry" aria-expanded="' + open2 + '" data-ss-id="' + escapeHtml(r.id) + '"><span>' + (d ? d.getDate() + " " + shortMonths[d.getMonth()] : "Без даты") + "<small>" + (d ? time(d).slice(0, 5) : "—") + '</small></span><span class="ss-game">' + escapeHtml(r.game) + '<small class="ss-compact">' + escapeHtml(r.account) + '</small></span><span class="ss-wide">' + escapeHtml(r.account) + '</span><span class="ss-wide ss-right">' + mins2(r.duration) + '</span><span class="ss-right ss-amount">' + income(r.duration) + '<small class="ss-compact">' + mins2(r.duration) + ' мин</small></span><span class="ss-chevron">' + icon4("right") + "</span></button>" + (open2 ? sessionDetailMarkup(r, mode) : "") + "</div>";
 }
 function pager(key2, p) {
   if (p.pages <= 1) return "";
   const arrow3 = (page2, label, glyph2) => '<button type="button" data-ss-step="' + page2 + '" aria-label="' + label + '"' + (page2 < 0 || page2 >= p.pages ? " disabled" : "") + ">" + icon4(glyph2) + "</button>";
   return '<div class="ss-pages" data-ss-pages="' + key2 + '"><span>' + n(p.first) + "–" + n(p.last) + " из " + n(p.total) + "</span><div>" + arrow3(p.page - 1, "Новые сессии", "left") + '<select aria-label="Страница сессий">' + Array.from({ length: p.pages }, (_, i) => '<option value="' + i + '"' + (i === p.page ? " selected" : "") + ">" + (i + 1) + " / " + p.pages + "</option>").join("") + "</select>" + arrow3(p.page + 1, "Предыдущие сессии", "right") + "</div></div>";
 }
-function sessionMonthMarkup(g, expanded, page2, selected, mode, masked) {
+function sessionMonthMarkup(g, expanded, page2, selected, mode) {
   const metric = (label, value, extra = "") => '<span class="ss-metric ' + extra + '"><small>' + label + "</small>" + value + "</span>";
   if (!g.sessions.length) return '<article class="ss-month"><button class="ss-month-head ss-no-month" disabled type="button"><span class="ss-title">' + escapeHtml(g.label) + '</span><span class="ss-no-label">Нет сессий</span></button></article>';
   const p = sessionPage(g.sessions, page2);
-  return '<article class="ss-month" aria-label="' + escapeHtml(g.label) + '"><button class="ss-month-head" type="button" aria-expanded="' + expanded + '" data-ss-key="' + g.key + '"><span class="ss-title">' + escapeHtml(g.label) + "</span>" + metric("Сессии", n(g.sessions.length)) + metric("Минуты", mins2(g.minutes, masked)) + metric("Доход", income(g.minutes, masked), "ss-money") + '<span class="ss-head-chev">' + icon4("down") + "</span></button>" + (expanded ? '<div class="ss-grid ss-labels"><span>Начало</span><span>Игра</span><span>Аккаунт</span><span class="ss-right">Минуты</span><span class="ss-right">Доход</span></div>' + p.rows.map((r) => sessionRowMarkup(r, selected, mode, masked)).join("") + pager(g.key, { ...p, total: g.sessions.length }) : "") + "</article>";
+  return '<article class="ss-month" aria-label="' + escapeHtml(g.label) + '"><button class="ss-month-head" type="button" aria-expanded="' + expanded + '" data-ss-key="' + g.key + '"><span class="ss-title">' + escapeHtml(g.label) + "</span>" + metric("Сессии", n(g.sessions.length)) + metric("Минуты", mins2(g.minutes)) + metric("Доход", income(g.minutes), "ss-money") + '<span class="ss-head-chev">' + icon4("down") + "</span></button>" + (expanded ? '<div class="ss-grid ss-labels"><span>Начало</span><span>Игра</span><span>Аккаунт</span><span class="ss-right">Минуты</span><span class="ss-right">Доход</span></div>' + p.rows.map((r) => sessionRowMarkup(r, selected, mode)).join("") + pager(g.key, { ...p, total: g.sessions.length }) : "") + "</article>";
 }
 function mountGraphiteSessions(section2, { requestImport } = {}) {
   const danger = section2.querySelector(".session-danger-zone");
@@ -5370,10 +5582,6 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
   const inYear = () => journalYear(journal, year, find.value);
   const populated = () => inYear().filter((g) => g.sessions.length);
   function refresh() {
-    const masked = privateMode();
-    if (masked) {
-      if (mode === "edit") clearSelection();
-    }
     const previousYear = year;
     journal = sessionJournal(state.sessions, { query: find.value, account: scope });
     if (!journal.years.includes(year)) year = journal.years[0] || "";
@@ -5390,9 +5598,9 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
       if (!valid.has(key2)) expanded.delete(key2);
       else expanded.set(key2, sessionPage(g.sessions, p).page);
     }
-    const row = state.sessions.find((r) => String(r.id) === selected);
-    if (!row || !groups.some((g) => expanded.has(g.key) && sessionPage(g.sessions, expanded.get(g.key)).rows.includes(row))) clearSelection();
-    if (mode === "edit" && row !== editing) clearSelection();
+    const row2 = state.sessions.find((r) => String(r.id) === selected);
+    if (!row2 || !groups.some((g) => expanded.has(g.key) && sessionPage(g.sessions, expanded.get(g.key)).rows.includes(row2))) clearSelection();
+    if (mode === "edit" && row2 !== editing) clearSelection();
     picker.innerHTML = journal.years.map((y) => '<option value="' + y + '"' + (y === year ? " selected" : "") + ">" + (y === "no-date" ? "Без даты" : y) + "</option>").join("");
     $(".ss-years").hidden = !journal.years.length;
     $(".ss-older").disabled = journal.years.indexOf(year) >= journal.years.length - 1;
@@ -5404,27 +5612,27 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
     $(".ss-collapse").textContent = expanded.size ? "Свернуть все" : "Раскрыть все";
     $(".ss-scope").hidden = !scope;
     $(".ss-scope").innerHTML = scope ? "Аккаунт: " + escapeHtml(scopeName) + " " + action("clear-scope", "Сбросить") : "";
-    list.innerHTML = count2 ? groups.map((g) => sessionMonthMarkup(g, expanded.has(g.key), expanded.get(g.key), selected, mode, masked)).join("") : '<div class="ss-empty"><strong>' + (state.sessions.length ? "Сессий не найдено" : "Пока нет сессий") + "</strong><span>" + (state.sessions.length ? "Проверьте логин или название игры" : "Импортируйте подробный отчёт RentalGames.") + "</span>" + (state.sessions.length ? action("reset", "Сбросить поиск") : action("import", "Импорт сессий")) + "</div>";
+    list.innerHTML = count2 ? groups.map((g) => sessionMonthMarkup(g, expanded.has(g.key), expanded.get(g.key), selected, mode)).join("") : '<div class="ss-empty"><strong>' + (state.sessions.length ? "Сессий не найдено" : "Пока нет сессий") + "</strong><span>" + (state.sessions.length ? "Проверьте логин или название игры" : "Импортируйте подробный отчёт RentalGames.") + "</span>" + (state.sessions.length ? action("reset", "Сбросить поиск") : action("import", "Импорт сессий")) + "</div>";
     $('.ss-bottom [data-ss-act="csv"]').disabled = !count2;
     $('.ss-bottom [data-ss-act="import"]').hidden = !state.sessions.length;
   }
   function focusData(key2, value) {
     [...list.querySelectorAll("[data-" + key2 + "]")].find((el) => el.getAttribute("data-" + key2) === value)?.focus({ preventScroll: true });
   }
-  function search() {
+  function search2() {
     reset = true;
     refresh();
   }
-  function reveal2(row) {
-    const group = journal.groups.find((g) => g.sessions.some((r) => r.id === row.id));
-    if (!group) return false;
-    const targetYear = group.key === "no-date" ? "no-date" : group.key.slice(0, 4);
+  function reveal(row2) {
+    const group2 = journal.groups.find((g) => g.sessions.some((r) => r.id === row2.id));
+    if (!group2) return false;
+    const targetYear = group2.key === "no-date" ? "no-date" : group2.key.slice(0, 4);
     if (year !== targetYear) {
       year = targetYear;
       expanded.clear();
     }
-    expanded.set(group.key, Math.floor(group.sessions.findIndex((r) => r.id === row.id) / SESSION_PAGE_SIZE));
-    selected = String(row.id);
+    expanded.set(group2.key, Math.floor(group2.sessions.findIndex((r) => r.id === row2.id) / SESSION_PAGE_SIZE));
+    selected = String(row2.id);
     mode = "";
     editing = null;
     refresh();
@@ -5487,26 +5695,26 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
     }
     clearSelection();
     emitDataChanged();
-    const shown = next && reveal2(next);
+    const shown = next && reveal(next);
     const message = (next ? shown ? "Сессия изменена" : "Сессия изменена и больше не подходит под поиск" : "Сессия удалена") + (changed.logged ? "" : " · журнал изменений не сохранён");
     showToast(message, "Отменить", async () => {
       const result = await applyHistoryAction(changed.id);
       emitDataChanged();
-      if (!result.error && section2.classList.contains("active")) reveal2(old);
+      if (!result.error && section2.classList.contains("active")) reveal(old);
       showToast(result.error || "Сессия восстановлена", void 0, void 0, result.error ? "warning" : "success");
     });
     if (!next || !shown) document.querySelector("#toast button")?.focus({ preventScroll: true });
   }
-  find.addEventListener("input", search);
+  find.addEventListener("input", search2);
   find.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       find.value = "";
-      search();
+      search2();
     }
   });
   $(".ss-clear").onclick = () => {
     find.value = "";
-    search();
+    search2();
     find.focus();
   };
   picker.onchange = () => chooseYear(picker.value);
@@ -5526,7 +5734,7 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
   root.addEventListener("submit", (e) => {
     if (!e.target.matches(".ss-edit")) return;
     e.preventDefault();
-    if (privateMode() || !editing || busy) return;
+    if (!editing || busy) return;
     const r = editSessionRecord(editing, Object.fromEntries(new FormData(e.target)), state.sessions);
     if (r.error) {
       e.target.querySelector(".ss-error").textContent = r.error;
@@ -5585,7 +5793,7 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
       change(null, r);
       return;
     }
-    if (ssAct === "edit" && !privateMode()) {
+    if (ssAct === "edit") {
       mode = "edit";
       editing = r;
     } else if (ssAct === "delete") {
@@ -5616,7 +5824,7 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
     reset = true;
     renderSessions();
     const newest = rows.slice().sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))[0];
-    if (newest && reveal2(newest)) {
+    if (newest && reveal(newest)) {
       [...list.querySelectorAll("[data-ss-id]")].find((el) => el.dataset.ssId === String(newest.id))?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }
   }, leave() {
@@ -5632,13 +5840,13 @@ var fmt6 = (n2) => Number(n2).toLocaleString("ru-RU", { maximumFractionDigits: 2
 var count = (n2) => fmt6(n2) + " " + pluralRu(n2, ["запись", "записи", "записей"]);
 var date2 = (d) => new Date(d).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
 var time2 = (d) => new Date(d).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-var mins3 = (n2) => privateMode() ? "•••• мин." : fmt6(n2) + " мин.";
+var mins3 = (n2) => fmt6(n2) + " мин.";
 var pair3 = (label, value) => '<div class="hx-pair"><span>' + escapeHtml(label) + "</span><strong>" + escapeHtml(value) + "</strong></div>";
 var title = { import: "Импорт", edit: "Изменение записи", delete: "Удаление", restore: "Восстановление", undo: "Отмена изменения", rollback: "Отмена импорта", cost: "Изменение стоимости", snap: "Сверка минут", manual: "Ручная операция" };
 var costText = (v) => v == null ? "Не указано" : money(v);
-function recordDetails(row, field, prefix = "") {
-  if (field === "sessions") return pair3(prefix + "Начало", row.startedAt) + pair3(prefix + "Аккаунт", row.account) + pair3(prefix + "Игра", row.game) + pair3(prefix + "Длительность", mins3(row.duration));
-  return pair3(prefix + "Дата операции", row.timestamp) + pair3(prefix + "Описание", privateMode() ? "Скрыто" : row.description) + pair3(prefix + "Количество", privateMode() ? "••••" : row.quantityRaw) + pair3(prefix + "Сумма", privateMode() ? "••••" : row.amountRaw) + pair3(prefix + "Баланс после", privateMode() ? "••••" : row.balanceAfterRaw);
+function recordDetails(row2, field, prefix = "") {
+  if (field === "sessions") return pair3(prefix + "Начало", row2.startedAt) + pair3(prefix + "Аккаунт", row2.account) + pair3(prefix + "Игра", row2.game) + pair3(prefix + "Длительность", mins3(row2.duration));
+  return pair3(prefix + "Дата операции", row2.timestamp) + pair3(prefix + "Описание", row2.description) + pair3(prefix + "Количество", row2.quantityRaw) + pair3(prefix + "Сумма", row2.amountRaw) + pair3(prefix + "Баланс после", row2.balanceAfterRaw);
 }
 function dayLabel(at) {
   const today = /* @__PURE__ */ new Date(), yesterday = new Date(today);
@@ -5656,8 +5864,8 @@ function rowInfo(e, tab) {
   let sub = r && d.field === "sessions" && d.removed.length <= 1 ? tab === "bin" ? r.account : r.account + " · " + r.game : domain;
   if (d?.kind === "cost" && d.costs.length === 1) sub = d.costs[0].account;
   if (kind === "import") sub = e.duplicates ? fmt6(e.duplicates) + " возможных дублей" : domain;
-  const amount = kind === "import" ? "+" + fmt6(e.added) : ["delete", "rollback"].includes(kind) ? "−" + fmt6(e.total) : kind === "restore" ? "+" + fmt6(e.total) : fmt6(e.total);
-  return { label, sub, amount };
+  const amount2 = kind === "import" ? "+" + fmt6(e.added) : ["delete", "rollback"].includes(kind) ? "−" + fmt6(e.total) : kind === "restore" ? "+" + fmt6(e.total) : fmt6(e.total);
+  return { label, sub, amount: amount2 };
 }
 function mountGraphiteHistory(section2) {
   section2.insertAdjacentHTML("beforeend", '<div class="hx"><div class="hx-tabs" role="group" aria-label="Разделы истории"><button type="button" data-hx-tab="all">Все изменения</button><button type="button" data-hx-tab="imports">Импорты</button><button type="button" data-hx-tab="bin">Корзина <span class="hx-count" hidden></span></button></div><div class="hx-policy" hidden>' + icon5("clock") + 'Через 30 дней записи удаляются из корзины навсегда.</div><div class="hx-notice" role="status" hidden></div><div class="hx-list"></div></div>');
@@ -5692,8 +5900,7 @@ function mountGraphiteHistory(section2) {
     else if (["import", "edit", "cost", "snap", "manual", "delete", "rollback"].includes(kind)) {
       const plan = isStorageBlocked() ? { error: "Локальное хранилище недоступно. Перезагрузите страницу." } : planHistoryAction(e);
       const label = ["delete", "rollback"].includes(kind) ? "Восстановить" : kind === "import" ? "Отменить импорт" : "Отменить изменение";
-      if (privateMode()) body += '<p class="hx-help">Включите отображение финансовых показателей, чтобы изменить данные.</p>';
-      else if (plan.error) body += '<p class="hx-help hx-warn">' + escapeHtml(plan.error) + "</p>";
+      if (plan.error) body += '<p class="hx-help hx-warn">' + escapeHtml(plan.error) + "</p>";
       else if (confirm === key2(e)) body += '<div class="hx-check">' + icon5("shield") + "<span>" + (kind === "import" ? "Добавленные записи попадут в корзину на 30 дней. Перед отменой будет создан снимок." : label === "Восстановить" ? "Вернуть записи в исходный журнал?" : "Вернуть прежнее состояние?") + '</span></div><div class="hx-actions">' + button2("apply", label, "hx-primary") + button2("cancel", "Назад") + "</div>";
       else body += '<div class="hx-actions">' + button2("check", icon5(label === "Восстановить" ? "restore" : "undo") + label) + "</div>";
     }
@@ -5767,7 +5974,7 @@ function mountGraphiteHistory(section2) {
       confirm = "";
       render();
       focus2("data-hx-act", "check");
-    } else if (act === "apply" && confirm === selected && !privateMode()) {
+    } else if (act === "apply" && confirm === selected) {
       busy = true;
       render();
       let result;
@@ -5791,7 +5998,6 @@ function mountGraphiteHistory(section2) {
   });
   render();
   return { refresh: () => {
-    if (privateMode()) confirm = "";
     render();
   }, open: () => {
     render();
@@ -5816,20 +6022,20 @@ var examples = {
   issues: "2026-12-24 12:45:05;90;demo_atlas;Example Game A\n2026-12-24 12:45:05;90;demo_atlas;Example Game A\n2026-12-24 13:15:00;?;demo_nova;Example Game B",
   matches: "2026-12-24 10:00:00 | Возврат комиссии. | 0 мин. | 60 мин. | 60 мин. | -\n2026-12-24 10:00:00 | Возврат комиссии. | 0 мин. | 60 мин. | 60 мин. | -\n2026-12-24 15:00:00 | Возврат комиссии. | 60 мин. | 60 мин. | 120 мин. | -"
 };
-function importRecordMarkup(unit, kind, masked = false) {
+function importRecordMarkup(unit, kind) {
   const r = unit.record;
   if (!r) return "";
   const session = kind === "session";
   const first = session ? r.game : r.description;
   const second = session ? r.account + " · " + formatDateTime4(r.startedAt, true) : formatDateTime4(r.timestamp, true);
-  const detail = masked ? "••••" : session ? fmt7(r.duration) + " мин" : r.amountRaw && r.amountRaw !== "-" ? r.amountRaw : r.quantityRaw || "—";
-  const extra = masked ? "••••" : session ? money(r.duration * core_default.RUB_PER_MINUTE) : "Строка " + unit.no;
-  const raw = !session && !masked ? "<small>До: " + escapeHtml(r.balanceBeforeRaw) + " · После: " + escapeHtml(r.balanceAfterRaw) + " · Количество: " + escapeHtml(r.quantityRaw) + "</small>" : "";
+  const detail = session ? fmt7(r.duration) + " мин" : r.amountRaw && r.amountRaw !== "-" ? r.amountRaw : r.quantityRaw || "—";
+  const extra = session ? money(r.duration * core_default.RUB_PER_MINUTE) : "Строка " + unit.no;
+  const raw = !session ? "<small>До: " + escapeHtml(r.balanceBeforeRaw) + " · После: " + escapeHtml(r.balanceAfterRaw) + " · Количество: " + escapeHtml(r.quantityRaw) + "</small>" : "";
   return '<div class="im-record"><span><b>' + escapeHtml(first) + "</b><small>" + escapeHtml(second) + "</small>" + raw + "</span><span><b>" + escapeHtml(detail) + "</b><small>" + escapeHtml(extra) + "</small></span></div>";
 }
-function importReportMarkup(result, masked = false) {
+function importReportMarkup(result) {
   const message = result.undone ? "Добавленные записи удалены из локальной базы. Остальные данные не изменены." : "Всего · " + fmt7(result.total) + " · Добавлено · " + fmt7(result.rows.length) + " · Дубли · " + fmt7(result.duplicates - result.possible) + (result.possible ? " · Возможные повторы · " + fmt7(result.possible) : "") + " · Пропущено вручную · " + fmt7(result.skipped);
-  return '<div class="im-result" role="status"><span class="im-success">' + icon6(result.undone ? "undo" : "check") + "</span><h3>" + (result.undone ? "Импорт отменён" : "Импорт завершён") + "</h3><p>" + escapeHtml(message) + "</p>" + (!result.undone && result.kind === "session" ? '<strong class="im-summary">' + (masked ? "••••" : escapeHtml(fmt7(result.minutes) + " мин · " + money(result.income))) + "</strong>" : "") + (!result.logged || result.undoLogged === false ? '<p class="im-warning">Данные сохранены, но журнал изменений записать не удалось. Не повторяйте импорт.</p>' : "") + "</div>";
+  return '<div class="im-result" role="status"><span class="im-success">' + icon6(result.undone ? "undo" : "check") + "</span><h3>" + (result.undone ? "Импорт отменён" : "Импорт завершён") + "</h3><p>" + escapeHtml(message) + "</p>" + (!result.undone && result.kind === "session" ? '<strong class="im-summary">' + escapeHtml(fmt7(result.minutes) + " мин · " + money(result.income)) + "</strong>" : "") + (!result.logged || result.undoLogged === false ? '<p class="im-warning">Данные сохранены, но журнал изменений записать не удалось. Не повторяйте импорт.</p>' : "") + "</div>";
 }
 function pageMarkup(rows, page2, key2, render) {
   const p = importPage(rows, page2);
@@ -5843,7 +6049,7 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
   dialog.innerHTML = '<div class="im-head"><h2 id="im-heading">Импорт</h2>' + btn3("close", icon6("x"), "im-close", false, ' aria-label="Закрыть импорт"') + '</div><ol class="im-steps" aria-label="Этапы импорта">' + ["Данные", "Проверка", "Итог"].map((v, i) => "<li><span>" + (i + 1) + "</span>" + v + "</li>").join("") + '</ol><div class="im-draft" hidden></div><div class="im-source">' + btn3("file", '<span class="im-file-symbol">' + icon6("file") + '</span><span><b>Выберите файл</b><span class="im-drag"> или перетащите его сюда</span></span><small>CSV, TSV или TXT</small>', "im-drop") + '<input type="file" class="im-file" hidden accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values"><div class="im-or">или</div><label class="im-lbl" for="im-input">Вставьте данные из RentalGames</label><textarea id="im-input" spellcheck="false" autocomplete="off" placeholder="Скопируйте строки сессий или финансовых операций"></textarea><div class="im-helper"><span class="im-detect" role="status">Тип данных определится автоматически</span>' + btn3("clear", "Очистить", "", false, " hidden") + '</div><label class="im-type" hidden>Тип отчёта<select aria-label="Тип отчёта"><option value="">Автоматически</option><option value="session">Сессии</option><option value="finance">Финансы</option></select></label><div class="im-examples"><small>Примеры</small>' + [["sessions", "Сессии"], ["finance", "Финансы"], ["issues", "С ошибками"], ["matches", "Совпадения"]].map(([key2, title2]) => btn3("example", title2, "", false, ' data-example="' + key2 + '"')).join("") + '</div><p class="im-example-note" hidden>Учебный пример: его можно проверить, но нельзя добавить в рабочую базу. Замените его своим отчётом.</p><div class="im-warning im-source-warning" role="alert" hidden></div><div class="im-actions">' + btn3("close", "Закрыть") + btn3("check", "Проверить " + icon6("arrow"), "im-main", true) + '</div></div><div class="im-out" hidden></div>';
   document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s), text = $("#im-input"), file = $(".im-file"), out = $(".im-out"), sourceNode = $(".im-source"), draftNode = $(".im-draft"), type = $(".im-type select");
-  let step = 1, draftText = "", filename = "", hint = "", source = null, review = null, omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set(), problem = 0, pages = {}, revision = "", fingerprint = "", result = null, notice = "", undoConfirm = false, busy = false, example = false, hasDraft = false, discardConfirm = false, readToken = 0, reading = false, detectTimer, opener = null;
+  let step = 1, draftText = "", filename = "", hint = "", source2 = null, review = null, omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set(), problem = 0, pages = {}, revision = "", fingerprint = "", result = null, notice = "", undoConfirm = false, busy = false, example = false, hasDraft = false, discardConfirm = false, readToken = 0, reading = false, detectTimer, opener = null;
   const editTexts = /* @__PURE__ */ new Map(), detailsOpen = /* @__PURE__ */ new Set();
   function reset() {
     readToken++;
@@ -5852,7 +6058,7 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
     step = 1;
     draftText = "";
     filename = "";
-    source = null;
+    source2 = null;
     review = null;
     omitted = /* @__PURE__ */ new Set();
     included = /* @__PURE__ */ new Set();
@@ -5883,16 +6089,16 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
   function detect() {
     clearTimeout(detectTimer);
     if (!dialog.open || step !== 1) return;
-    source = analyzeImportSource(draftText, hint);
-    const known = source.kind && source.kind !== "mixed";
-    $(".im-detect").textContent = !draftText.trim() ? "Тип данных определится автоматически" : known ? names[source.kind] + " · " + countLabel(source.units.length) : names[source.kind] || "Проверьте формат";
-    $(".im-type").hidden = !draftText.trim() || source.kind === "mixed" || !!source.inferred;
-    $('[data-imp="check"]').disabled = reading || !draftText.trim() || source.kind === "mixed" || !known;
+    source2 = analyzeImportSource(draftText, hint);
+    const known = source2.kind && source2.kind !== "mixed";
+    $(".im-detect").textContent = !draftText.trim() ? "Тип данных определится автоматически" : known ? names[source2.kind] + " · " + countLabel(source2.units.length) : names[source2.kind] || "Проверьте формат";
+    $(".im-type").hidden = !draftText.trim() || source2.kind === "mixed" || !!source2.inferred;
+    $('[data-imp="check"]').disabled = reading || !draftText.trim() || source2.kind === "mixed" || !known;
     $('[data-imp="clear"]').hidden = !draftText;
     $(".im-drop small").textContent = filename || "CSV, TSV или TXT";
     $(".im-example-note").hidden = !example;
-    if (source.kind === "mixed" || !known && draftText.trim() && source.globalErrors.length) status(source.globalErrors.join(" "));
-    else if (!known && draftText.trim()) status(source.globalErrors.join(" "));
+    if (source2.kind === "mixed" || !known && draftText.trim() && source2.globalErrors.length) status(source2.globalErrors.join(" "));
+    else if (!known && draftText.trim()) status(source2.globalErrors.join(" "));
     else status(notice);
   }
   function inputChanged(name = "", isExample = false) {
@@ -5900,7 +6106,7 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
     reading = false;
     clearTimeout(detectTimer);
     draftText = text.value;
-    source = null;
+    source2 = null;
     filename = name;
     example = isExample;
     hasDraft = false;
@@ -5925,7 +6131,7 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
       if (el.open) detailsOpen.add(el.dataset.imDetails);
       else detailsOpen.delete(el.dataset.imDetails);
     });
-    review = buildImportReview(source, { sessions: state.sessions, finance: state.finance, omitted, included });
+    review = buildImportReview(source2, { sessions: state.sessions, finance: state.finance, omitted, included });
     revision = state.revision;
     fingerprint = importReviewFingerprint(review);
     problem = Math.max(0, Math.min(problem, review.bad.length - 1));
@@ -5934,9 +6140,9 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
     const block = (key2, title2, body) => '<details data-im-details="' + key2 + '"' + (detailsOpen.has(key2) ? " open" : "") + '><summary class="im-summary">' + escapeHtml(title2) + "</summary>" + body + "</details>";
     let html = '<div class="im-title"><h3>' + escapeHtml(names[review.kind] || "Проверка данных") + "</h3><small>" + countLabel(review.total) + '</small></div><div class="im-counts">' + counts.map(([label, n2, c]) => "<span><small>" + label + '</small><b class="' + c + '">' + fmt7(n2) + "</b></span>").join("") + "</div>";
     if (review.globalErrors.length) html += '<div class="im-problem" role="alert">' + review.globalErrors.map((x) => "<p>" + escapeHtml(x) + "</p>").join("") + "</div>";
-    if (review.bad.length && !source.blocked) {
+    if (review.bad.length && !source2.blocked) {
       const u = review.bad[problem], edit = editTexts.get(u.start) ?? u.raw;
-      html += '<div class="im-problem"><div class="im-line"><span class="im-amber">' + (source.layout === "blocks" ? "Блок " : "Строка ") + u.no + "</span><small>Ошибка " + (problem + 1) + " из " + review.bad.length + "</small></div>" + u.errors.map((e) => "<p>" + escapeHtml(e) + "</p>").join("") + '<label class="sr-only" for="im-correction">Исправить запись</label><textarea id="im-correction" spellcheck="false">' + escapeHtml(edit) + '</textarea><div class="im-inline">' + btn3("problem-prev", "←", "", problem === 0, ' aria-label="Предыдущая ошибка"') + btn3("problem-next", "→", "", problem >= review.bad.length - 1, ' aria-label="Следующая ошибка"') + btn3("skip", "Пропустить") + btn3("fix", "Проверить строку") + "</div></div>";
+      html += '<div class="im-problem"><div class="im-line"><span class="im-amber">' + (source2.layout === "blocks" ? "Блок " : "Строка ") + u.no + "</span><small>Ошибка " + (problem + 1) + " из " + review.bad.length + "</small></div>" + u.errors.map((e) => "<p>" + escapeHtml(e) + "</p>").join("") + '<label class="sr-only" for="im-correction">Исправить запись</label><textarea id="im-correction" spellcheck="false">' + escapeHtml(edit) + '</textarea><div class="im-inline">' + btn3("problem-prev", "←", "", problem === 0, ' aria-label="Предыдущая ошибка"') + btn3("problem-next", "→", "", problem >= review.bad.length - 1, ' aria-label="Следующая ошибка"') + btn3("skip", "Пропустить") + btn3("fix", "Проверить строку") + "</div></div>";
     }
     if (review.skipped.length) html += block("skipped", "Пропущено вручную · " + fmt7(review.skipped.length), pageMarkup(review.skipped, pages.skipped, "skipped", (u) => '<div class="im-choice"><span>Запись ' + u.no + "<small>" + escapeHtml(u.raw) + "</small></span>" + btn3("restore", "Вернуть", "", false, ' data-unit="' + u.start + '"') + "</div>"));
     const exact = review.duplicates.filter((u) => u.separate === void 0);
@@ -5954,7 +6160,7 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
     const info2 = notice || (example ? "Учебный пример не добавляется в рабочую базу." : review.blocked ? "Исправьте исходный отчёт на первом шаге." : review.bad.length ? "Исправьте или пропустите проблемную запись." : !review.valid.length ? "Новых записей нет. Изменения не нужны." : "Перед импортом будет создан локальный снимок текущих данных.");
     return html + '<p class="' + (notice || review.blocked ? "im-warning" : "im-message") + '" role="status">' + escapeHtml(info2) + '</p><div class="im-actions">' + btn3("back", "К данным") + btn3("apply", busy ? "Сохранение…" : "Добавить · " + fmt7(review.valid.length), "im-main", busy || !review.canApply || example) + "</div>";
   }
-  function resultMarkup2() {
+  function resultMarkup() {
     return importReportMarkup(result) + (notice ? '<p class="im-warning" role="alert">' + escapeHtml(notice) + "</p>" : "") + (!result.undone && !undoConfirm ? '<div class="im-undo">' + btn3("undo", icon6("undo") + "Отменить импорт") + "</div>" : "") + (undoConfirm ? '<p class="im-message">Удалить только добавленные этим импортом записи? Перед отменой будет создан снимок.</p><div class="im-actions">' + btn3("cancel-undo", "Назад", "", busy) + btn3("revert", busy ? "Отмена…" : "Отменить импорт", "im-danger", busy) + "</div>" : '<div class="im-actions">' + btn3("again", "Новый импорт") + (!result.undone ? btn3("show", result.kind === "session" ? "К сессиям" : "К финансам") : "") + btn3("history", "История") + btn3("done", "Готово", "im-main") + "</div>");
   }
   function paint() {
@@ -5972,14 +6178,10 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
       text.value = draftText;
       type.value = hint;
       detect();
-    } else out.innerHTML = step === 2 ? reviewMarkup() : resultMarkup2();
+    } else out.innerHTML = step === 2 ? reviewMarkup() : resultMarkup();
     $(".im-close").disabled = busy;
   }
   function open2(kind = "") {
-    if (privateMode()) {
-      showToast("Покажите финансовые показатели, чтобы продолжить импорт.", void 0, void 0, "warning");
-      return;
-    }
     if (dialog.open) return;
     opener = document.activeElement;
     if (!hasDraft || step === 3) {
@@ -6124,8 +6326,8 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
     }
     if (action3 === "check") {
       clearTimeout(detectTimer);
-      if (!source) detect();
-      if (!source.kind || source.kind === "mixed") {
+      if (!source2) detect();
+      if (!source2.kind || source2.kind === "mixed") {
         detect();
         return;
       }
@@ -6179,14 +6381,14 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
     if (action3 === "fix") {
       const u = review.bad[problem];
       if (!u) return;
-      const fix = repairImportUnit(source, u, $("#im-correction").value, omitted, included);
+      const fix = repairImportUnit(source2, u, $("#im-correction").value, omitted, included);
       if (fix.error) {
         notice = fix.error;
         paint();
         return;
       }
       draftText = fix.text;
-      source = fix.source;
+      source2 = fix.source;
       omitted = fix.omitted;
       included = fix.included;
       editTexts.clear();
@@ -6195,8 +6397,8 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
       return;
     }
     if (action3 === "apply") {
-      if (!review.canApply || example || privateMode()) return;
-      const args = { source, omitted: new Set(omitted), included: new Set(included), expectedRevision: revision, fingerprint };
+      if (!review.canApply || example) return;
+      const args = { source: source2, omitted: new Set(omitted), included: new Set(included), expectedRevision: revision, fingerprint };
       busy = true;
       notice = "";
       paint();
@@ -6271,9 +6473,7 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
       return;
     }
   });
-  return { open: open2, refresh() {
-    if (privateMode() && dialog.open && !busy) close();
-  } };
+  return { open: open2 };
 }
 
 // views/graphite.js?v=26
@@ -6290,8 +6490,6 @@ var paths3 = {
   panel: "M3 4h18v16H3Zm7 0v16",
   plus: "M12 4v16M4 12h16",
   close: "M6 6l12 12M6 18 18 6",
-  eye: "M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
-  masked: "M3 3l18 18M6 7q-2 1-4 5 6 10 14 6M10 5q7-2 12 7l-2 3",
   more: "M5 12h.1m6.9 0h.1m6.9 0h.1",
   next: "m9 6 6 6-6 6",
   diagnostics: "M2 12h5l3-9 4 18 3-9h5",
@@ -6359,7 +6557,7 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
     preferences2.setPeriod(value);
     period.value = preferences2.period;
     period.dispatchEvent(new Event("change", { bubbles: true }));
-  }, togglePrivacy: () => changePrivacy(!preferences2.privacy) });
+  } });
   const analytics = byId2("analytics");
   const analysis = mountGraphiteAnalytics(analytics, { sessions, period: () => period.value });
   document.addEventListener("graphite-account-analytics", (event) => {
@@ -6368,7 +6566,7 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
   });
   mountGraphiteHome(periodBar);
   const setup = mountOnboarding(byId2("dashboard"), onboarding2, () => ({ sessions: sessions(), finance: finance() }));
-  const backupView = mountGraphiteBackups(backups, { onRestored, chooseFile });
+  const backupView = mountGraphiteBackups(backups, { onRestored, chooseFile, onStatus: settingsView.backupStatus });
   const finances = mountGraphiteFinance(byId2("finance"), { period: () => period.value, setPeriod: (value) => {
     period.value = value;
     period.dispatchEvent(new Event("change", { bubbles: true }));
@@ -6414,24 +6612,6 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
     syncFold();
   });
   syncFold();
-  function mask(hidden) {
-    root.toggleAttribute("data-private", hidden);
-    const label = hidden ? "Показать финансовые показатели" : "Скрыть финансовые показатели";
-    for (const button2 of document.querySelectorAll('[data-g-action="mask"]')) {
-      button2.innerHTML = icon7(hidden ? "masked" : "eye") + "<span>" + label + "</span>";
-      button2.title = label;
-      button2.setAttribute("aria-label", label);
-      button2.setAttribute("aria-pressed", String(hidden));
-    }
-  }
-  function changePrivacy(hidden) {
-    preferences2.setPrivacy(hidden);
-    mask(hidden);
-    backupView.refreshPrivacy();
-    refresh();
-    settingsView.refresh();
-  }
-  mask(preferences2.privacy);
   let current = "dashboard";
   const refreshAnalysis = () => analysis.refresh();
   const more = document.querySelector('[data-g-action="more"]');
@@ -6458,7 +6638,10 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
     if (id === "backups" || id === "dashboard") backupView.refresh(id === "backups");
     if (id === "finance") finances.refresh();
     if (id === "history") history.open();
-    if (id === "settings") settingsView.refresh();
+    if (id === "settings") {
+      settingsView.refresh();
+      backupView.refresh(false);
+    }
   }
   const contents = {
     help: helpMarkup(),
@@ -6470,19 +6653,12 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
     import: ""
   };
   const labels2 = { ...info, privacy: "Политика конфиденциальности", consent: "Согласие на аналитику", more: "Ещё", import: "Импорт", guide: "Помощь" };
-  let importHint = "";
   function openImport(kind = "") {
-    importHint = kind;
-    if (root.hasAttribute("data-private")) openPanel("import");
-    else importer.open(kind);
+    if (dialog.open) dialog.close();
+    importer.open(kind);
   }
   function openPanel(id) {
-    if (id === "import" && !root.hasAttribute("data-private")) {
-      if (dialog.open) dialog.close();
-      importer.open(importHint);
-      return;
-    }
-    const content = id === "import" && root.hasAttribute("data-private") ? "<p>Предпросмотр импорта содержит суммы и минуты. Чтобы продолжить, включите их отображение.</p>" + action2("reveal", "Показать и продолжить", "eye") : contents[id];
+    const content = contents[id];
     const isHelp = id === "help" || id === "guide";
     dialog.classList.toggle("g-help", isHelp);
     dialog.classList.toggle("g-legal", id === "privacy" || id === "consent" || id === "terms");
@@ -6509,122 +6685,18 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
     }
     if (!key2) return;
     if (key2 === "close") dialog.close();
-    else if (key2 === "mask" || key2 === "reveal") {
-      const hidden = key2 === "mask" && !root.hasAttribute("data-private");
-      changePrivacy(hidden);
-      if (key2 === "reveal") openPanel("import");
-    } else if (key2 === "import") openImport();
+    else if (key2 === "import") openImport();
     else if (Object.hasOwn(contents, key2)) openPanel(key2);
   });
   return { names: names2, selectPage, openImport, backupView, syncSettings: settingsView.refresh, refresh: () => {
     setup.refresh();
-    importer.refresh();
     history.refresh();
     settingsView.refresh();
-    if (current === "backups" || current === "dashboard") backupView.refresh(current === "backups");
+    if (current === "backups" || current === "dashboard" || current === "settings") backupView.refresh(current === "backups");
     syncPeriod();
-    if (current === "analytics" || root.hasAttribute("data-private")) refreshAnalysis();
-    if (current === "finance" || root.hasAttribute("data-private")) finances.refresh();
+    if (current === "analytics") refreshAnalysis();
+    if (current === "finance") finances.refresh();
   } };
-}
-
-// ui.js
-function escapeHtml2(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-}
-var toastTimer2 = null;
-var toastDeadline2 = 0;
-var toastRemaining2 = 0;
-var toastActive2 = false;
-var getToast2 = () => document.getElementById("toast");
-function hideToast2() {
-  const toast = getToast2();
-  if (!toast) return;
-  clearTimeout(toastTimer2);
-  toastTimer2 = null;
-  toastActive2 = false;
-  toastRemaining2 = 0;
-  toast.classList.remove("show");
-}
-function toastPaused2(toast) {
-  return toast.matches(":hover") || toast.contains(document.activeElement);
-}
-function pauseToast2() {
-  if (!toastActive2 || !toastTimer2) return;
-  clearTimeout(toastTimer2);
-  toastTimer2 = null;
-  toastRemaining2 = Math.max(0, toastDeadline2 - Date.now());
-}
-function resumeToast2() {
-  const toast = getToast2();
-  if (!toast || !toastActive2 || toastTimer2 || toastRemaining2 <= 0 || toastPaused2(toast)) return;
-  toastDeadline2 = Date.now() + toastRemaining2;
-  toastTimer2 = setTimeout(hideToast2, toastRemaining2);
-}
-var toastElement2 = typeof document === "undefined" ? null : getToast2();
-if (toastElement2) {
-  toastElement2.addEventListener("mouseenter", pauseToast2);
-  toastElement2.addEventListener("mouseleave", resumeToast2);
-  toastElement2.addEventListener("focusin", pauseToast2);
-  toastElement2.addEventListener("focusout", (event) => {
-    if (!toastElement2.contains(event.relatedTarget)) resumeToast2();
-  });
-}
-
-// version.js?v=13
-var APP_VERSION = "1.1.5";
-
-// views/diagnostics.js?v=142
-var SHELL_GENERATION = "v142";
-var { sessionKey: sessionKey3, financeRecordError: financeRecordError2 } = core_default;
-function renderDiagnostics() {
-  const dup = groupBy(state.sessions, sessionKey3), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);
-  const financeFieldsOk = state.finance.every((x) => !financeRecordError2(x));
-  let html = '<div class="card"><div class="row"><span>Версия приложения</span><strong>' + escapeHtml2(APP_VERSION) + " · Оболочка " + SHELL_GENERATION + '</strong></div><div class="row"><span>Импортированные сессии</span><strong>' + state.sessions.length + '</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="' + (dups ? "warning" : "status-good") + '">' + dups + '</strong></div><div class="row"><span>Финансовые операции</span><strong>' + state.finance.length + '</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>' + countFinanceDuplicates(state.finance) + '</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="' + (financeFieldsOk ? "status-good" : "warning") + '">' + (financeFieldsOk ? "Пройдена" : "Есть проблемы") + "</strong></div></div>";
-  if (state.storageWarnings.length) html += '<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>' + state.storageWarnings.map((w) => '<li class="warning">' + escapeHtml2(w) + "</li>").join("") + "</ul></div>";
-  const quarantine = getQuarantineEntries(), kinds = Object.keys(quarantine);
-  if (kinds.length) {
-    const labels2 = { sessions: "Сессии", finance: "Финансовые операции", "import-log": "Журнал изменений", "account-costs": "Стоимость игр" };
-    html += '<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">' + kinds.map((kind) => '<button class="button" type="button" data-quarantine-download="' + escapeHtml2(kind) + '">' + escapeHtml2(labels2[kind] || kind) + " · " + quarantine[kind].length + " сохран.</button>").join("") + "</div></div>";
-  }
-  html += '<div class="card" style="margin-top:16px"><h2>Офлайн-режим</h2><div class="row"><span>Service Worker</span><strong id="pwaStatus" role="status">Проверка…</strong></div><div class="import-controls"><button class="button" id="pwaCheck" type="button">Проверить обновление</button></div><div class="sub" id="pwaUpdateNote"></div></div>';
-  document.getElementById("diagnosticsContent").innerHTML = html;
-  bindPwaDiagnostics();
-}
-function bindPwaDiagnostics() {
-  const status = document.getElementById("pwaStatus"), note = document.getElementById("pwaUpdateNote"), button2 = document.getElementById("pwaCheck");
-  const sw = typeof navigator === "undefined" ? null : navigator.serviceWorker;
-  if (!sw) {
-    status.textContent = "Недоступен";
-    note.textContent = "Откройте приложение в поддерживаемом браузере по HTTPS.";
-    button2.disabled = true;
-    return;
-  }
-  async function refresh(check2 = false) {
-    try {
-      const registration = await sw.getRegistration();
-      if (!registration) {
-        status.textContent = "Не зарегистрирован";
-        note.textContent = "Для офлайн-запуска нужна успешная установка. Проверьте подключение и перезагрузите страницу.";
-        return;
-      }
-      if (check2) await registration.update();
-      status.textContent = sw.controller?.state === "activated" ? "Активен" : registration.installing ? "Устанавливается" : "Ожидает активации";
-      note.textContent = registration.waiting ? "Обновление готово. Завершите редактирование, закройте все окна RentLedger и откройте приложение снова." : registration.installing ? "Загружается новая версия. Повторите проверку после установки." : sw.controller ? "Страница контролируется Service Worker." : "Откройте приложение повторно после установки.";
-    } catch (error2) {
-      status.textContent = sw.controller ? "Активен" : "Не удалось проверить";
-      note.textContent = "Проверка обновления не удалась. Проверьте подключение.";
-    }
-  }
-  button2.onclick = async () => {
-    button2.disabled = true;
-    try {
-      await refresh(true);
-    } finally {
-      button2.disabled = false;
-    }
-  };
-  refresh();
 }
 
 // app.js

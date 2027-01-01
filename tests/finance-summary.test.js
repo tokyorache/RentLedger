@@ -53,7 +53,7 @@ test('finance summary: Graphite contains two wallets, separate currency payouts 
   assert.match(graphite, /Баланс RG/);
   assert.match(graphite, /Получено на карту/);
   assert.match(graphite, /Зачислено в Steam/);
-  assert.match(graphite, /До возврата 10%; с возвратом/);
+  assert.match(graphite, /Возврат 10% при выводе/);
   assert.match(graphite, /Комиссия 3% округляется по каждой выплате/);
 });
 

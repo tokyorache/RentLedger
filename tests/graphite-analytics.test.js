@@ -66,13 +66,35 @@ test('Analytics: пустые периоды, отсутствие предыд�
   assert.equal(prior.now.count,0);assert.equal(prior.before.count,1);
   assert.equal(incomeShares(prior,'game').length,0);
 });
-test('Analytics: HTML не вставляет пользовательские теги и скрывает суммы, минуты и денежный вклад',()=>{
+test('Analytics: HTML не вставляет пользовательские теги и показывает суммы, минуты и денежный вклад',()=>{
   const model=buildAnalytics([row('2026-12-25','A','<img src=x onerror=alert(1)>',12345)],'all',{},today);
   const visible=contributionPage(model.groups.game,{compare:false});
-  const html=contributionRowsHtml(model,'game',visible,false);
+  const html=contributionRowsHtml(model,'game',visible);
   assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img/);
-  const privatePage=contributionPage(model.groups.game,{compare:false,hidden:true,expanded:true,sort:'amount'});
-  const privateHtml=contributionRowsHtml(model,'game',privatePage,true);
-  assert.doesNotMatch(privateHtml+comparisonSummary(model,true),/₽|12.?345|Начисления|Всего минут/);
-  assert.equal(privatePage.sort,'sessions');
+  assert.match(html,/₽/);assert.match(html,/Всего минут/);
+});
+
+import { activityStats } from '../views/comparison.js';
+import { activityHtml } from '../views/analytics.js';
+test('Без базы для сравнения нет знака роста, доход ранжируется без оси изменений',()=>{
+  for(const mode of ['today','all']){
+    const model=buildAnalytics([row('2026-12-25','A','G',60)],mode,{},today);
+    const html=comparisonSummary(model,false);
+    assert.doesNotMatch(html,/ga-positive|%|Предыдущий период/);
+    if(mode==='today')assert.match(html,/нет записей/);
+    assert.doesNotMatch(contributionRowsHtml(model,'game',contributionPage(model.groups.game,{compare:false}),false),/ga-axis|ga-positive/);
+  }
+  const empty=buildAnalytics([],'all',{},today);
+  assert.doesNotMatch(activityHtml(empty,false)+comparisonSummary(empty,false),/NaN|Infinity|undefined/);
+});
+test('Календарь не меняет дневные рекорды, показывает суммы и длительности',()=>{
+  const model=buildAnalytics([row('2025-01-01','A','G',75),row('2025-01-01','A','G',60),row('2025-01-02','A','G',30),row('2025-12-31','B','Z',110)],'all',{},today);
+  const a=activityStats(model);
+  assert.equal(a.mean,4/365);assert.equal(a.peak,2);assert.equal(a.best.minutes,135);
+  assert.ok(a.buckets.length<=31);assert.equal(a.buckets.reduce((n,b)=>n+b.count,0),4);
+  assert.match(activityHtml(model),/110 мин/);assert.match(activityHtml(model),/₽/);
+});
+test('Равные начисления не отмечаются как рост или снижение',()=>{
+  const m=buildAnalytics(['24','25'].map(d=>row('2026-12-'+d,'A','G',60)),'today',{},today);
+  assert.doesNotMatch(comparisonSummary(m,false),/ga-positive|ga-negative|NaN|Infinity/);
 });

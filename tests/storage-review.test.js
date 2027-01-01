@@ -43,8 +43,8 @@ test('CR-15: reject 100k short rows before creating preview units or accepting d
 test('CR-22: private preview and confirmation omit filename, descriptions, accounts and game labels',async()=>{
  const nodes=new Map(),events={},el=()=>({dataset:{},classList:{toggle(){}},querySelector:find,addEventListener:(k,fn)=>events[k]=fn,append(){},focus(){}});
  function find(key){if(!nodes.has(key))nodes.set(key,el());return nodes.get(key);}
- const orig=globalThis.document;let hidden=true;
- globalThis.document={createElement:el,querySelector:()=>null,documentElement:{hasAttribute:()=>hidden}};
+ const orig=globalThis.document;
+ globalThis.document={createElement:el,querySelector:()=>null};
  try{
   const ui=mountGraphiteBackups(el(),{}),main=find('.bk-main');
   const source={...empty(),finance:[{id:'p',...core.parseFinance('2026-01-03 10:00:00 | Пополнение аккаунта: SecretLogin (5 $) | - | 60 мин. | - | 5 $').records[0]}],
@@ -55,10 +55,9 @@ test('CR-22: private preview and confirmation omit filename, descriptions, accou
    await click(action);
    assert.doesNotMatch(main.innerHTML,/Secret|5 \$/i);
   }
-  hidden=false;ui.refreshPrivacy();
-  assert.match(main.innerHTML,/SecretLogin/);
-  hidden=true;ui.refreshPrivacy();
-  assert.doesNotMatch(main.innerHTML,/Secret|5 \$/i);
+  const details=find('.bk-details');
+  details.open=true;details.ontoggle();assert.match(find('div').innerHTML,/SecretLogin/);
+  details.open=false;details.ontoggle();assert.equal(find('div').innerHTML,'');
   ui.fileError('SecretFile.json · SecretLogin');
   assert.doesNotMatch(find('.bk-status').textContent,/Secret/);
  }finally{globalThis.document=orig;}
