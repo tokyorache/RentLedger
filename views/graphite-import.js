@@ -1,6 +1,6 @@
 import core from '../core.js?v=12';
 import {state} from '../store.js?v=13';
-import {escapeHtml as h,money,showToast,pluralRu} from '../ui.js?v=2';
+import {escapeHtml as h,money,showToast,pluralRu,confirmAction} from '../ui.js?v=2';
 import {emitDataChanged} from '../events.js';
 import {analyzeImportSource,importLimitError,repairImportUnit,buildImportReview,importReviewFingerprint,importPage,MAX_IMPORT_BYTES} from './import-model.js?v=2';
 import {commitGraphiteImport,undoGraphiteImport} from './import-storage.js?v=5';
@@ -49,7 +49,7 @@ export function mountGraphiteImport({navigate,onShow,onHistory}){
  function reset(){
   readToken++;reading=false;clearTimeout(detectTimer);step=1;draftText='';filename='';source=null;review=null;omitted=new Set();included=new Set();problem=0;pages={};result=null;notice='';undoConfirm=false;example=false;hasDraft=false;discardConfirm=false;editTexts.clear();detailsOpen.clear();text.value='';file.value='';type.value=hint;
  }
- function status(msg){notice=msg;const w=$('.im-source-warning');w.textContent=msg;w.hidden=!msg;}
+ function status(msg){notice=msg;const w=$('.im-source-warning');w.textContent=msg;w.hidden=!msg;w.classList.toggle('g-loading',reading);w.setAttribute('role',reading?'status':'alert');}
  function draftBanner(){
   draftNode.hidden=step===3||!hasDraft;
   draftNode.innerHTML=draftNode.hidden?'':discardConfirm?'<div><strong>Удалить черновик?</strong><small>Правки и пропуски будут потеряны.</small></div>'+btn('keep','Оставить')+btn('discard-now','Удалить','im-danger'):'<div><strong>Черновик импорта</strong><small>Доступен до перезагрузки страницы</small></div>'+btn('discard','Сбросить');
@@ -174,7 +174,7 @@ export function mountGraphiteImport({navigate,onShow,onHistory}){
   if(action==='file'){file.click();return;}
   if(action==='clear'){text.value='';inputChanged();detect();text.focus();return;}
   if(action==='example'){
-   if(draftText.trim()&&!example&&!window.confirm('Заменить текущие данные учебным примером?'))return;
+   if(draftText.trim()&&!example&&!await confirmAction({title:'Заменить текущие данные учебным примером?',description:'Введённый черновик будет заменён. Уже сохранённые записи не изменятся.',confirmLabel:'Заменить черновик',destructive:true}))return;
    hint=b.dataset.example==='finance'||b.dataset.example==='matches'?'finance':'session';text.value=examples[b.dataset.example];inputChanged('',true);detect();return;
   }
   if(action==='discard'){discardConfirm=true;draftBanner();return;}

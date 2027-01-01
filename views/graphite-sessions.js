@@ -2,7 +2,7 @@ import {saveImportSnapshot} from './backup-storage.js?v=3';
 import {applyHistoryAction} from './history-model.js?v=4';
 import core from '../core.js?v=12';
 import { state, saveHistoryChange, withStorageLock, isStorageBlocked, verifyRevision } from '../store.js?v=13';
-import { escapeHtml as h, showToast } from '../ui.js?v=2';
+import { escapeHtml as h, showToast, confirmAction } from '../ui.js?v=2';
 import { sessionMutationIssue } from './finance-model.js?v=4';
 import { emitDataChanged } from '../events.js';
 import { groupSessionsByMonth, sessionMonthLabel, sessionsForExactAccount, registerGraphiteSessionView, clearAccountScope, renderSessions, exportSessionsCsv } from './sessions.js?v=20';
@@ -49,7 +49,6 @@ export function editSessionRecord(old,fields,rows){
 const prop=(label,value)=>'<span><small>'+h(label)+'</small>'+h(value)+'</span>';
 const action=(key,label,glyph='')=>'<button type="button" data-ss-act="'+key+'">'+(glyph?icon(glyph):'')+h(label)+'</button>';
 export function sessionDetailMarkup(r,mode=''){
- if(mode==='delete')return '<div class="ss-detail"><strong>Удалить эту сессию?</strong><div class="ss-actions">'+action('cancel','Отмена')+action('confirm','Удалить сессию')+'</div></div>';
  const d=parseDateTime(r.startedAt);
  if(mode==='edit'&&d)return '<form class="ss-detail ss-edit"><div class="ss-form"><label>Аккаунт<input name="account" required value="'+h(r.account)+'"></label><label>Игра<input name="game" required value="'+h(r.game)+'"></label><label>Дата<input name="date" type="date" required value="'+dayKey(d)+'"></label><label>Начало<input name="time" type="time" step="1" required value="'+time(d)+'"></label><label>Начислено минут<input name="minutes" type="number" step="any" min="0.000000001" max="'+MAX_SESSION_MINUTES+'" required value="'+h(r.duration)+'"></label></div><div class="ss-error" role="alert"></div><div class="ss-actions"><button type="submit" class="ss-main">Сохранить</button>'+action('cancel','Отмена')+'</div></form>';
  return '<div class="ss-detail"><div class="ss-info">'+prop('Начало',formatDateTime(r.startedAt,true))+prop('Начислено минут',mins(r.duration))+prop('Доход',income(r.duration))+'</div><div class="ss-actions"><button type="button" data-account-link="'+h(r.account)+'">Открыть аккаунт</button>'+(action('edit','Редактировать','edit'))+action('delete','Удалить','trash')+'</div></div>';
@@ -73,7 +72,7 @@ export function sessionMonthMarkup(g,expanded,page,selected,mode){
 export function mountGraphiteSessions(section,{requestImport}={}){
  const danger=section.querySelector('.session-danger-zone');
  const root=document.createElement('div');root.className='ss';
- root.innerHTML='<div class="ss-view"><div class="ss-tools"><div class="ss-years" role="group" aria-label="Год журнала"><button type="button" class="ss-older" aria-label="Предыдущий год">'+icon('left')+'</button><select aria-label="Год сессий"></select><button type="button" class="ss-newer" aria-label="Следующий год">'+icon('right')+'</button></div><div class="ss-search">'+icon('search')+'<input type="search" maxlength="120" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по аккаунту или игре" autocomplete="off" spellcheck="false"><button type="button" class="ss-clear" aria-label="Очистить поиск" hidden>'+icon('close')+'</button></div><button type="button" class="ss-eye" data-g-action="mask" aria-label="Скрыть финансовые показатели"></button></div><div class="ss-scope" hidden></div><div class="ss-counter"><span role="status"></span><button type="button" class="ss-collapse">Свернуть все</button></div><div class="ss-list"></div><div class="ss-bottom"><button type="button" data-ss-act="import">Импорт сессий</button><button type="button" data-ss-act="csv">Экспорт CSV</button><details class="ss-manage"><summary>Управление данными</summary></details></div></div>';
+ root.innerHTML='<div class="ss-view"><div class="ss-tools"><div class="ss-years" role="group" aria-label="Год журнала"><button type="button" class="ss-older" aria-label="Предыдущий год">'+icon('left')+'</button><select aria-label="Год сессий"></select><button type="button" class="ss-newer" aria-label="Следующий год">'+icon('right')+'</button></div><div class="ss-search">'+icon('search')+'<input type="search" maxlength="120" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по аккаунту или игре" autocomplete="off" spellcheck="false"><button type="button" class="ss-clear" aria-label="Очистить поиск" hidden>'+icon('close')+'</button></div></div><div class="ss-scope" hidden></div><div class="ss-counter"><span role="status"></span><button type="button" class="ss-collapse">Свернуть все</button></div><div class="ss-list"></div><div class="ss-bottom"><button type="button" data-ss-act="import">Импорт сессий</button><button type="button" data-ss-act="csv">Экспорт CSV</button><details class="ss-manage"><summary>Управление данными</summary></details></div></div>';
  section.prepend(root);
  const $=s=>root.querySelector(s),find=$('.ss-search input'),picker=$('.ss-years select'),list=$('.ss-list'),view=$('.ss-view');
  $('.ss-manage').append(danger);
@@ -166,7 +165,7 @@ export function mountGraphiteSessions(section,{requestImport}={}){
   if(JSON.stringify(r.next)===JSON.stringify(editing)){mode='';editing=null;refresh();return;}
   change(r.next,editing);
  });
- root.addEventListener('click',e=>{
+ root.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   const {ssKey,ssId,ssStep,ssAct}=b.dataset;
   if(ssKey){if(expanded.has(ssKey))expanded.delete(ssKey);else expanded.set(ssKey,0);clearSelection();refresh();focusData('ss-key',ssKey);return;}
@@ -176,12 +175,11 @@ export function mountGraphiteSessions(section,{requestImport}={}){
   if(ssAct==='csv'){exportSessionsCsv(inYear().flatMap(g=>g.sessions));return;}
   if(ssAct==='clear-scope'||ssAct==='reset'){clearAccountScope();find.value='';reset=true;renderSessions();return;}
   const r=state.sessions.find(x=>String(x.id)===selected);if(!r||busy)return;
-  if(ssAct==='confirm'){change(null,r);return;}
   if(ssAct==='edit'){mode='edit';editing=r;}
-  else if(ssAct==='delete'){mode='delete';editing=null;}
+  else if(ssAct==='delete'){if(await confirmAction({title:'Удалить эту сессию?',description:'Действие можно отменить в уведомлении или через историю.',confirmLabel:'Удалить сессию',destructive:true}))await change(null,r);return;}
   else if(ssAct==='cancel'){mode='';editing=null;}
   else return;
-  refresh();list.querySelector(mode==='edit'?'.ss-edit input':mode==='delete'?'[data-ss-act="cancel"]':'[data-ss-act="edit"]')?.focus({preventScroll:true});
+  refresh();list.querySelector(mode==='edit'?'.ss-edit input':'[data-ss-act="edit"]')?.focus({preventScroll:true});
  });
  registerGraphiteSessionView({render(nextScope,nextName){if(nextScope!==scope){scope=nextScope;find.value='';reset=true;}scopeName=nextName;refresh();},resetQuery(){find.value='';reset=true;},openImport});
  return {openImport,showImported(rows){clearAccountScope();find.value='';reset=true;renderSessions();const newest=rows.slice().sort((a,b)=>String(b.startedAt).localeCompare(String(a.startedAt)))[0];if(newest&&reveal(newest)){[...list.querySelectorAll('[data-ss-id]')].find(el=>el.dataset.ssId===String(newest.id))?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},leave(){clearSelection();refresh();}};

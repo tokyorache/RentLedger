@@ -1,6 +1,6 @@
 import core from '../core.js?v=12';
 import {state,saveHistoryChange,withStorageLock,historySignature} from '../store.js?v=13';
-import {showToast,pluralRu} from '../ui.js?v=2';
+import {showToast,pluralRu,confirmAction} from '../ui.js?v=2';
 import {emitDataChanged} from '../events.js';
 import {applyHistoryAction,financeHistoryIssue} from './history-model.js?v=4';
 const {parseDateTime}=core;
@@ -15,6 +15,7 @@ async function onFinanceJournalClick(event){
  const removedIndex=state.finance.findIndex(x=>String(x.id)===id);
  if(removedIndex<0)return;
  const removed=state.finance[removedIndex];
+ if(!await confirmAction({title:"Удалить операцию?",description:"Действие можно отменить в уведомлении или через историю.",confirmLabel:"Удалить операцию",destructive:true}))return;
  const saved=await withStorageLock(()=>{if(!state.finance.some(x=>x.id===id&&historySignature(x)===historySignature(removed)))return false;const next=state.finance.filter(x=>String(x.id)!==id),issue=financeHistoryIssue(state.sessions,state.finance,next);if(issue){showToast(issue,undefined,undefined,'warning');return false;}return saveHistoryChange('finance',next,{kind:'delete'});});
  if(!saved){emitDataChanged();return;}
  emitDataChanged();

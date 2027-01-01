@@ -439,7 +439,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     const unit = valueUnit(raw);
     return unit ? value + " " + unit : value;
   }
-  function sessionKey4(item) {
+  function sessionKey5(item) {
     return JSON.stringify([
       timestampKey3(item.startedAt) ?? String(item.startedAt ?? ""),
       Number(item.duration) || 0,
@@ -843,7 +843,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     if (!isNonEmptyString(x.game)) return "не указана игра";
     return null;
   }
-  function financeRecordError3(x) {
+  function financeRecordError4(x) {
     if (!x || typeof x !== "object") return "запись не является объектом";
     if (!isNonEmptyString(x.id)) return "отсутствует id";
     if (!reportParts(x.timestamp)) return "некорректная дата и время";
@@ -916,7 +916,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
         const object = (v) => v && typeof v === "object" && !Array.isArray(v);
         const sig2 = (v) => typeof v === "string" && /^\d+:[a-f0-9]+:[a-f0-9]+$/.test(v);
         const id = (v) => typeof v === "string" && !!v;
-        const validator = d?.field === "sessions" ? sessionRecordError3 : (r) => financeRecordError3(r) || reconcileFinanceNumbers(r).error;
+        const validator = d?.field === "sessions" ? sessionRecordError3 : (r) => financeRecordError4(r) || reconcileFinanceNumbers(r).error;
         const validRows = (rows) => Array.isArray(rows) && rows.every((r) => !validator(r));
         const validMarks = (rows) => Array.isArray(rows) && rows.every((r) => object(r) && id(r.id) && sig2(r.sig));
         const validChanges = (rows) => Array.isArray(rows) && rows.every((r) => object(r) && !validator(r.before) && !validator(r.after) && r.before.id === r.after.id && sig2(r.sig));
@@ -1033,7 +1033,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     if (Array.isArray(data.finance)) {
       const seen = /* @__PURE__ */ new Set();
       data.finance.forEach((x, i) => {
-        const err = financeRecordError3(x);
+        const err = financeRecordError4(x);
         if (err) {
           errors.push(`Финансовая операция ${i + 1}: ${err}.`);
           return;
@@ -1076,7 +1076,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     gameKey: gameKey6,
     textKey,
     timestampKey: timestampKey3,
-    sessionKey: sessionKey4,
+    sessionKey: sessionKey5,
     financeKey: financeKey4,
     parseAmount,
     accountTopupUsd: accountTopupUsd2,
@@ -1097,7 +1097,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     classifyBatch,
     isNonEmptyString,
     sessionRecordError: sessionRecordError3,
-    financeRecordError: financeRecordError3,
+    financeRecordError: financeRecordError4,
     validateImportLog: validateImportLog2,
     validateBackup
   };
@@ -2952,6 +2952,43 @@ function pluralRu(n2, forms) {
   if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return forms[1];
   return forms[2];
 }
+var feedbackPaths = {
+  info: "M12 11v6m0-10h.01",
+  success: "m7 12 3 3 7-7",
+  warning: "M12 7v6m0 4h.01",
+  error: "m8 8 8 8m0-8-8 8"
+};
+function feedbackIcon(kind = "info") {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="' + (feedbackPaths[kind] || feedbackPaths.info) + '"/></svg>';
+}
+function confirmAction({ title: title2, description = "", confirmLabel = "Подтвердить", destructive = false }) {
+  const opener = document.activeElement;
+  const dialog = document.createElement("dialog");
+  dialog.className = "g-dialog g-confirm";
+  dialog.setAttribute("aria-label", title2);
+  dialog.innerHTML = '<form method="dialog"><h2></h2><p></p><div class="g-confirm-actions"><button value="cancel" autofocus>Отмена</button><button value="confirm"></button></div></form>';
+  dialog.querySelector("h2").textContent = title2;
+  const copy = dialog.querySelector("p");
+  copy.textContent = description;
+  copy.hidden = !description;
+  if (description) {
+    copy.id = "g-confirm-description";
+    dialog.setAttribute("aria-describedby", copy.id);
+  }
+  const yes = dialog.querySelector("[value=confirm]");
+  yes.textContent = confirmLabel;
+  yes.classList.toggle("destructive-confirm", destructive);
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => {
+      const approved = dialog.returnValue === "confirm";
+      dialog.remove();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      resolve(approved);
+    }, { once: true });
+    dialog.showModal();
+  });
+}
 var TOAST_MS = 1e4;
 var toastTimer = null;
 var toastDeadline = 0;
@@ -2966,6 +3003,7 @@ function hideToast() {
   toastActive = false;
   toastRemaining = 0;
   toast.classList.remove("show");
+  toast.inert = true;
 }
 function toastPaused(toast) {
   return toast.matches(":hover") || toast.contains(document.activeElement);
@@ -2994,7 +3032,14 @@ function showToast(message, actionLabel, action3, kind = "info") {
   toast.dataset.kind = level;
   toast.setAttribute("role", level === "error" ? "alert" : "status");
   toast.setAttribute("aria-live", level === "error" ? "assertive" : "polite");
-  toast.replaceChildren(document.createTextNode(message));
+  const icon8 = document.createElement("span");
+  icon8.className = "toast-icon";
+  icon8.innerHTML = feedbackIcon(level);
+  const copy = document.createElement("span");
+  copy.className = "toast-message";
+  copy.textContent = message;
+  toast.inert = false;
+  toast.replaceChildren(icon8, copy);
   if (actionLabel && action3) {
     const btn4 = document.createElement("button");
     btn4.type = "button";
@@ -3016,7 +3061,7 @@ if (toastElement) {
   toastElement.addEventListener("mouseleave", resumeToast);
   toastElement.addEventListener("focusin", pauseToast);
   toastElement.addEventListener("focusout", (event) => {
-    if (!toastElement.contains(event.relatedTarget)) resumeToast();
+    if (!toastElement.contains(event.relatedTarget)) queueMicrotask(resumeToast);
   });
 }
 
@@ -3994,7 +4039,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile, onStatus }) {
   const wrap = document.createElement("div");
   wrap.className = "prefs pref-backups";
   const select = (key2, values, text) => '<span class="pref-select"><select aria-label="' + (key2 === "days" ? "По времени" : "По числу изменений") + '" data-bk-pref="' + key2 + '">' + values.map((v) => '<option value="' + v + '">' + text(v) + "</option>").join("") + "</select></span>";
-  wrap.innerHTML = '<div class="bk-status" role="status" hidden></div><div class="bk-main"></div><div class="bk-columns"><section class="bk-local"><div class="bk-heading"><h3>Автоматические снимки</h3><span class="bk-number"></span></div><div class="pref-panel pref-snaps" aria-live="polite">Проверяем снимки…</div><p class="pref-note">Перед опасными изменениями сохраняется текущее состояние. Новый снимок заменяет самый старый.</p></section><section class="bk-side"><h3>Напоминания</h3><div class="pref-panel"><label class="pref-row"><span class="pref-icon">' + icon("clock") + '</span><span class="pref-copy"><strong>По времени</strong></span>' + select("days", DAYS, (v) => "Через " + v + " " + (v === 1 ? "день" : v === 3 ? "дня" : "дней")) + '</label><label class="pref-row"><span class="pref-icon">' + icon("list") + '</span><span class="pref-copy"><strong>По числу изменений</strong></span>' + select("changes", CHANGES, (v) => "После " + v) + '</label></div><p class="pref-note">На Главной появится напоминание, когда сработает одно из условий.</p><h3>Хранение данных</h3><div class="pref-panel bk-storage"><div>' + icon("disk") + "<strong>В этом браузере</strong></div><p>При очистке данных сайта снимки исчезнут. Для переноса на другое устройство сохраните JSON-файл вне браузера.</p></div></section></div>";
+  wrap.innerHTML = '<div class="bk-status" role="status" hidden></div><div class="bk-main"></div><div class="bk-columns"><section class="bk-local"><div class="bk-heading"><h3>Автоматические снимки</h3><span class="bk-number"></span></div><div class="pref-panel pref-snaps" aria-live="polite"><p class="g-loading" role="status">Проверяем снимки…</p></div><p class="pref-note">Перед опасными изменениями сохраняется текущее состояние. Новый снимок заменяет самый старый.</p></section><section class="bk-side"><h3>Напоминания</h3><div class="pref-panel"><label class="pref-row"><span class="pref-icon">' + icon("clock") + '</span><span class="pref-copy"><strong>По времени</strong></span>' + select("days", DAYS, (v) => "Через " + v + " " + (v === 1 ? "день" : v === 3 ? "дня" : "дней")) + '</label><label class="pref-row"><span class="pref-icon">' + icon("list") + '</span><span class="pref-copy"><strong>По числу изменений</strong></span>' + select("changes", CHANGES, (v) => "После " + v) + '</label></div><p class="pref-note">На Главной появится напоминание, когда сработает одно из условий.</p><h3>Хранение данных</h3><div class="pref-panel bk-storage"><div>' + icon("disk") + "<strong>В этом браузере</strong></div><p>При очистке данных сайта снимки исчезнут. Для переноса на другое устройство сохраните JSON-файл вне браузера.</p></div></section></div>";
   section2.append(wrap);
   const $ = (s) => wrap.querySelector(s), main = $(".bk-main"), columns = $(".bk-columns");
   const reminder = document.createElement("button");
@@ -4030,14 +4075,30 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile, onStatus }) {
   function paint() {
     const blocked = isStorageBlocked();
     const status = $(".bk-status");
-    status.hidden = !message;
+    status.hidden = !message && !busy;
     status.classList.toggle("bk-risk", failed);
-    status.textContent = failed && message ? "Не удалось завершить действие." : message;
+    status.replaceChildren();
+    status.setAttribute("role", failed ? "alert" : "status");
+    if (busy && !message) {
+      const loading = document.createElement("span");
+      loading.className = "g-loading";
+      loading.textContent = step === "confirm" ? "Восстанавливаем данные…" : step === "create" ? "Подготавливаем копию…" : "Проверяем данные…";
+      status.append(loading);
+    }
+    if (message) {
+      const glyph2 = document.createElement("span");
+      glyph2.className = "bk-status-icon";
+      glyph2.innerHTML = feedbackIcon(failed ? "warning" : "success");
+      status.append(glyph2);
+      const copy = document.createElement("span");
+      copy.textContent = failed ? "Не удалось завершить действие." : message;
+      status.append(copy);
+    }
     if (failed && message) {
       const info2 = document.createElement("details"), label = document.createElement("summary");
       label.textContent = "Подробности ошибки";
       info2.append(label);
-      status.append(info2);
+      status.lastElementChild.append(info2);
       const detail = document.createElement("p"), reason = message;
       info2.addEventListener("toggle", () => {
         detail.textContent = info2.open ? reason : "";
@@ -4050,6 +4111,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile, onStatus }) {
     reminder.querySelector("small").textContent = changeCount === null ? "Сохраните файл вне браузера" : fmt3(changeCount) + " изменений после копии";
     columns.hidden = ["create", "preview", "confirm"].includes(step);
     main.classList.toggle("bk-panel", step !== "home");
+    main.setAttribute("aria-busy", String(busy));
     if (blocked) {
       columns.hidden = true;
       main.innerHTML = '<p class="bk-risk">Запись заблокирована. Можно скачать проверенную базу IndexedDB отдельно для сверки. Старая локальная копия останется без изменений. JSON содержит открытые данные.</p>' + btn2("recovery", busy ? "Проверка…" : "Скачать JSON из IndexedDB", "bk-primary", busy);
@@ -4077,7 +4139,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile, onStatus }) {
       };
     }
     $(".bk-number").textContent = loaded && !loadError ? snapshots.length + " из " + SNAPSHOT_LIMIT : "—";
-    $(".pref-snaps").innerHTML = loadError ? "Не удалось прочитать локальные снимки." : !loaded ? "Проверяем снимки…" : snapshots.length ? snapshots.map((s) => '<button type="button" class="pref-row" data-bk="snapshot" data-id="' + Number(s.id) + '"' + (busy ? " disabled" : "") + '><span class="pref-icon">' + icon("archive") + '</span><span class="pref-copy"><strong>' + escapeHtml(date(s.createdAt, true)) + "</strong><small>" + escapeHtml(SNAPSHOT_NAMES[s.stage] || "Локальный снимок") + " · " + fmt3(s.sessions) + " сесс. · " + fmt3(s.finance) + " оп.</small></span>" + icon("next") + "</button>").join("") : '<p class="bk-desc">Снимков пока нет.</p>';
+    $(".pref-snaps").innerHTML = loadError ? "Не удалось прочитать локальные снимки." : !loaded ? '<p class="g-loading" role="status">Проверяем снимки…</p>' : snapshots.length ? snapshots.map((s) => '<button type="button" class="pref-row" data-bk="snapshot" data-id="' + Number(s.id) + '"' + (busy ? " disabled" : "") + '><span class="pref-icon">' + icon("archive") + '</span><span class="pref-copy"><strong>' + escapeHtml(date(s.createdAt, true)) + "</strong><small>" + escapeHtml(SNAPSHOT_NAMES[s.stage] || "Локальный снимок") + " · " + fmt3(s.sessions) + " сесс. · " + fmt3(s.finance) + " оп.</small></span>" + icon("next") + "</button>").join("") : '<p class="bk-desc">Снимков пока нет.</p>';
     $('[data-bk-pref="days"]').value = String(config.days);
     $('[data-bk-pref="changes"]').value = String(config.changes);
   }
@@ -4275,7 +4337,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile, onStatus }) {
 }
 
 // version.js?v=13
-var APP_VERSION = "1.1.6";
+var APP_VERSION = "1.1.7";
 
 // ui.js
 function escapeHtml2(value) {
@@ -4294,6 +4356,7 @@ function hideToast2() {
   toastActive2 = false;
   toastRemaining2 = 0;
   toast.classList.remove("show");
+  toast.inert = true;
 }
 function toastPaused2(toast) {
   return toast.matches(":hover") || toast.contains(document.activeElement);
@@ -4316,27 +4379,12 @@ if (toastElement2) {
   toastElement2.addEventListener("mouseleave", resumeToast2);
   toastElement2.addEventListener("focusin", pauseToast2);
   toastElement2.addEventListener("focusout", (event) => {
-    if (!toastElement2.contains(event.relatedTarget)) resumeToast2();
+    if (!toastElement2.contains(event.relatedTarget)) queueMicrotask(resumeToast2);
   });
 }
 
 // views/diagnostics.js?v=144
-var SHELL_GENERATION = "v144";
 var { sessionKey: sessionKey2, financeRecordError: financeRecordError2 } = core_default;
-function renderDiagnostics() {
-  const dup = groupBy(state.sessions, sessionKey2), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);
-  const financeFieldsOk = state.finance.every((x) => !financeRecordError2(x));
-  let html = '<div class="card"><div class="row"><span>Версия приложения</span><strong>' + escapeHtml2(APP_VERSION) + " · Оболочка " + SHELL_GENERATION + '</strong></div><div class="row"><span>Импортированные сессии</span><strong>' + state.sessions.length + '</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="' + (dups ? "warning" : "status-good") + '">' + dups + '</strong></div><div class="row"><span>Финансовые операции</span><strong>' + state.finance.length + '</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>' + countFinanceDuplicates(state.finance) + '</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="' + (financeFieldsOk ? "status-good" : "warning") + '">' + (financeFieldsOk ? "Пройдена" : "Есть проблемы") + "</strong></div></div>";
-  if (state.storageWarnings.length) html += '<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>' + state.storageWarnings.map((w) => '<li class="warning">' + escapeHtml2(w) + "</li>").join("") + "</ul></div>";
-  const quarantine = getQuarantineEntries(), kinds = Object.keys(quarantine);
-  if (kinds.length) {
-    const labels2 = { sessions: "Сессии", finance: "Финансовые операции", "import-log": "Журнал изменений", "account-costs": "Стоимость игр" };
-    html += '<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">' + kinds.map((kind) => '<button class="button" type="button" data-quarantine-download="' + escapeHtml2(kind) + '">' + escapeHtml2(labels2[kind] || kind) + " · " + quarantine[kind].length + " сохран.</button>").join("") + "</div></div>";
-  }
-  html += '<div class="card" style="margin-top:16px"><h2>Офлайн-режим</h2><div class="row"><span>Service Worker</span><strong id="pwaStatus" role="status">Проверка…</strong></div><div class="import-controls"><button class="button" id="pwaCheck" type="button">Проверить обновление</button></div><div class="sub" id="pwaUpdateNote"></div></div>';
-  document.getElementById("diagnosticsContent").innerHTML = html;
-  bindPwaDiagnostics(document.getElementById("pwaStatus"), document.getElementById("pwaUpdateNote"), document.getElementById("pwaCheck"));
-}
 function bindPwaDiagnostics(status, note2, button2, checkNow = false) {
   const sw = typeof navigator === "undefined" ? null : navigator.serviceWorker;
   if (!sw) {
@@ -5082,6 +5130,7 @@ async function onFinanceJournalClick(event) {
   const removedIndex = state.finance.findIndex((x) => String(x.id) === id);
   if (removedIndex < 0) return;
   const removed = state.finance[removedIndex];
+  if (!await confirmAction({ title: "Удалить операцию?", description: "Действие можно отменить в уведомлении или через историю.", confirmLabel: "Удалить операцию", destructive: true })) return;
   const saved = await withStorageLock(() => {
     if (!state.finance.some((x) => x.id === id && historySignature(x) === historySignature(removed))) return false;
     const next = state.finance.filter((x) => String(x.id) !== id), issue = financeHistoryIssue(state.sessions, state.finance, next);
@@ -5544,7 +5593,6 @@ function editSessionRecord(old, fields, rows) {
 var prop = (label, value) => "<span><small>" + escapeHtml(label) + "</small>" + escapeHtml(value) + "</span>";
 var action = (key2, label, glyph2 = "") => '<button type="button" data-ss-act="' + key2 + '">' + (glyph2 ? icon4(glyph2) : "") + escapeHtml(label) + "</button>";
 function sessionDetailMarkup(r, mode = "") {
-  if (mode === "delete") return '<div class="ss-detail"><strong>Удалить эту сессию?</strong><div class="ss-actions">' + action("cancel", "Отмена") + action("confirm", "Удалить сессию") + "</div></div>";
   const d = parseDateTime7(r.startedAt);
   if (mode === "edit" && d) return '<form class="ss-detail ss-edit"><div class="ss-form"><label>Аккаунт<input name="account" required value="' + escapeHtml(r.account) + '"></label><label>Игра<input name="game" required value="' + escapeHtml(r.game) + '"></label><label>Дата<input name="date" type="date" required value="' + dayKey5(d) + '"></label><label>Начало<input name="time" type="time" step="1" required value="' + time(d) + '"></label><label>Начислено минут<input name="minutes" type="number" step="any" min="0.000000001" max="' + MAX_SESSION_MINUTES + '" required value="' + escapeHtml(r.duration) + '"></label></div><div class="ss-error" role="alert"></div><div class="ss-actions"><button type="submit" class="ss-main">Сохранить</button>' + action("cancel", "Отмена") + "</div></form>";
   return '<div class="ss-detail"><div class="ss-info">' + prop("Начало", formatDateTime3(r.startedAt, true)) + prop("Начислено минут", mins2(r.duration)) + prop("Доход", income(r.duration)) + '</div><div class="ss-actions"><button type="button" data-account-link="' + escapeHtml(r.account) + '">Открыть аккаунт</button>' + action("edit", "Редактировать", "edit") + action("delete", "Удалить", "trash") + "</div></div>";
@@ -5568,7 +5616,7 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
   const danger = section2.querySelector(".session-danger-zone");
   const root = document.createElement("div");
   root.className = "ss";
-  root.innerHTML = '<div class="ss-view"><div class="ss-tools"><div class="ss-years" role="group" aria-label="Год журнала"><button type="button" class="ss-older" aria-label="Предыдущий год">' + icon4("left") + '</button><select aria-label="Год сессий"></select><button type="button" class="ss-newer" aria-label="Следующий год">' + icon4("right") + '</button></div><div class="ss-search">' + icon4("search") + '<input type="search" maxlength="120" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по аккаунту или игре" autocomplete="off" spellcheck="false"><button type="button" class="ss-clear" aria-label="Очистить поиск" hidden>' + icon4("close") + '</button></div><button type="button" class="ss-eye" data-g-action="mask" aria-label="Скрыть финансовые показатели"></button></div><div class="ss-scope" hidden></div><div class="ss-counter"><span role="status"></span><button type="button" class="ss-collapse">Свернуть все</button></div><div class="ss-list"></div><div class="ss-bottom"><button type="button" data-ss-act="import">Импорт сессий</button><button type="button" data-ss-act="csv">Экспорт CSV</button><details class="ss-manage"><summary>Управление данными</summary></details></div></div>';
+  root.innerHTML = '<div class="ss-view"><div class="ss-tools"><div class="ss-years" role="group" aria-label="Год журнала"><button type="button" class="ss-older" aria-label="Предыдущий год">' + icon4("left") + '</button><select aria-label="Год сессий"></select><button type="button" class="ss-newer" aria-label="Следующий год">' + icon4("right") + '</button></div><div class="ss-search">' + icon4("search") + '<input type="search" maxlength="120" placeholder="Поиск по аккаунту или игре" aria-label="Поиск по аккаунту или игре" autocomplete="off" spellcheck="false"><button type="button" class="ss-clear" aria-label="Очистить поиск" hidden>' + icon4("close") + '</button></div></div><div class="ss-scope" hidden></div><div class="ss-counter"><span role="status"></span><button type="button" class="ss-collapse">Свернуть все</button></div><div class="ss-list"></div><div class="ss-bottom"><button type="button" data-ss-act="import">Импорт сессий</button><button type="button" data-ss-act="csv">Экспорт CSV</button><details class="ss-manage"><summary>Управление данными</summary></details></div></div>';
   section2.prepend(root);
   const $ = (s) => root.querySelector(s), find = $(".ss-search input"), picker = $(".ss-years select"), list = $(".ss-list"), view = $(".ss-view");
   $(".ss-manage").append(danger);
@@ -5748,7 +5796,7 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
     }
     change(r.next, editing);
   });
-  root.addEventListener("click", (e) => {
+  root.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     const { ssKey, ssId, ssStep, ssAct } = b.dataset;
@@ -5789,22 +5837,18 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
     }
     const r = state.sessions.find((x) => String(x.id) === selected);
     if (!r || busy) return;
-    if (ssAct === "confirm") {
-      change(null, r);
-      return;
-    }
     if (ssAct === "edit") {
       mode = "edit";
       editing = r;
     } else if (ssAct === "delete") {
-      mode = "delete";
-      editing = null;
+      if (await confirmAction({ title: "Удалить эту сессию?", description: "Действие можно отменить в уведомлении или через историю.", confirmLabel: "Удалить сессию", destructive: true })) await change(null, r);
+      return;
     } else if (ssAct === "cancel") {
       mode = "";
       editing = null;
     } else return;
     refresh();
-    list.querySelector(mode === "edit" ? ".ss-edit input" : mode === "delete" ? '[data-ss-act="cancel"]' : '[data-ss-act="edit"]')?.focus({ preventScroll: true });
+    list.querySelector(mode === "edit" ? ".ss-edit input" : '[data-ss-act="edit"]')?.focus({ preventScroll: true });
   });
   registerGraphiteSessionView({ render(nextScope, nextName) {
     if (nextScope !== scope) {
@@ -6081,6 +6125,8 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
     const w = $(".im-source-warning");
     w.textContent = msg;
     w.hidden = !msg;
+    w.classList.toggle("g-loading", reading);
+    w.setAttribute("role", reading ? "status" : "alert");
   }
   function draftBanner() {
     draftNode.hidden = step === 3 || !hasDraft;
@@ -6302,7 +6348,7 @@ function mountGraphiteImport({ navigate, onShow, onHistory }) {
       return;
     }
     if (action3 === "example") {
-      if (draftText.trim() && !example && !window.confirm("Заменить текущие данные учебным примером?")) return;
+      if (draftText.trim() && !example && !await confirmAction({ title: "Заменить текущие данные учебным примером?", description: "Введённый черновик будет заменён. Уже сохранённые записи не изменятся.", confirmLabel: "Заменить черновик", destructive: true })) return;
       hint = b.dataset.example === "finance" || b.dataset.example === "matches" ? "finance" : "session";
       text.value = examples[b.dataset.example];
       inputChanged("", true);
@@ -6699,6 +6745,59 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
   } };
 }
 
+// views/diagnostics.js?v=146
+var SHELL_GENERATION = "v146";
+var { sessionKey: sessionKey4, financeRecordError: financeRecordError3 } = core_default;
+function renderDiagnostics() {
+  const dup = groupBy(state.sessions, sessionKey4), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);
+  const financeFieldsOk = state.finance.every((x) => !financeRecordError3(x));
+  let html = '<div class="card"><div class="row"><span>Версия приложения</span><strong>' + escapeHtml2(APP_VERSION) + " · Оболочка " + SHELL_GENERATION + '</strong></div><div class="row"><span>Импортированные сессии</span><strong>' + state.sessions.length + '</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="' + (dups ? "warning" : "status-good") + '">' + dups + '</strong></div><div class="row"><span>Финансовые операции</span><strong>' + state.finance.length + '</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>' + countFinanceDuplicates(state.finance) + '</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="' + (financeFieldsOk ? "status-good" : "warning") + '">' + (financeFieldsOk ? "Пройдена" : "Есть проблемы") + "</strong></div></div>";
+  if (state.storageWarnings.length) html += '<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>' + state.storageWarnings.map((w) => '<li class="warning">' + escapeHtml2(w) + "</li>").join("") + "</ul></div>";
+  const quarantine = getQuarantineEntries(), kinds = Object.keys(quarantine);
+  if (kinds.length) {
+    const labels2 = { sessions: "Сессии", finance: "Финансовые операции", "import-log": "Журнал изменений", "account-costs": "Стоимость игр" };
+    html += '<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">' + kinds.map((kind) => '<button class="button" type="button" data-quarantine-download="' + escapeHtml2(kind) + '">' + escapeHtml2(labels2[kind] || kind) + " · " + quarantine[kind].length + " сохран.</button>").join("") + "</div></div>";
+  }
+  html += '<div class="card" style="margin-top:16px"><h2>Офлайн-режим</h2><div class="row"><span>Service Worker</span><strong id="pwaStatus" role="status">Проверка…</strong></div><div class="import-controls"><button class="button" id="pwaCheck" type="button">Проверить обновление</button></div><div class="sub" id="pwaUpdateNote"></div></div>';
+  document.getElementById("diagnosticsContent").innerHTML = html;
+  bindPwaDiagnostics2(document.getElementById("pwaStatus"), document.getElementById("pwaUpdateNote"), document.getElementById("pwaCheck"));
+}
+function bindPwaDiagnostics2(status, note2, button2, checkNow = false) {
+  const sw = typeof navigator === "undefined" ? null : navigator.serviceWorker;
+  if (!sw) {
+    status.textContent = "Недоступен";
+    note2.textContent = "Откройте приложение в поддерживаемом браузере по HTTPS.";
+    button2.disabled = true;
+    return;
+  }
+  async function refresh(check2 = false) {
+    try {
+      const registration = await sw.getRegistration();
+      if (!registration) {
+        status.textContent = "Не зарегистрирован";
+        note2.textContent = "Для офлайн-запуска нужна успешная установка. Проверьте подключение и перезагрузите страницу.";
+        return;
+      }
+      if (check2) await registration.update();
+      status.textContent = sw.controller?.state === "activated" ? "Активен" : registration.installing ? "Устанавливается" : "Ожидает активации";
+      note2.textContent = registration.waiting ? "Обновление готово. Завершите редактирование, закройте все окна RentLedger и откройте приложение снова." : registration.installing ? "Загружается новая версия. Повторите проверку после установки." : checkNow && check2 && !registration.waiting && sw.controller ? "Проверка завершена. Обновлений не найдено." : sw.controller ? "Страница контролируется Service Worker." : "Откройте приложение повторно после установки.";
+    } catch (error2) {
+      status.textContent = sw.controller ? "Активен" : "Не удалось проверить";
+      note2.textContent = "Проверка обновления не удалась. Проверьте подключение.";
+    }
+  }
+  button2.onclick = async () => {
+    button2.disabled = true;
+    try {
+      await refresh(true);
+    } finally {
+      button2.disabled = false;
+    }
+  };
+  if (checkNow) button2.onclick();
+  else refresh();
+}
+
 // app.js
 installInteractionPolicy();
 setStorageProblemHandler((message) => showToast(message, void 0, void 0, "error"));
@@ -6902,8 +7001,11 @@ var clearFinanceYes = document.getElementById("clearFinanceYes");
 var clearFinanceCancel = document.getElementById("clearFinanceCancel");
 var clearFinanceCount = document.getElementById("clearFinanceCount");
 function hideClearFinanceConfirm() {
+  if (clearFinanceConfirm.open) clearFinanceConfirm.close();
   clearFinanceConfirm.hidden = true;
   clearFinanceButton.hidden = false;
+  clearFinanceYes.disabled = false;
+  clearFinanceCancel.disabled = false;
   clearFinanceButton.setAttribute("aria-expanded", "false");
 }
 clearFinanceButton.addEventListener("click", () => {
@@ -6915,13 +7017,23 @@ clearFinanceButton.addEventListener("click", () => {
   clearFinanceButton.hidden = true;
   clearFinanceButton.setAttribute("aria-expanded", "true");
   clearFinanceConfirm.hidden = false;
+  clearFinanceConfirm.showModal();
   clearFinanceCancel.focus();
 });
 clearFinanceCancel.addEventListener("click", () => {
   hideClearFinanceConfirm();
   clearFinanceButton.focus();
 });
+clearFinanceConfirm.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  if (clearFinanceYes.disabled) return;
+  hideClearFinanceConfirm();
+  clearFinanceButton.focus();
+});
 clearFinanceYes.addEventListener("click", async () => {
+  if (clearFinanceYes.disabled) return;
+  clearFinanceYes.disabled = true;
+  clearFinanceCancel.disabled = true;
   const saved = await withStorageLock(() => saveHistoryChange("finance", [], { kind: "delete" }));
   if (!saved) {
     emitDataChanged();
@@ -6941,8 +7053,11 @@ var clearSessionsConfirm = document.getElementById("clearSessionsConfirm");
 var clearSessionsYes = document.getElementById("clearSessionsYes");
 var clearSessionsCancel = document.getElementById("clearSessionsCancel");
 function hideClearSessionsConfirm() {
+  if (clearSessionsConfirm.open) clearSessionsConfirm.close();
   clearSessionsConfirm.hidden = true;
   clearSessionsButton.hidden = false;
+  clearSessionsYes.disabled = false;
+  clearSessionsCancel.disabled = false;
   clearSessionsButton.setAttribute("aria-expanded", "false");
 }
 clearSessionsButton.addEventListener("click", () => {
@@ -6953,23 +7068,23 @@ clearSessionsButton.addEventListener("click", () => {
   clearSessionsButton.hidden = true;
   clearSessionsButton.setAttribute("aria-expanded", "true");
   clearSessionsConfirm.hidden = false;
+  clearSessionsConfirm.showModal();
   clearSessionsCancel.focus();
 });
 clearSessionsCancel.addEventListener("click", () => {
   hideClearSessionsConfirm();
   clearSessionsButton.focus();
 });
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  if (!clearSessionsConfirm.hidden) {
-    hideClearSessionsConfirm();
-    clearSessionsButton.focus();
-  } else if (!clearFinanceConfirm.hidden) {
-    hideClearFinanceConfirm();
-    clearFinanceButton.focus();
-  }
+clearSessionsConfirm.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  if (clearSessionsYes.disabled) return;
+  hideClearSessionsConfirm();
+  clearSessionsButton.focus();
 });
 clearSessionsYes.addEventListener("click", async () => {
+  if (clearSessionsYes.disabled) return;
+  clearSessionsYes.disabled = true;
+  clearSessionsCancel.disabled = true;
   let previous = [], issue = null;
   const saved = await withStorageLock(() => {
     previous = state.sessions.slice();
