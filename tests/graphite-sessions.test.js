@@ -34,14 +34,14 @@ test('Graphite Сессии: объём 15 000 записей, максимум 
  assert.match(html,/из 15\s000/);
  assert.equal((sessionMonthMarkup(g,false,0,null,'',false).match(/data-ss-id=/g)||[]).length,0);
 });
-test('Graphite Сессии: безопасная разметка и отсутствие финансовых чисел при скрытии',()=>{
+test('Graphite Сессии: безопасная разметка и отображение длительности',()=>{
  const r=row('a"<script>','2026-12-23 09:00:00',12345,'<img onerror=evil()>','<script>evil()</script>');
- const html=sessionRowMarkup(r,String(r.id),'edit',true);
- assert.doesNotMatch(html,/<script>|<img |12345|12\s345|720,13|name="minutes"/);
- assert.match(html,/&lt;script&gt;/);assert.match(html,/••••/);assert.match(html,/data-account-link/);
+ const html=sessionRowMarkup(r,String(r.id));
+ assert.doesNotMatch(html,/<script>|<img /);
+ assert.match(html,/&lt;script&gt;/);assert.match(html,/data-account-link/);
  const group=sessionJournal([r]).groups[0];
- assert.doesNotMatch(sessionMonthMarkup(group,true,0,null,'',true),/12345|12\s345|720,13/);
- assert.match(sessionDetailMarkup(r,'edit',false),/value="12345"/);
+ assert.match(sessionMonthMarkup(group,true,0,null,''),/12\s345/);
+ assert.match(sessionDetailMarkup(r,'edit'),/value="12345"/);
 });
 test('Graphite Сессии: изменение сохраняет идентификатор, точные минуты и валидирует дату/дубликаты',()=>{
  const original=row('id');

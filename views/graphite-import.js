@@ -1,6 +1,6 @@
 import core from '../core.js?v=12';
 import {state} from '../store.js?v=13';
-import {escapeHtml as h,privateMode,money,showToast,pluralRu} from '../ui.js?v=2';
+import {escapeHtml as h,money,showToast,pluralRu} from '../ui.js?v=2';
 import {emitDataChanged} from '../events.js';
 import {analyzeImportSource,importLimitError,repairImportUnit,buildImportReview,importReviewFingerprint,importPage,MAX_IMPORT_BYTES} from './import-model.js?v=2';
 import {commitGraphiteImport,undoGraphiteImport} from './import-storage.js?v=5';
@@ -18,20 +18,20 @@ const examples={
  issues:'2026-12-24 12:45:05;90;demo_atlas;Example Game A\n2026-12-24 12:45:05;90;demo_atlas;Example Game A\n2026-12-24 13:15:00;?;demo_nova;Example Game B',
  matches:'2026-12-24 10:00:00 | Возврат комиссии. | 0 мин. | 60 мин. | 60 мин. | -\n2026-12-24 10:00:00 | Возврат комиссии. | 0 мин. | 60 мин. | 60 мин. | -\n2026-12-24 15:00:00 | Возврат комиссии. | 60 мин. | 60 мин. | 120 мин. | -'
 };
-export function importRecordMarkup(unit,kind,masked=false){
+export function importRecordMarkup(unit,kind){
  const r=unit.record;
  if(!r)return '';
  const session=kind==='session';
  const first=session?r.game:r.description;
  const second=session?r.account+' · '+formatDateTime(r.startedAt,true):formatDateTime(r.timestamp,true);
- const detail=masked?'••••':session?fmt(r.duration)+' мин':(r.amountRaw&&r.amountRaw!=='-'?r.amountRaw:r.quantityRaw||'—');
- const extra=masked?'••••':session?money(r.duration*core.RUB_PER_MINUTE):'Строка '+unit.no;
- const raw=(!session&&!masked)?'<small>До: '+h(r.balanceBeforeRaw)+' · После: '+h(r.balanceAfterRaw)+' · Количество: '+h(r.quantityRaw)+'</small>':'';
+ const detail=session?fmt(r.duration)+' мин':(r.amountRaw&&r.amountRaw!=='-'?r.amountRaw:r.quantityRaw||'—');
+ const extra=session?money(r.duration*core.RUB_PER_MINUTE):'Строка '+unit.no;
+ const raw=(!session)?'<small>До: '+h(r.balanceBeforeRaw)+' · После: '+h(r.balanceAfterRaw)+' · Количество: '+h(r.quantityRaw)+'</small>':'';
  return '<div class="im-record"><span><b>'+h(first)+'</b><small>'+h(second)+'</small>'+raw+'</span><span><b>'+h(detail)+'</b><small>'+h(extra)+'</small></span></div>';
 }
-export function importReportMarkup(result,masked=false){
+export function importReportMarkup(result){
  const message=result.undone?'Добавленные записи удалены из локальной базы. Остальные данные не изменены.':'Всего · '+fmt(result.total)+' · Добавлено · '+fmt(result.rows.length)+' · Дубли · '+fmt(result.duplicates-result.possible)+(result.possible?' · Возможные повторы · '+fmt(result.possible):'')+' · Пропущено вручную · '+fmt(result.skipped);
- return '<div class="im-result" role="status"><span class="im-success">'+icon(result.undone?'undo':'check')+'</span><h3>'+ (result.undone?'Импорт отменён':'Импорт завершён')+'</h3><p>'+h(message)+'</p>'+(!result.undone&&result.kind==='session'?'<strong class="im-summary">'+(masked?'••••':h(fmt(result.minutes)+' мин · '+money(result.income)))+'</strong>':'')+(!result.logged||result.undoLogged===false?'<p class="im-warning">Данные сохранены, но журнал изменений записать не удалось. Не повторяйте импорт.</p>':'')+'</div>';
+ return '<div class="im-result" role="status"><span class="im-success">'+icon(result.undone?'undo':'check')+'</span><h3>'+ (result.undone?'Импорт отменён':'Импорт завершён')+'</h3><p>'+h(message)+'</p>'+(!result.undone&&result.kind==='session'?'<strong class="im-summary">'+(h(fmt(result.minutes)+' мин · '+money(result.income)))+'</strong>':'')+(!result.logged||result.undoLogged===false?'<p class="im-warning">Данные сохранены, но журнал изменений записать не удалось. Не повторяйте импорт.</p>':'')+'</div>';
 }
 function pageMarkup(rows,page,key,render){
  const p=importPage(rows,page);
@@ -122,7 +122,7 @@ export function mountGraphiteImport({navigate,onShow,onHistory}){
   $('.im-close').disabled=busy;
  }
  function open(kind=''){
-  if(privateMode()){showToast('Покажите финансовые показатели, чтобы продолжить импорт.',undefined,undefined,'warning');return;}
+
   if(dialog.open)return;
   opener=document.activeElement;
   if(!hasDraft||step===3){hint=kind;reset();}else if(step===1&&!hint)hint=kind;
@@ -194,7 +194,7 @@ export function mountGraphiteImport({navigate,onShow,onHistory}){
    draftText=fix.text;source=fix.source;omitted=fix.omitted;included=fix.included;editTexts.clear();notice='';paint();return;
   }
   if(action==='apply'){
-   if(!review.canApply||example||privateMode())return;
+   if(!review.canApply||example)return;
    const args={source,omitted:new Set(omitted),included:new Set(included),expectedRevision:revision,fingerprint};
    busy=true;notice='';paint();
    let response;try{response=await commitGraphiteImport(args);}catch(err){response={error:err.message||'Не удалось завершить импорт.'};}
@@ -212,5 +212,5 @@ export function mountGraphiteImport({navigate,onShow,onHistory}){
   if(action==='show'){const batch=result;close();onShow(batch);return;}
   if(action==='history'){const batch=result;close();if(onHistory)onHistory(batch);else navigate('history',false,true);return;}
  });
- return {open,refresh(){if(privateMode()&&dialog.open&&!busy)close();}};
+ return {open};
 }

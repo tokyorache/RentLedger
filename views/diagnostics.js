@@ -4,7 +4,7 @@ import { escapeHtml, emptyState } from '../ui.js';
 import { APP_VERSION } from '../version.js?v=13';
 import { groupBy, countFinanceDuplicates } from '../selectors.js?v=11';
 
-const SHELL_GENERATION = 'v142';
+const SHELL_GENERATION = 'v144';
 const { sessionKey, financeRecordError } = core;
 
 export function renderDiagnostics(){
@@ -19,12 +19,11 @@ export function renderDiagnostics(){
   }
   html+='<div class="card" style="margin-top:16px"><h2>Офлайн-режим</h2><div class="row"><span>Service Worker</span><strong id="pwaStatus" role="status">Проверка…</strong></div><div class="import-controls"><button class="button" id="pwaCheck" type="button">Проверить обновление</button></div><div class="sub" id="pwaUpdateNote"></div></div>';
   document.getElementById('diagnosticsContent').innerHTML=html;
-  bindPwaDiagnostics();
+  bindPwaDiagnostics(document.getElementById('pwaStatus'),document.getElementById('pwaUpdateNote'),document.getElementById('pwaCheck'));
 }
 
 // Не обещаем офлайн-доступ, пока страница действительно не контролируется SW.
-function bindPwaDiagnostics(){
-  const status=document.getElementById('pwaStatus'), note=document.getElementById('pwaUpdateNote'), button=document.getElementById('pwaCheck');
+export function bindPwaDiagnostics(status,note,button,checkNow=false){
   const sw=typeof navigator==='undefined'?null:navigator.serviceWorker;
   if(!sw){status.textContent='Недоступен';note.textContent='Откройте приложение в поддерживаемом браузере по HTTPS.';button.disabled=true;return;}
   async function refresh(check=false){
@@ -33,9 +32,9 @@ function bindPwaDiagnostics(){
       if(!registration){status.textContent='Не зарегистрирован';note.textContent='Для офлайн-запуска нужна успешная установка. Проверьте подключение и перезагрузите страницу.';return;}
       if(check) await registration.update();
       status.textContent=sw.controller?.state==='activated'?'Активен':registration.installing?'Устанавливается':'Ожидает активации';
-      note.textContent=registration.waiting?'Обновление готово. Завершите редактирование, закройте все окна RentLedger и откройте приложение снова.':registration.installing?'Загружается новая версия. Повторите проверку после установки.':sw.controller?'Страница контролируется Service Worker.':'Откройте приложение повторно после установки.';
+      note.textContent=registration.waiting?'Обновление готово. Завершите редактирование, закройте все окна RentLedger и откройте приложение снова.':registration.installing?'Загружается новая версия. Повторите проверку после установки.':checkNow&&check&&!registration.waiting&&sw.controller?'Проверка завершена. Обновлений не найдено.':sw.controller?'Страница контролируется Service Worker.':'Откройте приложение повторно после установки.';
     }catch(error){status.textContent=sw.controller?'Активен':'Не удалось проверить';note.textContent='Проверка обновления не удалась. Проверьте подключение.';}
   }
   button.onclick=async()=>{button.disabled=true;try{await refresh(true);}finally{button.disabled=false;}};
-  refresh();
+  if(checkNow)button.onclick();else refresh();
 }

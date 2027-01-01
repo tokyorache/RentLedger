@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compareGames, buildAnalytics, contributionPage } from '../views/comparison.js';
 import { comparisonSummary, contributionRowsHtml } from '../views/analytics.js';
 import { renderBalance, payoutHint } from '../views/balance.js';
-import { money, usdMoney, privateMode } from '../ui.js?v=2';
+import { money, usdMoney } from '../ui.js?v=2';
 
 const today = new Date(2026, 11, 25, 12);
 const row = (day, game, duration) => ({startedAt: '2026-12-'+String(day).padStart(2,'0')+' 10:00:00',game,duration});
@@ -53,25 +53,24 @@ test('Graphite: начальный список ограничен пятью и
   assert.doesNotMatch(html,/<Игра 50>/);
 });
 
-test('Graphite: в режиме конфиденциальности суммы и ранжирование по доходу скрыты',t=>{
+test('Graphite: старый флаг не влияет на ранжирование и суммы',t=>{
   mockDocument(t,{},true);
-  assert.equal(privateMode(),true);
-  assert.equal(money(700),'•••• ₽');
-  assert.equal(usdMoney(20),'•••• $');
+  assert.match(money(700),/700,00/);
+  assert.match(usdMoney(20),/20,00/);
   const model=buildAnalytics([row(25,'Zebra',12000),row(25,'Alpha',60)].map(r=>({...r,account:'demo'})),'all',{},today);
-  const page=contributionPage(model.groups.game,{compare:false,hidden:true,sort:'amount',expanded:true});
-  assert.equal(page.sort,'sessions');
-  const summary=comparisonSummary(model,true),html=contributionRowsHtml(model,'game',page,true);
-  assert.doesNotMatch(summary+html,/700|703|12000|₽|Всего минут|Начисления/);
-  assert.ok(html.indexOf('Alpha')<html.indexOf('Zebra'));
+  const page=contributionPage(model.groups.game,{compare:false,sort:'amount',expanded:true});
+  assert.equal(page.sort,'amount');
+  const summary=comparisonSummary(model),html=contributionRowsHtml(model,'game',page);
+  assert.match(summary+html,/703,50/);
+  assert.ok(html.indexOf('Alpha')>html.indexOf('Zebra'));
 });
 
-test('Graphite: представление баланса скрывает остаток, минуты и оценку выплаты',t=>{
+test('Graphite: представление баланса показывает остаток, минуты и оценку выплаты',t=>{
   const nodes={dashboardBalanceNow:{},dashboardBalanceHint:{},dashboardBalanceEstimate:{}};
   mockDocument(t,nodes,true);
   renderBalance('dashboard',{balanceRub:700,balanceAt:'2026-12-25 10:00:00',balanceMinutes:10800,balanceFeeRub:21,balanceNetRub:679});
-  assert.equal(nodes.dashboardBalanceNow.textContent,'•••• ₽');
-  assert.equal(nodes.dashboardBalanceHint.textContent,'•••• мин');
-  assert.equal(nodes.dashboardBalanceEstimate.textContent,'Финансовые показатели скрыты');
-  assert.doesNotMatch(payoutHint({withdrawnCardCount:1,withdrawnFeeRub:80.28,withdrawnNetRub:2595.72}),/80,28|595,72/);
+  assert.match(nodes.dashboardBalanceNow.textContent,/700,00/);
+  assert.match(nodes.dashboardBalanceHint.textContent,/10\s800/);
+  assert.match(nodes.dashboardBalanceEstimate.textContent,/679,00/);
+  assert.match(payoutHint({withdrawnCardCount:1,withdrawnFeeRub:80.28,withdrawnNetRub:2595.72}),/80,28|595,72/);
 });

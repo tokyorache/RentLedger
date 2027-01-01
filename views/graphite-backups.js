@@ -1,6 +1,6 @@
 import {state,isStorageBlocked,readRecoveryLedger,withStorageLock,verifyRevision,markBackupExported,getLastBackupStamp} from '../store.js?v=13';
 import core from '../core.js?v=12';
-import {escapeHtml as h,showToast,privateMode} from '../ui.js?v=2';
+import {escapeHtml as h,showToast} from '../ui.js?v=2';
 import {backupPayload,snapshotSummaries,readSnapshot,readManualBackup,saveManualBackup,SNAPSHOT_LIMIT,SNAPSHOT_NAMES} from './backup-storage.js?v=3';
 import {planBackup,restoreGraphiteBackup,reminderStatus,checkBackupSize} from './backup-model.js?v=3';
 const fmt=n=>Number(n).toLocaleString('ru-RU');
@@ -19,7 +19,7 @@ function download(data){
  checkBackupSize(blob.size);
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function mountGraphiteBackups(section,{onRestored,chooseFile}){
+export function mountGraphiteBackups(section,{onRestored,chooseFile,onStatus}){
  const wrap=document.createElement('div');wrap.className='prefs pref-backups';
  const select=(key,values,text)=>'<span class="pref-select"><select aria-label="'+(key==='days'?'По времени':'По числу изменений')+'" data-bk-pref="'+key+'">'+values.map(v=>'<option value="'+v+'">'+text(v)+'</option>').join('')+'</select></span>';
  wrap.innerHTML='<div class="bk-status" role="status" hidden></div><div class="bk-main"></div><div class="bk-columns"><section class="bk-local"><div class="bk-heading"><h3>Автоматические снимки</h3><span class="bk-number"></span></div><div class="pref-panel pref-snaps" aria-live="polite">Проверяем снимки…</div><p class="pref-note">Перед опасными изменениями сохраняется текущее состояние. Новый снимок заменяет самый старый.</p></section><section class="bk-side"><h3>Напоминания</h3><div class="pref-panel"><label class="pref-row"><span class="pref-icon">'+icon('clock')+'</span><span class="pref-copy"><strong>По времени</strong></span>'+select('days',DAYS,v=>'Через '+v+' '+(v===1?'день':v===3?'дня':'дней'))+'</label><label class="pref-row"><span class="pref-icon">'+icon('list')+'</span><span class="pref-copy"><strong>По числу изменений</strong></span>'+select('changes',CHANGES,v=>'После '+v)+'</label></div><p class="pref-note">На Главной появится напоминание, когда сработает одно из условий.</p><h3>Хранение данных</h3><div class="pref-panel bk-storage"><div>'+icon('disk')+'<strong>В этом браузере</strong></div><p>При очистке данных сайта снимки исчезнут. Для переноса на другое устройство сохраните JSON-файл вне браузера.</p></div></section></div>';
@@ -36,7 +36,7 @@ export function mountGraphiteBackups(section,{onRestored,chooseFile}){
  const toolbar=title=>'<div class="bk-toolbar"><h3>'+title+'</h3>'+btn('home',icon('x'),'bk-close',busy,' aria-label="Закрыть"')+'</div>';
  const counts=()=>fmt(state.sessions.length)+' сессий · '+fmt(state.finance.length)+' операций';
  let warning=false,changeCount=null;
- // A confirmation or privacy toggle does not change the selected ledger.
+ // A confirmation does not change the selected ledger.
  // Rebuild on revision/mode changes. The write path always checks again.
  function previewPlan(){
   if(!source.cached||source.mode!==mode||source.revision!==state.revision){
@@ -46,9 +46,17 @@ export function mountGraphiteBackups(section,{onRestored,chooseFile}){
   return source.cached;
  }
  function paint(){
-  const hidden=privateMode(),blocked=isStorageBlocked();
-  const status=$('.bk-status');status.hidden=!message;status.classList.toggle('bk-risk',failed);status.textContent=hidden&&failed?'Не удалось завершить действие. Подробности скрыты.':message;
+  const blocked=isStorageBlocked();
+  const status=$('.bk-status');status.hidden=!message;status.classList.toggle('bk-risk',failed);status.textContent=failed&&message?'Не удалось завершить действие.':message;
+  if(failed&&message){
+   const info=document.createElement('details'),label=document.createElement('summary');
+   label.textContent='Подробности ошибки';info.append(label);status.append(info);
+   const detail=document.createElement('p'),reason=message;
+   info.addEventListener('toggle',()=>{detail.textContent=info.open?reason:'';});
+   info.append(detail);
+  }
   const stamp=baseline?.exportedAt||getLastBackupStamp();
+  onStatus?.({warning,changeCount,stamp,unavailable:blocked||loadError});
   reminder.hidden=!warning;reminder.querySelector('small').textContent=changeCount===null?'Сохраните файл вне браузера':fmt(changeCount)+' изменений после копии';
   columns.hidden=['create','preview','confirm'].includes(step);
   main.classList.toggle('bk-panel',step!=='home');
@@ -72,13 +80,21 @@ export function mountGraphiteBackups(section,{onRestored,chooseFile}){
    const description=replace?'Текущие записи будут заменены содержимым копии. Настройки и журнал действий сохранятся.':'Добавятся только записи с отсутствующими идентификаторами. При расхождениях останется текущая версия.';
    const summary=plan.stats?'Добавится '+fmt(plan.stats.added)+' · Изменится '+fmt(plan.stats.changed)+' · Удалится '+fmt(plan.stats.removed)+(plan.stats.kept?' · Сохранится текущих версий '+fmt(plan.stats.kept):'')+(plan.historyAdded?' · Записей журнала '+fmt(plan.historyAdded):''):'';
    const canApply=!busy&&!stale&&!plan.error&&!!(plan.total||plan.historyAdded);
-   main.innerHTML=toolbar(confirm?(replace?'Подтвердите замену':'Подтвердите объединение'):'Проверка и сравнение')+'<div class="bk-flag">'+icon('shield')+'<span>'+(hidden?'Резервная копия':h(source.label)+' · '+h(date(source.backup.exportedAt)))+'</span></div>'+
+   main.innerHTML=toolbar(confirm?(replace?'Подтвердите замену':'Подтвердите объединение'):'Проверка и сравнение')+'<div class="bk-flag">'+icon('shield')+'<span>'+'Резервная копия · '+h(date(source.backup.exportedAt))+'</span></div>'+
     (!confirm?'<div class="bk-mode" role="group" aria-label="Способ восстановления">'+btn('merge','Объединить','',busy,' aria-pressed="'+(mode==='merge')+'"')+btn('replace','Заменить всё','',busy,' aria-pressed="'+replace+'"')+'</div>':'')+
-    '<p class="bk-desc">'+description+'</p>'+table+'<p class="'+(plan.error||stale||replace?'bk-risk':'bk-desc')+'">'+h(stale?'Данные изменились. Проверьте копию повторно.':(hidden&&plan.error?'Для восстановления нужна сверка. Подробности скрыты.':plan.error)||summary||'Данные совпадают.')+'</p>'+
+    '<p class="bk-desc">'+description+'</p>'+table+'<p class="'+(plan.error||stale||replace?'bk-risk':'bk-desc')+'">'+h(stale?'Данные изменились. Проверьте копию повторно.':(plan.error?'Для восстановления нужна сверка.':'')||summary||'Данные совпадают.')+'</p>'+
     (plan.warning?'<p class="bk-risk" role="status">'+h(plan.warning)+'</p>':'')+
-    (hidden&&plan.details?.length?'<p class="bk-desc">Подробности изменений скрыты.</p>':plan.details?.length?'<details class="bk-details"><summary>Подробнее об отличиях · '+fmt(plan.total+plan.stats.kept)+'</summary>'+plan.details.map(x=>'<p>'+h(x.label)+' · '+h(x.kind)+'</p>').join('')+(plan.total+plan.stats.kept>plan.details.length?'<p>Показаны первые '+plan.details.length+' отличий.</p>':'')+'</details>':'')+
+    '<details class="bk-details"><summary>'+(plan.details?.length?'Подробнее об отличиях · '+fmt(plan.total+plan.stats.kept):'Подробнее о копии')+'</summary><div></div></details>'+
     (confirm?'<div class="bk-safe">'+icon('shield')+'<span>Перед изменением создадим снимок текущих данных. После восстановления сверим сохранённые записи.</span></div>'+(replace?'<label class="bk-agree"><input type="checkbox" '+(agreed?'checked ':'')+(busy?'disabled ':'')+'>Я понимаю, что записи вне копии будут удалены</label>':''):'')+
     '<div class="bk-buttons">'+(stale?btn('recheck','Проверить заново','bk-primary',busy):confirm?btn('apply',busy?'Восстановление…':replace?'Заменить данные':'Объединить данные',replace?'bk-danger':'bk-primary',!canApply||(replace&&!agreed)):btn('confirm','Продолжить','bk-primary',!canApply))+btn(confirm?'preview':'home',confirm?'Назад':'Отмена','',busy)+(source.id&&!confirm?btn('snapshot-download','Скачать снимок','',busy):'')+'</div>';
+   // Only insert potentially identifying labels while the user is inspecting them.
+   const details=main.querySelector('.bk-details'),label=source.label;
+   details.ontoggle=()=>{
+    details.querySelector('div').innerHTML=details.open?
+     '<p>'+h(label)+'</p>'+(plan.error?'<p>'+h(plan.error)+'</p>':'')+
+     (plan.details||[]).map(x=>'<p>'+h(x.label)+' · '+h(x.kind)+'</p>').join('')+
+     (plan.details?.length&&plan.total+plan.stats.kept>plan.details.length?'<p>Показаны первые '+plan.details.length+' отличий.</p>':''):'';
+   };
   }
   $('.bk-number').textContent=loaded&&!loadError?snapshots.length+' из '+SNAPSHOT_LIMIT:'—';
   $('.pref-snaps').innerHTML=loadError?'Не удалось прочитать локальные снимки.':!loaded?'Проверяем снимки…':snapshots.length?snapshots.map(s=>'<button type="button" class="pref-row" data-bk="snapshot" data-id="'+Number(s.id)+'"'+(busy?' disabled':'')+'><span class="pref-icon">'+icon('archive')+'</span><span class="pref-copy"><strong>'+h(date(s.createdAt,true))+'</strong><small>'+h(SNAPSHOT_NAMES[s.stage]||'Локальный снимок')+' · '+fmt(s.sessions)+' сесс. · '+fmt(s.finance)+' оп.</small></span>'+icon('next')+'</button>').join(''):'<p class="bk-desc">Снимков пока нет.</p>';
@@ -147,5 +163,5 @@ export function mountGraphiteBackups(section,{onRestored,chooseFile}){
   if(action!=='file')main.querySelector('button')?.focus({preventScroll:true});
  });
  paint();
- return {refresh,preview,fileError,refreshPrivacy:paint,leave(){if(!busy){step='home';source=null;setMessage('');paint();}}};
+ return {refresh,preview,fileError,leave(){if(!busy){step='home';source=null;setMessage('');paint();}}};
 }

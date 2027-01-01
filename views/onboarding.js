@@ -37,7 +37,7 @@ export function mountOnboarding(home,controller,getRecords){
  let previous='';
  function refresh(){
   const {sessions,finance}=getRecords(),progress=controller.progress(sessions,finance);
-  const visible=progress.visible&&!document.documentElement.hasAttribute('data-private');
+  const visible=progress.visible;
   section.hidden=!visible;home.classList.toggle('gh-setup-active',visible);
   // Avoid replacing focused controls when refreshing unrelated statistics.
   const key=String(progress.session)+String(progress.financial);
