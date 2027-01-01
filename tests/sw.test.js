@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const ORIGIN = 'https://example.test';
 const SCOPE = ORIGIN + '/app/';
 
-const CACHE = 'rg-analytics-shell-v142-mvp';
+const CACHE = 'rg-analytics-shell-v144-mvp';
 function loadWorker(network) {
   const stores = new Map(), listeners = {}, calls = { skipWaiting: 0, claim: 0 };
   const makeCache = name => {

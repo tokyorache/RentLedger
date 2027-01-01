@@ -2,7 +2,7 @@ import {saveImportSnapshot} from './backup-storage.js?v=3';
 import {applyHistoryAction} from './history-model.js?v=4';
 import core from '../core.js?v=12';
 import { state, saveHistoryChange, withStorageLock, isStorageBlocked, verifyRevision } from '../store.js?v=13';
-import { privateMode, escapeHtml as h, showToast } from '../ui.js?v=2';
+import { escapeHtml as h, showToast } from '../ui.js?v=2';
 import { sessionMutationIssue } from './finance-model.js?v=4';
 import { emitDataChanged } from '../events.js';
 import { groupSessionsByMonth, sessionMonthLabel, sessionsForExactAccount, registerGraphiteSessionView, clearAccountScope, renderSessions, exportSessionsCsv } from './sessions.js?v=20';
@@ -10,8 +10,8 @@ import { groupSessionsByMonth, sessionMonthLabel, sessionsForExactAccount, regis
 const { parseDateTime, formatDateTime, sessionRecordError, sessionKey, RUB_PER_MINUTE, dayKey, MAX_SESSION_MINUTES }=core;
 export const SESSION_PAGE_SIZE=8;
 const n=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:2});
-const mins=(x,masked)=>masked?'••••':n(x);
-const income=(x,masked)=>masked?'•••• ₽':(x*RUB_PER_MINUTE).toLocaleString('ru-RU',{style:'currency',currency:'RUB'});
+const mins=(x)=>n(x);
+const income=(x)=>(x*RUB_PER_MINUTE).toLocaleString('ru-RU',{style:'currency',currency:'RUB'});
 const shortMonths='янв фев мар апр мая июн июл авг сен окт ноя дек'.split(' ');
 const paths={left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',down:'m6 9 6 6 6-6',search:'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm6-2 5 5',close:'m6 6 12 12M18 6 6 18',edit:'m4 16 12-12 4 4L8 20H4Z',trash:'M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>';
@@ -48,26 +48,26 @@ export function editSessionRecord(old,fields,rows){
 }
 const prop=(label,value)=>'<span><small>'+h(label)+'</small>'+h(value)+'</span>';
 const action=(key,label,glyph='')=>'<button type="button" data-ss-act="'+key+'">'+(glyph?icon(glyph):'')+h(label)+'</button>';
-export function sessionDetailMarkup(r,mode='',masked=false){
+export function sessionDetailMarkup(r,mode=''){
  if(mode==='delete')return '<div class="ss-detail"><strong>Удалить эту сессию?</strong><div class="ss-actions">'+action('cancel','Отмена')+action('confirm','Удалить сессию')+'</div></div>';
  const d=parseDateTime(r.startedAt);
- if(mode==='edit'&&!masked&&d)return '<form class="ss-detail ss-edit"><div class="ss-form"><label>Аккаунт<input name="account" required value="'+h(r.account)+'"></label><label>Игра<input name="game" required value="'+h(r.game)+'"></label><label>Дата<input name="date" type="date" required value="'+dayKey(d)+'"></label><label>Начало<input name="time" type="time" step="1" required value="'+time(d)+'"></label><label>Начислено минут<input name="minutes" type="number" step="any" min="0.000000001" max="'+MAX_SESSION_MINUTES+'" required value="'+h(r.duration)+'"></label></div><div class="ss-error" role="alert"></div><div class="ss-actions"><button type="submit" class="ss-main">Сохранить</button>'+action('cancel','Отмена')+'</div></form>';
- return '<div class="ss-detail"><div class="ss-info">'+prop('Начало',formatDateTime(r.startedAt,true))+prop('Начислено минут',mins(r.duration,masked))+prop('Доход',income(r.duration,masked))+'</div><div class="ss-actions"><button type="button" data-account-link="'+h(r.account)+'">Открыть аккаунт</button>'+(!masked?action('edit','Редактировать','edit'):'')+action('delete','Удалить','trash')+'</div></div>';
+ if(mode==='edit'&&d)return '<form class="ss-detail ss-edit"><div class="ss-form"><label>Аккаунт<input name="account" required value="'+h(r.account)+'"></label><label>Игра<input name="game" required value="'+h(r.game)+'"></label><label>Дата<input name="date" type="date" required value="'+dayKey(d)+'"></label><label>Начало<input name="time" type="time" step="1" required value="'+time(d)+'"></label><label>Начислено минут<input name="minutes" type="number" step="any" min="0.000000001" max="'+MAX_SESSION_MINUTES+'" required value="'+h(r.duration)+'"></label></div><div class="ss-error" role="alert"></div><div class="ss-actions"><button type="submit" class="ss-main">Сохранить</button>'+action('cancel','Отмена')+'</div></form>';
+ return '<div class="ss-detail"><div class="ss-info">'+prop('Начало',formatDateTime(r.startedAt,true))+prop('Начислено минут',mins(r.duration))+prop('Доход',income(r.duration))+'</div><div class="ss-actions"><button type="button" data-account-link="'+h(r.account)+'">Открыть аккаунт</button>'+(action('edit','Редактировать','edit'))+action('delete','Удалить','trash')+'</div></div>';
 }
-export function sessionRowMarkup(r,selected=null,mode='',masked=false){
+export function sessionRowMarkup(r,selected=null,mode=''){
  const d=parseDateTime(r.startedAt),open=selected===String(r.id);
- return '<div class="ss-item"><button type="button" class="ss-grid ss-entry" aria-expanded="'+open+'" data-ss-id="'+h(r.id)+'"><span>'+(d?d.getDate()+' '+shortMonths[d.getMonth()]:'Без даты')+'<small>'+(d?time(d).slice(0,5):'—')+'</small></span><span class="ss-game">'+h(r.game)+'<small class="ss-compact">'+h(r.account)+'</small></span><span class="ss-wide">'+h(r.account)+'</span><span class="ss-wide ss-right">'+mins(r.duration,masked)+'</span><span class="ss-right ss-amount">'+income(r.duration,masked)+'<small class="ss-compact">'+mins(r.duration,masked)+' мин</small></span><span class="ss-chevron">'+icon('right')+'</span></button>'+(open?sessionDetailMarkup(r,mode,masked):'')+'</div>';
+ return '<div class="ss-item"><button type="button" class="ss-grid ss-entry" aria-expanded="'+open+'" data-ss-id="'+h(r.id)+'"><span>'+(d?d.getDate()+' '+shortMonths[d.getMonth()]:'Без даты')+'<small>'+(d?time(d).slice(0,5):'—')+'</small></span><span class="ss-game">'+h(r.game)+'<small class="ss-compact">'+h(r.account)+'</small></span><span class="ss-wide">'+h(r.account)+'</span><span class="ss-wide ss-right">'+mins(r.duration)+'</span><span class="ss-right ss-amount">'+income(r.duration)+'<small class="ss-compact">'+mins(r.duration)+' мин</small></span><span class="ss-chevron">'+icon('right')+'</span></button>'+(open?sessionDetailMarkup(r,mode):'')+'</div>';
 }
 function pager(key,p){
  if(p.pages<=1)return '';
  const arrow=(page,label,glyph)=>'<button type="button" data-ss-step="'+page+'" aria-label="'+label+'"'+(page<0||page>=p.pages?' disabled':'')+'>'+icon(glyph)+'</button>';
  return '<div class="ss-pages" data-ss-pages="'+key+'"><span>'+n(p.first)+'–'+n(p.last)+' из '+n(p.total)+'</span><div>'+arrow(p.page-1,'Новые сессии','left')+'<select aria-label="Страница сессий">'+Array.from({length:p.pages},(_,i)=>'<option value="'+i+'"'+(i===p.page?' selected':'')+'>'+(i+1)+' / '+p.pages+'</option>').join('')+'</select>'+arrow(p.page+1,'Предыдущие сессии','right')+'</div></div>';
 }
-export function sessionMonthMarkup(g,expanded,page,selected,mode,masked){
+export function sessionMonthMarkup(g,expanded,page,selected,mode){
  const metric=(label,value,extra='')=>'<span class="ss-metric '+extra+'"><small>'+label+'</small>'+value+'</span>';
  if(!g.sessions.length)return '<article class="ss-month"><button class="ss-month-head ss-no-month" disabled type="button"><span class="ss-title">'+h(g.label)+'</span><span class="ss-no-label">Нет сессий</span></button></article>';
  const p=sessionPage(g.sessions,page);
- return '<article class="ss-month" aria-label="'+h(g.label)+'"><button class="ss-month-head" type="button" aria-expanded="'+expanded+'" data-ss-key="'+g.key+'"><span class="ss-title">'+h(g.label)+'</span>'+metric('Сессии',n(g.sessions.length))+metric('Минуты',mins(g.minutes,masked))+metric('Доход',income(g.minutes,masked),'ss-money')+'<span class="ss-head-chev">'+icon('down')+'</span></button>'+(expanded?'<div class="ss-grid ss-labels"><span>Начало</span><span>Игра</span><span>Аккаунт</span><span class="ss-right">Минуты</span><span class="ss-right">Доход</span></div>'+p.rows.map(r=>sessionRowMarkup(r,selected,mode,masked)).join('')+pager(g.key,{...p,total:g.sessions.length}):'')+'</article>';
+ return '<article class="ss-month" aria-label="'+h(g.label)+'"><button class="ss-month-head" type="button" aria-expanded="'+expanded+'" data-ss-key="'+g.key+'"><span class="ss-title">'+h(g.label)+'</span>'+metric('Сессии',n(g.sessions.length))+metric('Минуты',mins(g.minutes))+metric('Доход',income(g.minutes),'ss-money')+'<span class="ss-head-chev">'+icon('down')+'</span></button>'+(expanded?'<div class="ss-grid ss-labels"><span>Начало</span><span>Игра</span><span>Аккаунт</span><span class="ss-right">Минуты</span><span class="ss-right">Доход</span></div>'+p.rows.map(r=>sessionRowMarkup(r,selected,mode)).join('')+pager(g.key,{...p,total:g.sessions.length}):'')+'</article>';
 }
 
 export function mountGraphiteSessions(section,{requestImport}={}){
@@ -83,8 +83,8 @@ export function mountGraphiteSessions(section,{requestImport}={}){
  const inYear=()=>journalYear(journal,year,find.value);
  const populated=()=>inYear().filter(g=>g.sessions.length);
  function refresh(){
-  const masked=privateMode();
-  if(masked){if(mode==='edit')clearSelection();}
+
+
   const previousYear=year;
   journal=sessionJournal(state.sessions,{query:find.value,account:scope});
   if(!journal.years.includes(year))year=journal.years[0]||'';
@@ -104,7 +104,7 @@ export function mountGraphiteSessions(section,{requestImport}={}){
   $('.ss-collapse').hidden=!count;
   $('.ss-collapse').textContent=expanded.size?'Свернуть все':'Раскрыть все';
   $('.ss-scope').hidden=!scope;$('.ss-scope').innerHTML=scope?'Аккаунт: '+h(scopeName)+' '+action('clear-scope','Сбросить'):'';
-  list.innerHTML=count?groups.map(g=>sessionMonthMarkup(g,expanded.has(g.key),expanded.get(g.key),selected,mode,masked)).join(''):'<div class="ss-empty"><strong>'+(state.sessions.length?'Сессий не найдено':'Пока нет сессий')+'</strong><span>'+(state.sessions.length?'Проверьте логин или название игры':'Импортируйте подробный отчёт RentalGames.')+'</span>'+(state.sessions.length?action('reset','Сбросить поиск'):action('import','Импорт сессий'))+'</div>';
+  list.innerHTML=count?groups.map(g=>sessionMonthMarkup(g,expanded.has(g.key),expanded.get(g.key),selected,mode)).join(''):'<div class="ss-empty"><strong>'+(state.sessions.length?'Сессий не найдено':'Пока нет сессий')+'</strong><span>'+(state.sessions.length?'Проверьте логин или название игры':'Импортируйте подробный отчёт RentalGames.')+'</span>'+(state.sessions.length?action('reset','Сбросить поиск'):action('import','Импорт сессий'))+'</div>';
   $('.ss-bottom [data-ss-act="csv"]').disabled=!count;
   $('.ss-bottom [data-ss-act="import"]').hidden=!state.sessions.length;
  }
@@ -160,7 +160,7 @@ export function mountGraphiteSessions(section,{requestImport}={}){
  root.addEventListener('change',e=>{const p=e.target.closest('[data-ss-pages]');if(p&&e.target.matches('select'))turn(p.dataset.ssPages,Number(e.target.value));});
  root.addEventListener('submit',e=>{
   if(!e.target.matches('.ss-edit'))return;e.preventDefault();
-  if(privateMode()||!editing||busy)return;
+  if(!editing||busy)return;
   const r=editSessionRecord(editing,Object.fromEntries(new FormData(e.target)),state.sessions);
   if(r.error){e.target.querySelector('.ss-error').textContent=r.error;return;}
   if(JSON.stringify(r.next)===JSON.stringify(editing)){mode='';editing=null;refresh();return;}
@@ -177,7 +177,7 @@ export function mountGraphiteSessions(section,{requestImport}={}){
   if(ssAct==='clear-scope'||ssAct==='reset'){clearAccountScope();find.value='';reset=true;renderSessions();return;}
   const r=state.sessions.find(x=>String(x.id)===selected);if(!r||busy)return;
   if(ssAct==='confirm'){change(null,r);return;}
-  if(ssAct==='edit'&&!privateMode()){mode='edit';editing=r;}
+  if(ssAct==='edit'){mode='edit';editing=r;}
   else if(ssAct==='delete'){mode='delete';editing=null;}
   else if(ssAct==='cancel'){mode='';editing=null;}
   else return;

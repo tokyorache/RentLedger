@@ -1,6 +1,6 @@
 import core from '../core.js?v=12';
 import { renderBalance } from './balance.js?v=5';
-import { privateMode, money, escapeHtml } from '../ui.js?v=2';
+import { money, escapeHtml } from '../ui.js?v=2';
 import { buildHomeTrend, accountShare } from './dashboard-model.js?v=4';
 import { mountHomeTrend } from './home-chart.js?v=3';
 
@@ -23,7 +23,6 @@ export function mountGraphiteHome(periodBar) {
         <button class="button button-primary" type="button" data-open-page="sessions" data-focus-import="true">Импортировать сессии</button>
         <button class="button" type="button" data-open-page="finance" data-focus-import="true">Импортировать финансы</button>
       </div>
-      <p class="sub gh-private-empty" hidden>Чтобы начать импорт, включите отображение финансовых показателей.</p>
     </section>
     <section class="card gh-card gh-chart-card" id="gHomeChartCard" hidden aria-labelledby="gHomeChartTitle">
       <div class="gh-income-head">
@@ -73,37 +72,30 @@ function dateLabel(range) {
 }
 
 export function renderGraphiteHome(model) {
-  const hidden=privateMode(),show=model.hasData;
+  const show=model.hasData;
   for(const id of ['gHomeBalance','gHomeChartCard','gHomeMetrics','gHomeRankCard'])byId(id).hidden=!show;
   byId('gHomeEmpty').hidden=show;
-  byId('gHomeEmpty').querySelector('.gh-private-empty').hidden=!hidden;
   byId('dashboard').classList.toggle('gh-no-data',!show);
 
   renderBalance('gHome',model.balance);
-  byId('gHomeMinutes').textContent=hidden?'•••• мин':model.balance.balanceMinutes===null?'Нет данных о минутах':fmt(model.balance.balanceMinutes)+' мин';
-  byId('gHomeMinutes').title=hidden||!model.balance.balanceAt?'':(model.balance.calculated?'Расчёт на ':'По данным на ')+core.formatDateTime(model.balance.balanceAt);
+  byId('gHomeMinutes').textContent=model.balance.balanceMinutes===null?'Нет данных о минутах':fmt(model.balance.balanceMinutes)+' мин';
+  byId('gHomeMinutes').title=!model.balance.balanceAt?'':(model.balance.calculated?'Расчёт на ':'По данным на ')+core.formatDateTime(model.balance.balanceAt);
   byId('gHomeEarned').textContent=money(model.income);
-  byId('gHomeAverage').textContent=hidden?'•••• ₽':model.average===null?'Нет данных':money(model.average);
-  byId('gHomePayout').textContent=hidden?'•••• ₽':model.hasFinance?money(model.payouts.withdrawnNetRub):'Нет данных';
-  byId('gHomePayout').title=hidden||!model.hasFinance?'':'После комиссии 3%';
+  byId('gHomeAverage').textContent=model.average===null?'Нет данных':money(model.average);
+  byId('gHomePayout').textContent=model.hasFinance?money(model.payouts.withdrawnNetRub):'Нет данных';
+  byId('gHomePayout').title=!model.hasFinance?'':'После комиссии 3%';
   byId('gHomeDates').textContent=dateLabel(model.range);
-  byId('gHomeSessions').textContent=hidden?'••••':fmt(model.sessions.length);
-  byId('gHomeTotalMinutes').textContent=hidden?'••••':fmt(model.mins);
+  byId('gHomeSessions').textContent=fmt(model.sessions.length);
+  byId('gHomeTotalMinutes').textContent=fmt(model.mins);
   const change=byId('gHomeChange');
-  change.hidden=hidden||model.change===null;
+  change.hidden=model.change===null;
   change.textContent=change.hidden?'':(model.change>0?'↗ ':model.change<0?'↘ ':'')+fmt(Math.abs(model.change))+' %';
   change.className='gh-change '+(model.change<0?'negative':model.change>0?'positive':'');
-  byId('gHomeCompare').textContent=hidden?'Финансовые показатели скрыты':model.period.compare?
+  byId('gHomeCompare').textContent=model.period.compare?
     (model.change===null?'Нет данных для сравнения':'Предыдущий период · '+money(model.prevIncome)):
     '';
-  byId('gHomeCompare').hidden=!hidden&&!model.period.compare;
+  byId('gHomeCompare').hidden=!model.period.compare;
   const chart=byId('gHomeTrend');
-  if(hidden){
-    // Удаляем график, tooltip и aria-valuetext вместе с числами.
-    chart.replaceChildren();chart.classList.add('gh-chart-empty');chart.textContent='График скрыт';
-    byId('gHomeRanks').textContent='Рейтинг скрыт';
-  } else {
-    mountHomeTrend(chart,buildHomeTrend(model));
+  mountHomeTrend(chart,buildHomeTrend(model));
     byId('gHomeRanks').innerHTML=homeRankingHtml(model);
-  }
 }

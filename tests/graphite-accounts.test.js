@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildAccountRows} from '../views/accounts.js';
-import {sortAccountRows,accountGamePage,editOneAccountCost,accountTableHtml,accountTrend,paybackMarkup} from '../views/graphite-accounts.js';
+import {accountTotals,sortAccountRows,accountGamePage,editOneAccountCost,accountTableHtml,accountTrend,paybackMarkup} from '../views/graphite-accounts.js';
 
 const now=new Date(2026,11,25,12);
 const row=(account,game,duration,day=25)=>({account,game,duration,startedAt:'2026-12-'+String(day).padStart(2,'0')+' 10:00:00'});
@@ -12,7 +12,6 @@ test('Graphite accounts: сортировка, неактивные аккаун
  assert.equal(rows.length,3);assert.equal(rows.find(r=>r.name==='C').income,0);
  assert.deepEqual(sortAccountRows(rows,'income',-1).map(r=>r.name),['A','B','C']);
  assert.deepEqual(sortAccountRows(rows,'rate',1).map(r=>r.name),['B','A','C']);
- assert.deepEqual(sortAccountRows(rows,'income',-1,true).map(r=>r.name),['A','B','C']);
  assert.equal(rows.find(r=>r.name==='A').payback.cost,100);
 });
 test('Graphite accounts: поиск 50 игр, страницы по 10, последняя страница и пустой результат',()=>{
@@ -36,13 +35,11 @@ test('Graphite accounts: целевое редактирование стоим�
  assert.equal(editOneAccountCost(costs,'A','__proto__','15').value.a.games['__proto__'],15);
  assert.equal(editOneAccountCost(costs,'A',null,'').value.a.accountCost,null);
 });
-test('Graphite accounts: таблица экранирует имена, в приватном режиме нет сумм, минут, графиков или процентов',()=>{
+test('Graphite accounts: таблица экранирует имена, показывает вложения и окупаемость',()=>{
  const rows=buildAccountRows([row('<A>','<Game>',12345)],'all',now,{'<a>':{accountCost:101,games:{}}});
- const html=accountTableHtml(rows,'all',now,false,'income',-1);
- assert.match(html,/&lt;A&gt;/);assert.doesNotMatch(html,/<A>/);assert.match(html,/gac-spark/);
- const hidden=accountTableHtml(rows,'all',now,true,'name',1);
- assert.doesNotMatch(hidden,/gac-spark|progressbar|12.?345|101,00/);
- assert.match(hidden,/••••/);assert.doesNotMatch(paybackMarkup(rows[0].payback,true),/progressbar|%/);
+ const html=accountTableHtml(rows,'all',now,'income',-1);
+ assert.match(html,/&lt;A&gt;/);assert.doesNotMatch(html,/<A>/);assert.doesNotMatch(html,/gac-spark/);assert.match(html,/Вложено/);assert.match(html,/Окупился/);
+ assert.match(html,/101,00/);assert.match(html,/progressbar/);
 });
 test('Graphite accounts: график совпадает с начислениями, ноль вложений и отсутствие цены различаются',()=>{
  const rows=buildAccountRows([row('A','Game',600,19),row('A','Game',120,25),row('B','Game',60)],'7d',now,{a:{accountCost:0,games:{}}});
@@ -50,4 +47,22 @@ test('Graphite accounts: график совпадает с начисления
  assert.equal(accountTrend(a,'7d',now).points.length,7);
  assert.ok(Math.abs(accountTrend(a,'7d',now).points.reduce((s,p)=>s+p.value,0)-a.income)<1e-8);
  assert.match(paybackMarkup(a.payback),/Без вложений/);assert.match(paybackMarkup(b.payback),/Не указана/);
+});
+
+test('Сводка суммирует только положительные остатки, не компенсирует их превышением и не дублирует стоимость игр',()=>{
+ const rows=buildAccountRows([row('A','Game',6000),row('B','Game',120),row('C','Other',120),row('D','Free',600)],'today',now,{...costs,d:{accountCost:0,games:{free:99}}});
+ const totals=accountTotals(rows);
+ assert.deepEqual(totals,{invested:180,remaining:73,positive:2,paid:1,unknown:1,partial:0});
+ assert.match(paybackMarkup(rows[0].payback),/width:100%/);
+ assert.match(paybackMarkup(rows[0].payback),/350%/);
+ assert.deepEqual(accountTotals([]),{invested:0,remaining:0,positive:0,paid:0,unknown:0,partial:0});
+});
+test('Частичный расчёт включает покупки без сессий и исключает начисления игр без цены',()=>{
+ const rows=buildAccountRows([row('A','Game',120,5),row('A','Other',6000)],'today',now,{a:{accountCost:null,games:{game:50,old:71}}});
+ const p=rows[0].payback;
+ assert.equal(accountTotals(rows).remaining,114);assert.equal(p.earned,7);
+ assert.match(paybackMarkup(p),/Частично · 2 из 3/);
+ assert.match(paybackMarkup(p.games.find(g=>g.key==='old'),true),/71,00/);
+ assert.doesNotMatch(paybackMarkup(p.games.find(g=>g.key==='other'),true),/progressbar|%/);
+ assert.match(accountTableHtml(rows,'today',now,'name',1),/Частично/);
 });

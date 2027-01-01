@@ -77,7 +77,7 @@ export function mergeEditedGameCosts(editedGames, previousGames = {}) {
 }
 
 export function renderAccounts(now = new Date()) {
- const periodMode=document.getElementById('globalPeriod')?.value||'30d';
+ const periodMode='all';
  const accountRows=buildAccountRows(state.sessions,periodMode,now,state.accountCosts);
  renderGraphiteAccounts(document.getElementById('accountsContent'),accountRows,periodMode,now,renderAccounts);
 }
