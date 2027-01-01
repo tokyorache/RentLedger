@@ -5,6 +5,7 @@ import { emptyState } from '../ui.js';
 
 const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const graphite = readFileSync(new URL('../graphite.css',import.meta.url),'utf8');
 const ui = readFileSync(new URL('../ui.js', import.meta.url), 'utf8');
 const accounts = readFileSync(new URL('../views/graphite-accounts.js', import.meta.url), 'utf8');
 const sessions = readFileSync(new URL('../views/graphite-sessions.js', import.meta.url), 'utf8');
@@ -33,9 +34,9 @@ test('DS-03/UX-06: showToast принимает kind, ошибки идут че
   assert.match(ui, /toast\.dataset\.kind = level/);
   assert.match(ui, /level === 'error' \? 'alert' : 'status'/);
   assert.match(ui, /level === 'error' \? 'assertive' : 'polite'/);
-  assert.match(css, /\.toast\[data-kind="error"\]\{border-left-color:var\(--color-danger\)\}/);
-  assert.match(css, /\.toast\[data-kind="success"\]\{border-left-color:var\(--color-success\)\}/);
-  assert.match(css, /\.toast\[data-kind="warning"\]\{border-left-color:var\(--color-warning\)\}/);
+  assert.match(graphite, /\.toast\[data-kind="error"\] \.toast-icon\{color:var\(--red\)\}/);
+  assert.match(graphite, /\.toast\[data-kind="success"\] \.toast-icon\{color:var\(--green\)\}/);
+  assert.match(graphite, /\.toast\[data-kind="warning"\] \.toast-icon\{color:var\(--amber\)\}/);
   assert.match(html, /id="toast"[^>]*aria-atomic="true"/);
   assert.doesNotMatch(app, /\balert\(/);
   assert.match(app,/graphite\.backupView\.fileError\(err\.message\)/);

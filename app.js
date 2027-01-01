@@ -18,7 +18,7 @@ import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/ac
 import { mountGraphite } from './views/graphite.js?v=26';
 import { sessionMutationIssue } from './views/finance-model.js?v=4';
 import { createOnboarding } from './views/onboarding.js?v=2';
-import { renderDiagnostics } from './views/diagnostics.js?v=144';
+import { renderDiagnostics } from './views/diagnostics.js?v=146';
 
 installInteractionPolicy();
 
@@ -162,8 +162,11 @@ const clearFinanceYes=document.getElementById('clearFinanceYes');
 const clearFinanceCancel=document.getElementById('clearFinanceCancel');
 const clearFinanceCount=document.getElementById('clearFinanceCount');
 function hideClearFinanceConfirm(){
+  if(clearFinanceConfirm.open)clearFinanceConfirm.close();
   clearFinanceConfirm.hidden=true;
   clearFinanceButton.hidden=false;
+  clearFinanceYes.disabled=false;
+  clearFinanceCancel.disabled=false;
   clearFinanceButton.setAttribute('aria-expanded','false');
 }
 clearFinanceButton.addEventListener('click',()=>{
@@ -172,10 +175,15 @@ clearFinanceButton.addEventListener('click',()=>{
   clearFinanceButton.hidden=true;
   clearFinanceButton.setAttribute('aria-expanded','true');
   clearFinanceConfirm.hidden=false;
+  clearFinanceConfirm.showModal();
   clearFinanceCancel.focus();
 });
 clearFinanceCancel.addEventListener('click',()=>{hideClearFinanceConfirm();clearFinanceButton.focus();});
+clearFinanceConfirm.addEventListener('cancel',e=>{e.preventDefault();if(clearFinanceYes.disabled)return;hideClearFinanceConfirm();clearFinanceButton.focus();});
 clearFinanceYes.addEventListener('click',async()=>{
+  if(clearFinanceYes.disabled)return;
+  clearFinanceYes.disabled=true;
+  clearFinanceCancel.disabled=true;
   const saved=await withStorageLock(()=>saveHistoryChange('finance',[],{kind:'delete'}));
   if(!saved){emitDataChanged();hideClearFinanceConfirm();return;}
   hideClearFinanceConfirm();
@@ -191,8 +199,11 @@ const clearSessionsConfirm=document.getElementById('clearSessionsConfirm');
 const clearSessionsYes=document.getElementById('clearSessionsYes');
 const clearSessionsCancel=document.getElementById('clearSessionsCancel');
 function hideClearSessionsConfirm(){
+  if(clearSessionsConfirm.open)clearSessionsConfirm.close();
   clearSessionsConfirm.hidden=true;
   clearSessionsButton.hidden=false;
+  clearSessionsYes.disabled=false;
+  clearSessionsCancel.disabled=false;
   clearSessionsButton.setAttribute('aria-expanded','false');
 }
 clearSessionsButton.addEventListener('click',()=>{
@@ -200,15 +211,15 @@ clearSessionsButton.addEventListener('click',()=>{
   clearSessionsButton.hidden=true;
   clearSessionsButton.setAttribute('aria-expanded','true');
   clearSessionsConfirm.hidden=false;
+  clearSessionsConfirm.showModal();
   clearSessionsCancel.focus();
 });
 clearSessionsCancel.addEventListener('click',()=>{hideClearSessionsConfirm();clearSessionsButton.focus();});
-document.addEventListener('keydown',event=>{
-  if(event.key!=='Escape')return;
-  if(!clearSessionsConfirm.hidden){hideClearSessionsConfirm();clearSessionsButton.focus();}
-  else if(!clearFinanceConfirm.hidden){hideClearFinanceConfirm();clearFinanceButton.focus();}
-});
+clearSessionsConfirm.addEventListener('cancel',e=>{e.preventDefault();if(clearSessionsYes.disabled)return;hideClearSessionsConfirm();clearSessionsButton.focus();});
 clearSessionsYes.addEventListener('click',async()=>{
+  if(clearSessionsYes.disabled)return;
+  clearSessionsYes.disabled=true;
+  clearSessionsCancel.disabled=true;
   let previous=[],issue=null;
   const saved=await withStorageLock(()=>{
     previous=state.sessions.slice();

@@ -1,6 +1,6 @@
 import {state,isStorageBlocked,readRecoveryLedger,withStorageLock,verifyRevision,markBackupExported,getLastBackupStamp} from '../store.js?v=13';
 import core from '../core.js?v=12';
-import {escapeHtml as h,showToast} from '../ui.js?v=2';
+import {escapeHtml as h,showToast,feedbackIcon} from '../ui.js?v=2';
 import {backupPayload,snapshotSummaries,readSnapshot,readManualBackup,saveManualBackup,SNAPSHOT_LIMIT,SNAPSHOT_NAMES} from './backup-storage.js?v=3';
 import {planBackup,restoreGraphiteBackup,reminderStatus,checkBackupSize} from './backup-model.js?v=3';
 const fmt=n=>Number(n).toLocaleString('ru-RU');
@@ -22,7 +22,7 @@ function download(data){
 export function mountGraphiteBackups(section,{onRestored,chooseFile,onStatus}){
  const wrap=document.createElement('div');wrap.className='prefs pref-backups';
  const select=(key,values,text)=>'<span class="pref-select"><select aria-label="'+(key==='days'?'По времени':'По числу изменений')+'" data-bk-pref="'+key+'">'+values.map(v=>'<option value="'+v+'">'+text(v)+'</option>').join('')+'</select></span>';
- wrap.innerHTML='<div class="bk-status" role="status" hidden></div><div class="bk-main"></div><div class="bk-columns"><section class="bk-local"><div class="bk-heading"><h3>Автоматические снимки</h3><span class="bk-number"></span></div><div class="pref-panel pref-snaps" aria-live="polite">Проверяем снимки…</div><p class="pref-note">Перед опасными изменениями сохраняется текущее состояние. Новый снимок заменяет самый старый.</p></section><section class="bk-side"><h3>Напоминания</h3><div class="pref-panel"><label class="pref-row"><span class="pref-icon">'+icon('clock')+'</span><span class="pref-copy"><strong>По времени</strong></span>'+select('days',DAYS,v=>'Через '+v+' '+(v===1?'день':v===3?'дня':'дней'))+'</label><label class="pref-row"><span class="pref-icon">'+icon('list')+'</span><span class="pref-copy"><strong>По числу изменений</strong></span>'+select('changes',CHANGES,v=>'После '+v)+'</label></div><p class="pref-note">На Главной появится напоминание, когда сработает одно из условий.</p><h3>Хранение данных</h3><div class="pref-panel bk-storage"><div>'+icon('disk')+'<strong>В этом браузере</strong></div><p>При очистке данных сайта снимки исчезнут. Для переноса на другое устройство сохраните JSON-файл вне браузера.</p></div></section></div>';
+ wrap.innerHTML='<div class="bk-status" role="status" hidden></div><div class="bk-main"></div><div class="bk-columns"><section class="bk-local"><div class="bk-heading"><h3>Автоматические снимки</h3><span class="bk-number"></span></div><div class="pref-panel pref-snaps" aria-live="polite"><p class="g-loading" role="status">Проверяем снимки…</p></div><p class="pref-note">Перед опасными изменениями сохраняется текущее состояние. Новый снимок заменяет самый старый.</p></section><section class="bk-side"><h3>Напоминания</h3><div class="pref-panel"><label class="pref-row"><span class="pref-icon">'+icon('clock')+'</span><span class="pref-copy"><strong>По времени</strong></span>'+select('days',DAYS,v=>'Через '+v+' '+(v===1?'день':v===3?'дня':'дней'))+'</label><label class="pref-row"><span class="pref-icon">'+icon('list')+'</span><span class="pref-copy"><strong>По числу изменений</strong></span>'+select('changes',CHANGES,v=>'После '+v)+'</label></div><p class="pref-note">На Главной появится напоминание, когда сработает одно из условий.</p><h3>Хранение данных</h3><div class="pref-panel bk-storage"><div>'+icon('disk')+'<strong>В этом браузере</strong></div><p>При очистке данных сайта снимки исчезнут. Для переноса на другое устройство сохраните JSON-файл вне браузера.</p></div></section></div>';
  section.append(wrap);
  const $=s=>wrap.querySelector(s),main=$('.bk-main'),columns=$('.bk-columns');
  const reminder=document.createElement('button');reminder.type='button';reminder.className='bk-reminder';reminder.dataset.openPage='backups';reminder.hidden=true;
@@ -47,10 +47,19 @@ export function mountGraphiteBackups(section,{onRestored,chooseFile,onStatus}){
  }
  function paint(){
   const blocked=isStorageBlocked();
-  const status=$('.bk-status');status.hidden=!message;status.classList.toggle('bk-risk',failed);status.textContent=failed&&message?'Не удалось завершить действие.':message;
+  const status=$('.bk-status');status.hidden=!message&&!busy;status.classList.toggle('bk-risk',failed);status.replaceChildren();
+  status.setAttribute('role',failed?'alert':'status');
+  if(busy&&!message){
+   const loading=document.createElement('span');loading.className='g-loading';
+   loading.textContent=step==='confirm'?'Восстанавливаем данные…':step==='create'?'Подготавливаем копию…':'Проверяем данные…';status.append(loading);
+  }
+  if(message){
+   const glyph=document.createElement('span');glyph.className='bk-status-icon';glyph.innerHTML=feedbackIcon(failed?'warning':'success');status.append(glyph);
+   const copy=document.createElement('span');copy.textContent=failed?'Не удалось завершить действие.':message;status.append(copy);
+  }
   if(failed&&message){
    const info=document.createElement('details'),label=document.createElement('summary');
-   label.textContent='Подробности ошибки';info.append(label);status.append(info);
+   label.textContent='Подробности ошибки';info.append(label);status.lastElementChild.append(info);
    const detail=document.createElement('p'),reason=message;
    info.addEventListener('toggle',()=>{detail.textContent=info.open?reason:'';});
    info.append(detail);
@@ -60,6 +69,7 @@ export function mountGraphiteBackups(section,{onRestored,chooseFile,onStatus}){
   reminder.hidden=!warning;reminder.querySelector('small').textContent=changeCount===null?'Сохраните файл вне браузера':fmt(changeCount)+' изменений после копии';
   columns.hidden=['create','preview','confirm'].includes(step);
   main.classList.toggle('bk-panel',step!=='home');
+  main.setAttribute('aria-busy',String(busy));
   if(blocked){
    columns.hidden=true;
    main.innerHTML='<p class="bk-risk">Запись заблокирована. Можно скачать проверенную базу IndexedDB отдельно для сверки. Старая локальная копия останется без изменений. JSON содержит открытые данные.</p>'+btn('recovery',busy?'Проверка…':'Скачать JSON из IndexedDB','bk-primary',busy);
@@ -97,7 +107,7 @@ export function mountGraphiteBackups(section,{onRestored,chooseFile,onStatus}){
    };
   }
   $('.bk-number').textContent=loaded&&!loadError?snapshots.length+' из '+SNAPSHOT_LIMIT:'—';
-  $('.pref-snaps').innerHTML=loadError?'Не удалось прочитать локальные снимки.':!loaded?'Проверяем снимки…':snapshots.length?snapshots.map(s=>'<button type="button" class="pref-row" data-bk="snapshot" data-id="'+Number(s.id)+'"'+(busy?' disabled':'')+'><span class="pref-icon">'+icon('archive')+'</span><span class="pref-copy"><strong>'+h(date(s.createdAt,true))+'</strong><small>'+h(SNAPSHOT_NAMES[s.stage]||'Локальный снимок')+' · '+fmt(s.sessions)+' сесс. · '+fmt(s.finance)+' оп.</small></span>'+icon('next')+'</button>').join(''):'<p class="bk-desc">Снимков пока нет.</p>';
+  $('.pref-snaps').innerHTML=loadError?'Не удалось прочитать локальные снимки.':!loaded?'<p class="g-loading" role="status">Проверяем снимки…</p>':snapshots.length?snapshots.map(s=>'<button type="button" class="pref-row" data-bk="snapshot" data-id="'+Number(s.id)+'"'+(busy?' disabled':'')+'><span class="pref-icon">'+icon('archive')+'</span><span class="pref-copy"><strong>'+h(date(s.createdAt,true))+'</strong><small>'+h(SNAPSHOT_NAMES[s.stage]||'Локальный снимок')+' · '+fmt(s.sessions)+' сесс. · '+fmt(s.finance)+' оп.</small></span>'+icon('next')+'</button>').join(''):'<p class="bk-desc">Снимков пока нет.</p>';
   $('[data-bk-pref="days"]').value=String(config.days);$('[data-bk-pref="changes"]').value=String(config.changes);
  }
  function computeReminder(){
