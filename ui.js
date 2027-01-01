@@ -26,6 +26,39 @@ export function pluralRu(n, forms) {
   return forms[2];
 }
 
+const feedbackPaths = {
+  info:'M12 11v6m0-10h.01',
+  success:'m7 12 3 3 7-7',
+  warning:'M12 7v6m0 4h.01',
+  error:'m8 8 8 8m0-8-8 8'
+};
+export function feedbackIcon(kind='info') {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="'+(feedbackPaths[kind]||feedbackPaths.info)+'"/></svg>';
+}
+
+// The native dialog supplies keyboard trapping, Escape and modal semantics.
+export function confirmAction({title, description='', confirmLabel='Подтвердить', destructive=false}) {
+  const opener=document.activeElement;
+  const dialog=document.createElement('dialog');
+  dialog.className='g-dialog g-confirm';
+  dialog.setAttribute('aria-label',title);
+  dialog.innerHTML='<form method="dialog"><h2></h2><p></p><div class="g-confirm-actions"><button value="cancel" autofocus>Отмена</button><button value="confirm"></button></div></form>';
+  dialog.querySelector('h2').textContent=title;
+  const copy=dialog.querySelector('p');copy.textContent=description;copy.hidden=!description;
+  if(description){copy.id='g-confirm-description';dialog.setAttribute('aria-describedby',copy.id);}
+  const yes=dialog.querySelector('[value=confirm]');yes.textContent=confirmLabel;yes.classList.toggle('destructive-confirm',destructive);
+  document.body.append(dialog);
+  return new Promise(resolve=>{
+    dialog.addEventListener('close',()=>{
+      const approved=dialog.returnValue==='confirm';
+      dialog.remove();
+      if(opener?.isConnected)opener.focus({preventScroll:true});
+      resolve(approved);
+    },{once:true});
+    dialog.showModal();
+  });
+}
+
 const TOAST_MS = 10000;
 let toastTimer = null, toastDeadline = 0, toastRemaining = 0, toastActive = false;
 const getToast = () => document.getElementById('toast');
@@ -33,6 +66,7 @@ function hideToast(){
   const toast=getToast(); if(!toast)return;
   clearTimeout(toastTimer); toastTimer=null; toastActive=false; toastRemaining=0;
   toast.classList.remove('show');
+  toast.inert=true;
 }
 function toastPaused(toast){ return toast.matches(':hover') || toast.contains(document.activeElement); }
 function pauseToast(){
@@ -53,7 +87,14 @@ export function showToast(message, actionLabel, action, kind = 'info') {
   toast.dataset.kind = level;
   toast.setAttribute('role', level === 'error' ? 'alert' : 'status');
   toast.setAttribute('aria-live', level === 'error' ? 'assertive' : 'polite');
-  toast.replaceChildren(document.createTextNode(message));
+  const icon = document.createElement('span');
+  icon.className = 'toast-icon';
+  icon.innerHTML = feedbackIcon(level);
+  const copy = document.createElement('span');
+  copy.className = 'toast-message';
+  copy.textContent = message;
+  toast.inert=false;
+  toast.replaceChildren(icon, copy);
   if (actionLabel && action) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -70,7 +111,7 @@ if(toastElement){
   toastElement.addEventListener('mouseenter',pauseToast);
   toastElement.addEventListener('mouseleave',resumeToast);
   toastElement.addEventListener('focusin',pauseToast);
-  toastElement.addEventListener('focusout',event=>{ if(!toastElement.contains(event.relatedTarget))resumeToast(); });
+  toastElement.addEventListener('focusout',event=>{ if(!toastElement.contains(event.relatedTarget))queueMicrotask(resumeToast); });
 }
 
 export function setImportCollapsed(cardId, collapsed) {

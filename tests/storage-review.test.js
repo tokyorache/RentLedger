@@ -41,7 +41,10 @@ test('CR-15: reject 100k short rows before creating preview units or accepting d
 });
 
 test('CR-22: private preview and confirmation omit filename, descriptions, accounts and game labels',async()=>{
- const nodes=new Map(),events={},el=()=>({dataset:{},classList:{toggle(){}},querySelector:find,addEventListener:(k,fn)=>events[k]=fn,append(){},focus(){}});
+ const nodes=new Map(),events={},el=()=>({dataset:{},classList:{toggle(){}},querySelector:find,addEventListener:(k,fn)=>events[k]=fn,
+  children:[],ownText:'',append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;this.ownText='';},
+  setAttribute(){},get lastElementChild(){return this.children.at(-1);},get textContent(){return this.ownText+this.children.map(c=>c.textContent||'').join('');},
+  set textContent(value){this.ownText=value;this.children=[];},focus(){}});
  function find(key){if(!nodes.has(key))nodes.set(key,el());return nodes.get(key);}
  const orig=globalThis.document;
  globalThis.document={createElement:el,querySelector:()=>null};

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const ORIGIN = 'https://example.test';
 const SCOPE = ORIGIN + '/app/';
 
-const CACHE = 'rg-analytics-shell-v144-mvp';
+const CACHE = 'rg-analytics-shell-v146-mvp';
 function loadWorker(network) {
   const stores = new Map(), listeners = {}, calls = { skipWaiting: 0, claim: 0 };
   const makeCache = name => {
@@ -103,7 +103,7 @@ test('SW: офлайн после установки находит shell-фай
   worker.store.set(SCOPE + 'styles.css', new Response('SHELL CSS', { status: 200 }));
   let result;
   worker.listeners.fetch[0]({
-    request: { url: SCOPE + 'styles.css?v=8', mode: 'cors', method: 'GET' },
+    request: { url: SCOPE + 'styles.css?v=9', mode: 'cors', method: 'GET' },
     respondWith(value) { result = value; },
     waitUntil() {}
   });
@@ -122,7 +122,7 @@ test('SW: после установки Graphite, баланс, сводка и 
   worker.listeners.install[0]({ waitUntil(task) { installation = task; } });
   await installation;
   online = false;
-  for (const file of ['graphite.css?v=34', 'app.bundle.js', 'metrica-frame.html']) {
+  for (const file of ['graphite.css?v=36', 'app.bundle.js', 'metrica-frame.html']) {
     let result;
     worker.listeners.fetch[0]({
       request: { url: SCOPE + file, mode: 'cors', method: 'GET' },

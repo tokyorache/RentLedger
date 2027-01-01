@@ -2,7 +2,7 @@
 <html lang="ru" data-theme="dark" data-graphite="">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6LUVUSI3Vo6ojAKpe6VM4mpFiv2rbvaJHmzrsKZF05g=' 'sha256-s98kKv67BZkhxif/eWSFs9BBQomD6UtYvrkozVMwHBw=' 'sha256-NcIPOPvZW4gTtggEYDHCdP/uNhsX0N2Nf2Pg6bSDbEo='; script-src-attr 'none'; style-src 'self' 'sha256-b8g5HVCaEKbvF6FvSauThZ9Rbni8A0+qBMbGmz/G2KE='; img-src 'self' data:; font-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; frame-src https://rentledger.ru/metrica-frame.html; style-src-attr 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6LUVUSI3Vo6ojAKpe6VM4mpFiv2rbvaJHmzrsKZF05g=' 'sha256-s98kKv67BZkhxif/eWSFs9BBQomD6UtYvrkozVMwHBw=' 'sha256-xnHf434fb5YKS0Xu9ZVDAKva43v4ThJsqjM0puBgdQw='; script-src-attr 'none'; style-src 'self' 'sha256-b8g5HVCaEKbvF6FvSauThZ9Rbni8A0+qBMbGmz/G2KE='; img-src 'self' data:; font-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; frame-src https://rentledger.ru/metrica-frame.html; style-src-attr 'unsafe-inline'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RentLedger — учёт сессий и финансов RentalGames</title>
@@ -46,8 +46,8 @@ html[data-graphite][data-theme=light],html[data-graphite][data-theme=light] body
 <link rel="icon" type="image/x-icon" href="./favicon.ico?v=136">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=136">
 <link rel="preload" href="./fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./styles.css?v=8">
-<link rel="stylesheet" href="./graphite.css?v=35">
+<link rel="stylesheet" href="./styles.css?v=9">
+<link rel="stylesheet" href="./graphite.css?v=36">
 </head>
 <body>
 <a class="skip-link" href="#mainContent">Перейти к содержимому</a>
@@ -61,20 +61,18 @@ html[data-graphite][data-theme=light],html[data-graphite][data-theme=light] body
 <section id="dashboard" class="section active" aria-label="Главная"><p class="g-loading" role="status">Загрузка данных…</p></section>
 <section id="analytics" class="section" aria-label="Аналитика"></section>
 <section id="accounts" class="section" aria-label="Аккаунты"><div id="accountsContent"></div></section>
-<section id="finance" class="section" aria-label="Финансы"><button class="period destructive-action" id="clearFinanceData" type="button" aria-controls="clearFinanceConfirm" aria-expanded="false" disabled>Удалить финансовые данные</button><div class="session-danger-confirm finance-danger-confirm" id="clearFinanceConfirm" role="group" aria-label="Подтверждение удаления всех финансовых операций" hidden>
-      <span class="session-danger-question">Удалить все финансовые операции (<strong id="clearFinanceCount">0</strong>)?</span>
-      <button class="button destructive-confirm" id="clearFinanceYes" type="button">Да, удалить все</button>
-      <button class="button" id="clearFinanceCancel" type="button">Отмена</button>
-    </div></section>
+<section id="finance" class="section" aria-label="Финансы"><button class="period destructive-action" id="clearFinanceData" type="button" aria-controls="clearFinanceConfirm" aria-expanded="false" disabled>Удалить финансовые данные</button><dialog class="g-dialog g-confirm" id="clearFinanceConfirm" aria-label="Подтверждение удаления всех финансовых операций" hidden>
+      <h2 class="session-danger-question">Удалить все финансовые операции (<strong id="clearFinanceCount">0</strong>)?</h2>
+      <div class="g-confirm-actions"><button class="button" id="clearFinanceCancel" type="button" autofocus>Отмена</button><button class="button destructive-confirm" id="clearFinanceYes" type="button">Да, удалить все</button></div>
+    </dialog></section>
 <section id="sessions" class="section" aria-label="Сессии"><div class="session-danger-zone">
       <div class="session-danger-copy"><strong>Очистка базы сессий</strong><span class="sub">Удалит все сессии из локальной базы. Сразу после удаления действие можно отменить в уведомлении.</span></div>
       <div class="session-danger-actions">
         <button class="button button-quiet destructive-action" id="clearSessions" type="button" aria-controls="clearSessionsConfirm" aria-expanded="false" disabled>Удалить все сессии</button>
-        <div class="session-danger-confirm" id="clearSessionsConfirm" role="group" aria-label="Подтверждение удаления всех сессий" hidden>
-          <span class="session-danger-question">Удалить все сессии (<strong id="clearSessionsCount">0</strong>)?</span>
-          <button class="button destructive-confirm" id="clearSessionsYes" type="button">Да, удалить все</button>
-          <button class="button" id="clearSessionsCancel" type="button">Отмена</button>
-        </div>
+        <dialog class="g-dialog g-confirm" id="clearSessionsConfirm" aria-label="Подтверждение удаления всех сессий" hidden>
+          <h2 class="session-danger-question">Удалить все сессии (<strong id="clearSessionsCount">0</strong>)?</h2>
+          <div class="g-confirm-actions"><button class="button" id="clearSessionsCancel" type="button" autofocus>Отмена</button><button class="button destructive-confirm" id="clearSessionsYes" type="button">Да, удалить все</button></div>
+        </dialog>
       </div>
     </div></section>
 <section id="history" class="section" aria-label="История"></section>
@@ -88,7 +86,7 @@ html[data-graphite][data-theme=light],html[data-graphite][data-theme=light] body
 <div class="g-consent-copy"><h2 id="g-consent-title">Аналитика использования</h2><p>Яндекс Метрика: просмотры разделов и технические данные, без логинов и финансовых данных. Выбор можно изменить в настройках. <button class="g-consent-privacy" type="button" data-g-action="privacy">Конфиденциальность</button> · <button class="g-consent-privacy" type="button" data-g-action="consent">Условия согласия</button></p><p class="g-consent-status" role="status"></p></div>
 <div class="g-consent-actions"><button type="button" data-consent-choice="yes">Принять</button><button type="button" data-consent-choice="no">Отклонить</button></div>
 </section>
-<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="toast" id="toast" inert role="status" aria-live="polite" aria-atomic="true"></div>
 <input id="importBackupFile" type="file" accept="application/json,.json" hidden>
 <noscript>
 <section aria-label="О RentLedger">
@@ -97,7 +95,7 @@ html[data-graphite][data-theme=light],html[data-graphite][data-theme=light] body
 <p>Для запуска приложения включите JavaScript.</p>
 </section>
 </noscript>
-<script type="module" src="./app.bundle.js?v=144" integrity="sha256-NcIPOPvZW4gTtggEYDHCdP/uNhsX0N2Nf2Pg6bSDbEo=" crossorigin="anonymous"></script>
+<script type="module" src="./app.bundle.js?v=146" integrity="sha256-xnHf434fb5YKS0Xu9ZVDAKva43v4ThJsqjM0puBgdQw=" crossorigin="anonymous"></script>
 <script>
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })

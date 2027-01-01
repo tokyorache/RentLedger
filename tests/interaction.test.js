@@ -33,11 +33,28 @@ test('RC10: shell styles preserve keyboard focus, neutral active tabs and editab
  const css=readFileSync(new URL('../graphite.css',import.meta.url),'utf8');
  for(const nav of ['g-side','g-bottom'])assert.match(css,new RegExp('\\[data-graphite\\] \\.'+nav+' button\\.active \\{box-shadow:none\\}'));
  assert.match(css,/:focus-visible \{outline:2px solid var\(--color-focus\)!important/);
- assert.match(css,/\[data-input=pointer\] :is\(main,\[tabindex="-1"\],dialog\):focus \{outline:none!important\}/);
+ assert.match(css,/\[data-input=pointer\] :focus \{outline:none!important\}/);
  assert.match(css,/body \{-webkit-user-select:none;user-select:none/);
  assert.match(css,/input,textarea,select,\[contenteditable\][^\n]*user-select:text/);
  assert.match(css,/@media \(display-mode:standalone\)\s*\{\s*html\[data-graphite\] \{touch-action:pan-x pan-y\}/);
  assert.match(css,/html\[data-graphite\]\[data-installed\] \{touch-action:pan-x pan-y\}/);
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.doesNotMatch(html,/user-scalable|maximum-scale|minimum-scale/);
+});
+
+test('Graphite: neutral focus and drop states without a second field shadow',()=>{
+ const base=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+ const skin=readFileSync(new URL('../graphite.css',import.meta.url),'utf8');
+ for(const css of [base,skin]){
+  assert.match(css,/--color-focus:var\(--muted\)/);
+  assert.match(css,/--color-focus-ring:var\(--color-focus\)/);
+  assert.doesNotMatch(css,/:focus(?:-visible|-within)?[^{}]*\{[^}]*(?:accent|green|#82dcc4|box-shadow:0 0)/);
+ }
+ assert.match(skin,/\.im-drop\.im-over\{border-color:var\(--muted\)/);
+ assert.match(skin,/\.gac-search,\.ss-search[^{}]+:has\(:is\(input,select\):focus-visible\)/);
+});
+test('Graphite: replacement checkbox stays square within a full tap target',()=>{
+ const css=readFileSync(new URL('../graphite.css',import.meta.url),'utf8');
+ assert.match(css,/\.bk-agree\{[^}]*min-height:var\(--tap\)/);
+ assert.match(css,/\.bk-agree input\{[^}]*width:18px;height:18px;min-height:0;/);
 });
