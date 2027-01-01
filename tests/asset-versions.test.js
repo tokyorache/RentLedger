@@ -5,8 +5,8 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('asset versions: изменённые app/views подключаются с новыми query-URL', () => {
   const app = read('../app.js');
-  assert.match(read('../index.html'), /src="\.\/app\.bundle\.js\?v=148"/);
-  assert.match(read('../index.html'), /href="\.\/graphite\.css\?v=36"/);
+  assert.match(read('../index.html'), /src="\.\/app\.bundle\.js\?v=150"/);
+  assert.match(read('../index.html'), /href="\.\/graphite\.css\?v=37"/);
   assert.match(app, /views\/graphite\.js\?v=26/);
   assert.match(app, /views\/onboarding\.js\?v=2/);
   assert.match(read('../views/graphite.js'), /graphite-help\.js\?v=2/);

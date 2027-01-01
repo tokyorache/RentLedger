@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import core from '../core.js';
 import { buildDashboardModel, buildHomeTrend, accountShare } from '../views/dashboard-model.js';
-import { homeAxis, homeChartGeometry, homeChartSvg } from '../views/home-chart.js';
+import { homeAxis, homeChartGeometry, homeChartSvg, homeMonotoneSegments, mountHomeTrend } from '../views/home-chart.js';
 import { homeRankingHtml, renderGraphiteHome } from '../views/home.js';
 
 const today=new Date(2026,11,25,12);
@@ -145,4 +145,56 @@ test('Главная показывает даты, текущий баланс 
     assert.match(nodes.get('gHomeDates').textContent,pattern);
     assert.equal(nodes.get('gHomeCompare').hidden,mode==='all');
   }
+});
+
+test('Home area: cubic segments pass through original points and remain monotone between them',()=>{
+  for(const values of [[0,80,0,0,1,80,81,3,7],[0,0,0],[1,2,3],[9,1],[9],[]]){
+    const {points}=homeChartGeometry(values.map(value=>({value})));
+    const segments=homeMonotoneSegments(points);
+    assert.equal(segments.length,Math.max(0,points.length-1));
+    for(const [i,{start,c1,c2,end}] of segments.entries()){
+      assert.equal(start,points[i]);assert.equal(end,points[i+1]);
+      assert.ok(start.x<c1.x&&c1.x<c2.x&&c2.x<end.x);
+      const ys=[start.y,c1.y,c2.y,end.y], sign=Math.sign(end.y-start.y);
+      for(let j=1;j<ys.length;j++)assert.ok(sign===0?ys[j]===ys[j-1]:sign*(ys[j]-ys[j-1])>=-1e-10);
+      let prev=start.y;
+      for(let t=0;t<=100;t++){
+        const u=t/100,v=1-u,y=v**3*start.y+3*v*v*u*c1.y+3*v*u*u*c2.y+u**3*end.y;
+        assert.ok(y>=Math.min(start.y,end.y)-1e-10&&y<=Math.max(start.y,end.y)+1e-10);
+        assert.ok(sign*(y-prev)>=-1e-10);prev=y;
+      }
+    }
+    const svg=homeChartSvg({points,axis:homeAxis(values)},'Test');
+    if(values.length>1){
+      assert.match(svg,/class="gh-area" d="M .* C .* Z"/);
+      assert.match(svg,/class="gh-line" d="M .* C /);
+      assert.match(svg,/class="gh-area-end"/);
+    }else assert.doesNotMatch(svg,/class="gh-(line|area)"/);
+  }
+});
+
+test('Home focus: mouse hover/leave, touch scrub/cancel, keyboard and empty states',()=>{
+  const make=()=>({events:{},attrs:{},style:{setProperty(){}},classList:{add(){},remove(){}},
+    setAttribute(k,v){this.attrs[k]=String(v)},addEventListener(k,v){this.events[k]=v},
+    setPointerCapture(id){this.capture=id},getBoundingClientRect(){return {left:20,width:200}},
+    emit(k,e={}){this.events[k](e)}});
+  const holder=make(),svg=make(),input=make(),tip=make(),hit=make(),dot=make(),cross=make(),date=make(),amount=make();
+  holder.replaceChildren=()=>{};holder.querySelector=k=>({svg,input,'.gh-tooltip':tip,'.gh-hit-area':hit}[k]);
+  svg.querySelector=k=>({'.gh-cross':cross,'.gh-dot':dot}[k]);tip.querySelector=k=>({span:date,strong:amount}[k]);
+  const points=[{value:3.5,label:'1',detail:'1 января'},{value:0,label:'2',detail:'2 января'},{value:12.34,label:'3',detail:'3 января'}];
+  mountHomeTrend(holder,{points,unit:'day'});
+  input.value='2';assert.equal(tip.hidden,true);
+  hit.emit('pointerenter',{pointerType:'mouse',clientX:20});
+  assert.equal(tip.hidden,false);assert.equal(date.textContent,'1 января');assert.match(amount.textContent,/3,50/);
+  hit.emit('pointerleave',{pointerType:'mouse'});assert.equal(tip.hidden,true);assert.equal(cross.attrs.visibility,'hidden');
+  hit.emit('pointerdown',{pointerType:'touch',pointerId:7,clientX:20});
+  assert.equal(hit.capture,7);assert.equal(tip.hidden,false);
+  hit.emit('pointermove',{pointerType:'touch',pointerId:7,clientX:120});assert.equal(date.textContent,'2 января');assert.match(amount.textContent,/0,00/);
+  hit.emit('pointermove',{pointerType:'touch',pointerId:7,clientX:220});assert.match(amount.textContent,/12,34/);
+  hit.emit('pointercancel',{pointerId:7});assert.equal(tip.hidden,true);
+  hit.emit('pointerdown',{pointerType:'touch',pointerId:8,clientX:20});hit.emit('pointerup',{pointerId:8});assert.equal(tip.hidden,true);
+  input.value='0';input.emit('focus');assert.equal(tip.hidden,false);input.emit('keydown',{key:'Escape'});assert.equal(tip.hidden,true);
+  input.value='1';input.emit('input');assert.equal(date.textContent,'2 января');input.emit('blur');assert.equal(tip.hidden,true);
+  mountHomeTrend(holder,{points:[points[0]],unit:'day'});hit.emit('pointerenter',{pointerType:'mouse',clientX:220});assert.equal(date.textContent,'1 января');
+  mountHomeTrend(holder,{points:[],unit:'day'});assert.match(holder.textContent,/Нет сессий/);
 });
