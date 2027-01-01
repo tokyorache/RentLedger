@@ -4,7 +4,7 @@ import { escapeHtml, emptyState } from '../ui.js';
 import { APP_VERSION } from '../version.js?v=13';
 import { groupBy, countFinanceDuplicates } from '../selectors.js?v=11';
 
-const SHELL_GENERATION = 'v146';
+const SHELL_GENERATION = 'v148';
 const { sessionKey, financeRecordError } = core;
 
 export function renderDiagnostics(){
