@@ -1,3 +1,4 @@
+import {financeIssue} from '../selectors.js?v=11';
 // The Graphite wizard adapts the existing RG parsers; it never reconstructs
 // physical session duration, a missing timestamp or an unknown RG balance.
 import core from '../core.js?v=12';
@@ -25,7 +26,7 @@ function overLineBudget(text){
  }
  return false;
 }
-export const normalizedLines=text=>String(text??'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+export const normalizedLines=text=>String(text??'').split(/\r?\n/).map(core.trimReportLine).filter(Boolean);
 const dateStart=/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}:\d{2}$/;
 const looksMinutes=/^\d+(?:[.,]\d+)?(?:\s*\(\s*\d+(?:[.,]\d+)?\s*\))?\s*(?:мин\.?)?$/i;
 const doubleTime=/^\d+(?:[.,]\d+)?\s*\(\s*\d+(?:[.,]\d+)?\s*\)\s*(?:мин\.?)?$/i;
@@ -60,8 +61,10 @@ export function analyzeImportSource(text,hint=''){
  let lines=normalizedLines(text);
  if(!lines.length)return {kind:'',lines,globalErrors:['Вставьте данные или выберите файл.'],units:[],layout:''};
  const s=parseBulk(text,{details:true}),f=parseFinance(text),signals=structuralSignals(lines);
- const session=signals.session||!!s.records.length||!!s.blocked,finance=signals.finance||!!f.records.length;
+ const session=signals.session||!!s.records.length||!!s.blocked&&!s.invalidHeader,finance=signals.finance||!!f.records.length;
  if(session&&finance)return {kind:'mixed',lines,globalErrors:['Сессии и финансовые операции нужно загрузить отдельно. Разделите исходные данные.'],units:[],layout:''};
+ if(f.invalidHeader&&signals.finance)return rejected(f.errors[0]);
+ if(s.invalidHeader&&!finance)return rejected(s.errors[0]);
  const kind=session?'session':finance?'finance':hint==='session'||hint==='finance'?hint:'';
  if(!kind)return {kind,lines,globalErrors:['Не удалось определить тип. Выберите тип отчёта или сверяйтесь с примером.'],units:[],layout:''};
  const p=kind==='session'?s:f,layout=kind==='session'?s.layout:'table';
@@ -120,6 +123,8 @@ export function buildImportReview(source,{sessions=[],finance=[],omitted=new Set
    if(issue)globalErrors.push(issue);
  }
  if(source.kind==='finance'){
+  const disputed=valid.filter(u=>financeIssue(u.record));
+  if(disputed.length)warnings.push('Требуют сверки и не войдут в расчёты: '+disputed.length+'. '+financeIssue(disputed[0].record));
   const mismatches=valid.filter(u=>balanceMismatch(u.record)).length;
   if(mismatches)warnings.push('В '+mismatches+' строках баланс до + количество не совпадает с балансом после. Значения RG не исправляются автоматически.');
   if(valid.length){

@@ -103,7 +103,33 @@ function amountCurrency(raw) {
  * generic payout wording; a card payout with a dollar amount is ambiguous and
  * must not silently become 10 ₽.
  */
+// The three RG balance fields are minutes. A payout amount has its own currency.
+// Keep the original row intact, including in old JSON and IndexedDB ledgers.
+export function financeIssue(row) {
+  if(!row)return '';
+  const d=String(row.description||'').trim(), raw=String(row.amountRaw||'');
+  const q=numeric(row.quantity),a=numeric(row.amount),b=numeric(row.balanceBefore),z=numeric(row.balanceAfter);
+  const delta=b===null||z===null?null:z-b;
+  const transfer=/^перенос\s+времени\.?$/i.test(d),refund=/^(возврат|возвращение)\s+комиссии\.?$/i.test(d);
+  const fee=/^(удержание|списание)\s+комиссии\.?$/i.test(d),steam=/пополнение\s+(?:аккаунта|(?:баланса\s+)?steam)/i.test(d);
+  const card=/заявка\s+обработана/i.test(d)&&!steam;
+  const usd=amountCurrency(raw)==='USD';
+  if((fee||refund||transfer||d===SNAPSHOT)&&a!==null)
+    return 'Сверьте единицы. В этой операции укажите количество минут без денежной суммы.';
+  if(steam&&a!==null&&!usd&&!steamWithdrawalUsd({...row,amountRaw:''}))
+    return 'Укажите сумму пополнения Steam в долларах.';
+  if([row.balanceBeforeRaw,row.quantityRaw,row.balanceAfterRaw].some(v=>/₽|руб|rub|\$|usd|долл/i.test(v||''))||
+     /мин|min/i.test(raw)||usd&&(!steam||/₽|руб|rub/i.test(raw)))
+    return 'Проверьте единицы. В балансах и количестве нужны минуты, для выплаты на карту — рубли, для Steam — доллары.';
+  if((card&&(a===null||a<=0))||(steam&&(!steamWithdrawalUsd(row)||a!==null&&a<=0))||
+     (transfer||refund)&&(q!==null&&q<=0||delta!==null&&delta<0)||
+     (steam||fee||card)&&delta>0||isManual(row)&&q<0||d===SNAPSHOT&&q<0)
+    return 'Сверьте знак, сумму и направление операции с отчётом RG.';
+  return '';
+}
+
 export function classifyFinanceOperation(row) {
+  if(financeIssue(row))return {kind:'ambiguous',amount:null};
   const amount = Number(row?.amount);
   const usd = steamWithdrawalUsd(row);
   if (usd !== null && usd > 0) return { kind: 'steam', amount: usd };
@@ -137,10 +163,10 @@ export function cardPayout(grossRub) {
 export const MANUAL_PREFIX='gf-manual-';
 export const SNAPSHOT='Снимок минут (сверка).';
 const numeric=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))?Number(v):null;
-export const minuteQty=r=>numeric(r.quantity)===null||/₽|руб|\$/i.test(r.quantityRaw||'')?null:Math.abs(Number(r.quantity));
+export const minuteQty=r=>numeric(r.quantity)===null||financeIssue(r)?null:Math.abs(Number(r.quantity));
 export const isManual=r=>String(r.id||'').startsWith(MANUAL_PREFIX);
 export function financeKind(row){
-  if(row.description===SNAPSHOT)return 'snapshot';
+  if(row.description===SNAPSHOT)return financeIssue(row)?'ambiguous':'snapshot';
   const op=classifyFinanceOperation(row);
   if(op.kind!=='other')return op.kind;
   const d=String(row.description||'').trim();
@@ -160,8 +186,8 @@ export function buildFinanceLedger(sessions,finance){
   // Compare fixed-width report labels. Local Date can skip or reorder them at DST.
   // At equal times accrue sessions first, then keep the original journal order.
   events.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:Number(!!a.row)-Number(!!b.row));
-  let minutes=sessions.length||finance.some(r=>isManual(r)&&financeKind(r)!=='snapshot')?0:null;
-  const firstOp=events.find(e=>e.row&&e.kind!=='snapshot');
+  let minutes=sessions.length||finance.some(r=>isManual(r)&&!financeIssue(r)&&financeKind(r)!=='snapshot')?0:null;
+  const firstOp=events.find(e=>e.row&&e.kind!=='snapshot'&&!financeIssue(e.row));
   let main=firstOp&&!isManual(firstOp.row)?null:(minutes===null?null:0),actualAt=null,actualMinutes=null,snapshot=null,mainAt=null,mainCalculated=false;
   const rows=[],daily=new Map(),issues=[],invalid=[];
   const note=(event,text,manual=false)=>{issues.push({id:event.row?.id,message:text});(event.warnings??=[]).push(text);if(manual)invalid.push({id:event.row.id,message:text});};
@@ -181,6 +207,12 @@ export function buildFinanceLedger(sessions,finance){
     }
     flushEarned();
     const r=e.row,manual=isManual(r),q=minuteQty(r),before=numeric(r.balanceBefore),after=numeric(r.balanceAfter);
+    const issue=financeIssue(r);
+    if(issue){
+      note(e,'Требуется сверка. '+issue);
+      rows.push({...e,manual,quantity:null,amount:null,beforeMinutes:minutes,beforeMain:main,minutes,main,invalid:false});
+      continue;
+    }
     if(e.kind==='snapshot'){
       if(q!==null)snapshot={value:q,date:e.date,expected:minutes,id:r.id};
       continue;
@@ -251,8 +283,8 @@ function latest(rows) {
 
 // Всегда передаётся полный журнал, даже если на экране выбран короткий период.
 export function buildBalance(finance) {
-  const latestEvent = latest(finance.filter(row => numeric(row.balanceAfter)!==null ||
-    (!isManual(row) && ['transfer','steam','fee','refund'].includes(financeKind(row)))));
+  const latestEvent = latest(finance.filter(row => !financeIssue(row)&&(numeric(row.balanceAfter)!==null ||
+    (!isManual(row) && ['transfer','steam','fee','refund'].includes(financeKind(row))))));
   const last = numeric(latestEvent?.balanceAfter)!==null ? latestEvent : null;
   const balanceMinutes = last ? Number(last.balanceAfter) : null;
   const balanceRub = last ? balanceMinutes * RUB_PER_MINUTE / (1 - TRANSFER_FEE) : null;

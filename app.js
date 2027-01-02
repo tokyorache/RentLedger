@@ -6,7 +6,7 @@ import {applyHistoryAction} from './views/history-model.js?v=4';
 // Контроллер приложения: навигация, действия пользователя и оркестрация рендера.
 // Представления не вызывают друг друга; после изменения данных они шлют DATA_CHANGED.
 import {
-  state, loadState, saveHistoryChange,
+  state, loadState, saveHistoryChange, verifyRevision,
   setStorageProblemHandler, setStorageConflictHandler,
   ACCOUNT_STORAGE_KEYS, getQuarantineEntries, getLastBackupStamp, withStorageLock
 } from './store.js?v=13';
@@ -18,7 +18,7 @@ import { renderAccounts, clearExpandedAccounts, expandAccount } from './views/ac
 import { mountGraphite } from './views/graphite.js?v=26';
 import { sessionMutationIssue } from './views/finance-model.js?v=4';
 import { createOnboarding } from './views/onboarding.js?v=2';
-import { renderDiagnostics } from './views/diagnostics.js?v=150';
+import { renderDiagnostics } from './views/diagnostics.js?v=152';
 
 installInteractionPolicy();
 
@@ -161,7 +161,23 @@ const clearFinanceConfirm=document.getElementById('clearFinanceConfirm');
 const clearFinanceYes=document.getElementById('clearFinanceYes');
 const clearFinanceCancel=document.getElementById('clearFinanceCancel');
 const clearFinanceCount=document.getElementById('clearFinanceCount');
+let financeRevision=null, sessionsRevision=null;
+const staleClear='Данные изменились. Удаление отменено. Проверьте записи и подтвердите удаление заново.';
+async function clearConfirmed(field,expectedRevision){
+  return withStorageLock(async()=>{
+    if(expectedRevision===null||state.revision!==expectedRevision||!await verifyRevision()){
+      showToast(staleClear,undefined,undefined,'warning');
+      return false;
+    }
+    if(field==='sessions'){
+      const issue=sessionMutationIssue(state.sessions,[],state.finance);
+      if(issue){showToast(issue,undefined,undefined,'warning');return false;}
+    }
+    return saveHistoryChange(field,[],{kind:'delete',expectedRevision});
+  });
+}
 function hideClearFinanceConfirm(){
+  financeRevision=null;
   if(clearFinanceConfirm.open)clearFinanceConfirm.close();
   clearFinanceConfirm.hidden=true;
   clearFinanceButton.hidden=false;
@@ -171,6 +187,7 @@ function hideClearFinanceConfirm(){
 }
 clearFinanceButton.addEventListener('click',()=>{
   if(!state.finance.length){showToast('Финансовых операций нет — удалять нечего', undefined, undefined, 'warning');return;}
+  financeRevision=state.revision;
   clearFinanceCount.textContent=state.finance.length.toLocaleString('ru-RU');
   clearFinanceButton.hidden=true;
   clearFinanceButton.setAttribute('aria-expanded','true');
@@ -184,7 +201,7 @@ clearFinanceYes.addEventListener('click',async()=>{
   if(clearFinanceYes.disabled)return;
   clearFinanceYes.disabled=true;
   clearFinanceCancel.disabled=true;
-  const saved=await withStorageLock(()=>saveHistoryChange('finance',[],{kind:'delete'}));
+  const saved=await clearConfirmed('finance',financeRevision);
   if(!saved){emitDataChanged();hideClearFinanceConfirm();return;}
   hideClearFinanceConfirm();
   emitDataChanged();
@@ -199,6 +216,7 @@ const clearSessionsConfirm=document.getElementById('clearSessionsConfirm');
 const clearSessionsYes=document.getElementById('clearSessionsYes');
 const clearSessionsCancel=document.getElementById('clearSessionsCancel');
 function hideClearSessionsConfirm(){
+  sessionsRevision=null;
   if(clearSessionsConfirm.open)clearSessionsConfirm.close();
   clearSessionsConfirm.hidden=true;
   clearSessionsButton.hidden=false;
@@ -208,6 +226,7 @@ function hideClearSessionsConfirm(){
 }
 clearSessionsButton.addEventListener('click',()=>{
   if(!state.sessions.length){showToast('Сессий нет — удалять нечего', undefined, undefined, 'warning');return;}
+  sessionsRevision=state.revision;
   clearSessionsButton.hidden=true;
   clearSessionsButton.setAttribute('aria-expanded','true');
   clearSessionsConfirm.hidden=false;
@@ -220,14 +239,8 @@ clearSessionsYes.addEventListener('click',async()=>{
   if(clearSessionsYes.disabled)return;
   clearSessionsYes.disabled=true;
   clearSessionsCancel.disabled=true;
-  let previous=[],issue=null;
-  const saved=await withStorageLock(()=>{
-    previous=state.sessions.slice();
-    issue=sessionMutationIssue(previous,[],state.finance);
-    if(issue)return false;
-    return saveHistoryChange('sessions',[],{kind:'delete'});
-  });
-  if(!saved){if(issue)showToast(issue,undefined,undefined,'warning');emitDataChanged();hideClearSessionsConfirm();return;}
+  const saved=await clearConfirmed('sessions',sessionsRevision);
+  if(!saved){emitDataChanged();hideClearSessionsConfirm();return;}
   hideClearSessionsConfirm();
   emitDataChanged();
   showToast('Все сессии удалены','Отменить',async()=>{

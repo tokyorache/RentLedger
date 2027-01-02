@@ -8,7 +8,7 @@ const CHANNEL = 'rl-metrica-v1';
 const isSection = page => typeof page === 'string' && SECTION_IDS.includes(page);
 
 // No access to state, URL, titles, DOM text, records, filters or backup data.
-export function createConsentController({enabled=false,storage,connect}) {
+export function createConsentController({enabled=false,storage,connect,online=()=>true}) {
  let page=null, last=null, transport=null, failure=false, listeners=new Set();
  const read=()=>{try{return storage.getItem(CONSENT_KEY);}catch{return null;}};
  // A choice made before policy approval is remembered, but cannot activate a future counter.
@@ -22,9 +22,13 @@ export function createConsentController({enabled=false,storage,connect}) {
   else allowed=true;
  }
  function send(){
-  if(!allowed||!page||last===page)return;
+  if(!allowed||!online()||!page||last===page)return;
   try {
-   if(!transport)transport=connect();
+   if(!transport)transport=connect(()=>{
+    sync();
+    if(!online())stop();
+    return allowed&&online();
+   });
    transport.send(page);last=page;
   }catch{stop();}
  }
@@ -48,7 +52,9 @@ export function createConsentController({enabled=false,storage,connect}) {
   }
   sync();send();notify();return true;
  }
- function storageChanged(){sync();send();notify();}
+ function storageChanged(event){
+  if(event?.type==='storage'&&(event.key===null||event.newValue!==ACTIVE_CONSENT))stop();
+  sync();if(!online())stop();else send();notify();}
  return {enabled,get allowed(){return allowed;},get choice(){return failure?null:choice();},get failed(){return failure;},visit,choose,storageChanged,
   subscribe(callback){listeners.add(callback);return()=>listeners.delete(callback);}};
 }
@@ -67,7 +73,7 @@ export function mountConsentBanner(doc,controller){
  controller.subscribe(refresh);refresh();
 }
 
-export function connectSandbox(doc){
+export function connectSandbox(doc,permitted=()=>true){
  const frame=doc.createElement('iframe');
  frame.hidden=true;frame.title='Изолированная аналитика';
  frame.setAttribute('sandbox','allow-scripts');
@@ -79,10 +85,11 @@ export function connectSandbox(doc){
   if(closed||!isSection(page))return;
   if(!ready){if(queue.length<32)queue.push(page);return;}
   // Sandboxed origin is opaque; only a constant page identifier is sent.
+  if(!permitted()||closed)return;
   frame.contentWindow.postMessage({channel:CHANNEL,page},'*');
  };
  frame.addEventListener('load',()=>{
-  if(closed)return;
+  if(closed||!permitted())return;
   ready=true;const pending=queue;queue=[];for(const item of pending)send(item);
  },{once:true});
  doc.body.append(frame);
@@ -91,9 +98,11 @@ export function connectSandbox(doc){
 
 export function createMetrica(storage,win=window,doc=document){
  const enabled=METRICA_RELEASE_ENABLED&&win.location.origin===METRICA_ORIGIN;
- const controller=createConsentController({enabled,storage,connect:()=>connectSandbox(doc)});
+ const controller=createConsentController({enabled,storage,online:()=>win.navigator?.onLine!==false,connect:check=>connectSandbox(doc,check)});
+ win.addEventListener('offline',controller.storageChanged);
+ win.addEventListener('online',controller.storageChanged);
  win.addEventListener('storage',event=>{
-  if(event.key===CONSENT_KEY||event.key===null)controller.storageChanged();
+  if(event.key===CONSENT_KEY||event.key===null)controller.storageChanged(event);
  });
  return controller;
 }

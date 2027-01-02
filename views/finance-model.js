@@ -6,6 +6,37 @@ import {buildPayoutSummary, classifyFinanceOperation, cardPayout, buildFinanceLe
 export {buildFinanceLedger, financeKind, isManual, MANUAL_PREFIX, SNAPSHOT};
 
 const {timestampKey,dayKey,getPeriodRange,parseFinance}=core;
+// Merge two ordered lists per report timestamp. Between consecutive shared
+// anchors only one side may introduce rows. Otherwise no unique order exists.
+export const orderIssue='Неясен порядок операций с одинаковым временем. Сверьте строки с отчётом RG или выберите проверенную полную копию.';
+export function orderFinanceRows(rows, currentIds, sourceIds){
+  const index=new Map(),groups=new Map();
+  for(const [i,row] of rows.entries()){
+    const time=timestampKey(row.timestamp);
+    if(!groups.has(time))groups.set(time,{slots:[],left:[],right:[]});
+    const group=groups.get(time);
+    group.slots.push(i);
+    index.set(row.id,{group,row});
+  }
+  for(const id of currentIds)index.get(id)?.group.left.push(id);
+  for(const id of sourceIds)index.get(id)?.group.right.push(id);
+  const merged=rows.slice();
+  for(const {slots,left,right} of groups.values()){
+    if(slots.length<2)continue;
+    const a=new Set(left),b=new Set(right);
+    let i=0,j=0;
+    for(const slot of slots){
+      const x=left[i],y=right[j];
+      let id;
+      if(x!==undefined&&x===y){id=x;i++;j++;}
+      else if(x!==undefined&&!b.has(x)&&(y===undefined||a.has(y))){id=x;i++;}
+      else if(y!==undefined&&!a.has(y)&&(x===undefined||b.has(x))){id=y;j++;}
+      else return null;
+      merged[slot]=index.get(id).row;
+    }
+  }
+  return merged;
+}
 const descriptions={transfer:'Перенос времени.',card:'Заявка обработана.',steam:'Пополнение Steam',fee:'Удержание комиссии.',refund:'Возврат комиссии.',snapshot:SNAPSHOT};
 export const operationLabels={earned:'Начисления',transfer:'Перевод на счёт RG',card:'Вывод на карту',steam:'Пополнение Steam',fee:'Удержание комиссии',refund:'Возврат комиссии',ambiguous:'Требует проверки',other:'Операция RG',snapshot:'Сверка минут'};
 // An exact timestamp + semantic identity is a possible duplicate only if one

@@ -1,8 +1,9 @@
+import {financeIssue} from '../selectors.js?v=11';
 import {checkLedgerSize} from '../ledger-db.js?v=1';
 import core from '../core.js?v=12';
 import {state,historySignature,withStorageLock,verifyRevision,isStorageBlocked,replaceFromBackup} from '../store.js?v=13';
-import {buildFinanceLedger,financeKind,manualOverlap,financialChangeIssue,transferChangeIssue,isManual} from './finance-model.js?v=4';
-import {backupPayload,saveImportSnapshot} from './backup-storage.js?v=3';
+import {orderFinanceRows,orderIssue,buildFinanceLedger,financeKind,manualOverlap,financialChangeIssue,transferChangeIssue,isManual} from './finance-model.js?v=4';
+import {backupPayload,prepareSnapshot,settleSnapshot} from './backup-storage.js?v=3';
 const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b)||historySignature(a)===historySignature(b);
 const key=r=>r.id;
 const countCosts=c=>Object.values(c||{}).reduce((n,r)=>n+(r.accountCost!=null?1:0)+Object.keys(r.games||{}).length,0);
@@ -62,7 +63,13 @@ export function planBackup(current,source,mode='merge',{checkLedger=true}={}){
   return result;
  }
  const sessions=rows('Сессии',a.sessions,b.sessions);
- const finance=rows('Операции',a.finance,b.finance,true);
+ const combined=rows('Операции',a.finance,b.finance,true);
+ // A shared ID with a changed timestamp is not an anchor at either time.
+ const retainedTimes=new Map(combined.map(r=>[r.id,core.timestampKey(r.timestamp)]));
+ const incomingOrder=b.finance.filter(r=>retainedTimes.get(r.id)===core.timestampKey(r.timestamp)).map(key);
+ const finance=mode==='replace'?combined:orderFinanceRows(combined,a.finance.map(key),incomingOrder);
+ if(!finance&&!overlap)return {error:orderIssue};
+ if(!finance)return {error:'Найдены совпадающие записи с разными ID. '+orderIssue};
  const accountCosts=Object.create(null);
  for(const account of new Set([...Object.keys(a.accountCosts),...Object.keys(b.accountCosts)])){
   const x=core.ownValue(a.accountCosts,account)||{},y=core.ownValue(b.accountCosts,account)||{},games=Object.create(null);
@@ -99,6 +106,8 @@ export function planBackup(current,source,mode='merge',{checkLedger=true}={}){
     error=transferChangeIssue(buildFinanceLedger(b.sessions,b.finance),trial)||'';
   }
  }
+ const disputed=finance.filter(financeIssue).length;
+ if(disputed)warning+=(warning?' ':'')+'Операций для сверки: '+disputed+'. Исходные записи сохранятся без участия в расчётах.';
  return {next:verified.value,stats,lines,details,total:stats.added+stats.removed+stats.changed,historyAdded,warning,error};
 }
 export function backupChangeCount(current,baseline){
@@ -113,16 +122,17 @@ export function reminderStatus({base,current,stamp,days=7,changes=50,now=Date.no
  const time=Date.parse(stamp||base.exportedAt);
  return {count,warning:count===null?!!hasData:count>0&&(!Number.isFinite(time)||now-time>=days*86400000||count>=changes)};
 }
-export async function restoreGraphiteBackup({source,mode,expectedRevision},snapshot=saveImportSnapshot){
+export async function restoreGraphiteBackup({source,mode,expectedRevision},snapshot=prepareSnapshot){
  return withStorageLock(async()=>{
   if(isStorageBlocked()||state.revision!==expectedRevision||!await verifyRevision())return {error:'Данные изменились. Проверьте копию повторно.',stale:true};
   const plan=planBackup(backupPayload(),source,mode);
   if(plan.error||!(plan.total||plan.historyAdded))return {error:plan.error||'Данные совпадают.'};
   try{checkLedgerSize(backupPayload(plan.next));}catch(error){return {error:error.message};}
-  try{await snapshot('before-recovery');}catch(error){return {error:'Не удалось создать снимок. Восстановление остановлено. '+error.message};}
+  let staged;try{staged=await snapshot('before-recovery');}catch(error){return {error:'Не удалось создать снимок. Восстановление остановлено. '+error.message};}
   if(state.revision!==expectedRevision||!await verifyRevision())return {error:'Данные изменились. Восстановление остановлено.',stale:true};
   try{
-   await replaceFromBackup(plan.next,null,{preserveBackup:true});
+   await replaceFromBackup(plan.next,null,{preserveBackup:true,snapshot:staged,expectedRevision});
+   if(staged?.token)await settleSnapshot().catch(()=>{});
    return {ok:true,plan};
   }catch(error){return {error:error.message};}
  });

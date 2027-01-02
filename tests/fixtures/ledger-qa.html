@@ -44,6 +44,7 @@ document.querySelector('#run').onclick=async event=>{
     await load();
     check(equal((await db.read()).data,before.data)&&store.state.revision===before.head.revision,'reload all four collections');
     // Abort the real readwrite transaction once a data put has succeeded.
+    const savedSnapshots=await backup.listSnapshots();
     const put=IDBObjectStore.prototype.put;
     let interrupted=false,failed;
     try {
@@ -57,7 +58,7 @@ document.querySelector('#run').onclick=async event=>{
       failed=await restoreGraphiteBackup({source:{...copy,sessions:original},mode:'replace',expectedRevision:store.state.revision});
     }finally{IDBObjectStore.prototype.put=put;}
     check(interrupted&&failed.error&&equal(await db.read(),before)&&equal(store.state.sessions,before.data.sessions)&&store.state.revision===before.head.revision,'abort after successful put, no partial write');
-    check((await backup.listSnapshots())[0].stage==='before-recovery','pre-restore snapshot');
+    check(equal(await backup.listSnapshots(),savedSnapshots),'failed restore preserves snapshot history');
     const attempts=await Promise.allSettled(['writer-1','writer-2'].map(revision=>
       db.write(before.head,{...before.head,revision},{...before.data,accountCosts:{demo:{accountCost:revision==='writer-1'?1:2,games:{}}}})));
     check(attempts.filter(x=>x.status==='fulfilled').length===1&&attempts.some(x=>x.reason instanceof RevisionConflict),'only one concurrent writer commits');

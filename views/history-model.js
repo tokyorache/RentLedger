@@ -1,7 +1,7 @@
 import core from '../core.js?v=12';
 import {state,historySignature,TRASH_TTL,saveHistoryChange,withStorageLock,isStorageBlocked,verifyRevision,expireHistory} from '../store.js?v=13';
-import {buildFinanceLedger,financialChangeIssue,isManual,manualOverlap} from './finance-model.js?v=4';
-import {saveImportSnapshot} from './import-storage.js?v=5';
+import {orderFinanceRows,orderIssue,buildFinanceLedger,financialChangeIssue,isManual,manualOverlap} from './finance-model.js?v=4';
+import {prepareSnapshot,settleSnapshot} from './backup-storage.js?v=3';
 
 const deletion=e=>['delete','rollback'].includes(e.detail?.kind);
 export const historyKind=e=>e.detail?.kind||e.action;
@@ -58,13 +58,22 @@ export function planHistoryAction(entry,source=state,now=Date.now()){
   const keys=new Set(unaffected.map(key));
   const returning=[...d.removed,...d.changed.map(r=>r.before)];
   if(returning.some(r=>keys.has(key(r))||d.field==='finance'&&unaffected.some(x=>manualOverlap(x,r))))return error('В журнале уже есть похожая запись. Проверьте дубликаты перед восстановлением.');
+  if(d.field==='finance'&&d.removed.length){
+    // Older v1 journals carry the order of removed rows only. A tie with a
+    // surviving row needs a shared anchor, never an arbitrary append.
+    const ids=d.financeOrder||[];
+    const known=new Set(ids);
+    const order=ids.concat(d.removed.filter(r=>!known.has(r.id)).map(r=>r.id));
+    next=orderFinanceRows(next,current.map(r=>r.id),order);
+    if(!next)return error(orderIssue);
+  }
   const issue=financeHistoryIssue(sessions,finance,d.field==='finance'?next:finance,d.field==='sessions'?next:sessions);
   if(issue)return error(issue);
  }
  const kind=deletion(entry)?'restore':d.kind==='import'?'rollback':['snap','manual'].includes(d.kind)?'delete':'undo';
  return {field:d.field,next,kind,ref:entry.id};
 }
-export async function applyHistoryAction(id,snapshot=saveImportSnapshot){
+export async function applyHistoryAction(id,snapshot=prepareSnapshot){
  return withStorageLock(async()=>{
   if(isStorageBlocked()||!await verifyRevision())return error('Данные недоступны или изменились в другой вкладке. Перезагрузите страницу.');
   if(!await expireHistory())return error('Не удалось проверить срок хранения записей.');
@@ -73,11 +82,13 @@ export async function applyHistoryAction(id,snapshot=saveImportSnapshot){
   const plan=planHistoryAction(entry);
   if(plan.error)return plan;
   const revision=state.revision;
+  let staged;
   if(plan.kind==='rollback'||(plan.kind==='restore'&&entry.detail.kind==='rollback')){
-   try{await snapshot(plan.kind==='rollback'?'before-undo':'before-restore');}catch(e){return error('Не удалось создать снимок. Отмена остановлена. '+(e.message||''));}
+   try{staged=await snapshot(plan.kind==='rollback'?'before-undo':'before-restore');}catch(e){return error('Не удалось создать снимок. Отмена остановлена. '+(e.message||''));}
    if(revision!==state.revision||!await verifyRevision())return later();
   }
-  const event=await saveHistoryChange(plan.field,plan.next,{kind:plan.kind,ref:plan.ref});
+  const event=await saveHistoryChange(plan.field,plan.next,{kind:plan.kind,ref:plan.ref,snapshot:staged,expectedRevision:revision});
+  if(event&&staged?.token)await settleSnapshot().catch(()=>{});
   return event?{event}:error('Не удалось сохранить изменение и журнал.');
  });
 }

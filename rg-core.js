@@ -106,7 +106,7 @@
   function parseAmount(raw) {
     const value = String(raw ?? '').trim();
     if (!value || value === '-') return null;
-    const match = value.match(/^(-?(?:\d+|\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+)(?:[.,]\d+)?)\s*(?:мин\.?|руб\.?|₽|\$)?$/i);
+    const match = value.match(/^(-?(?:\d+|\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+)(?:[.,]\d+)?)\s*(?:мин\.?|руб\.?|rub|usd|₽|\$)?$/i);
     if (!match) return NaN;
     return Number(match[1].replace(/\s/g, '').replace(',', '.'));
   }
@@ -120,6 +120,14 @@
     return amounts.reduce((sum, n) => sum + n, 0);
   }
 
+  // Keep leading/trailing empty TSV fields. Trimming tabs changes the schema.
+  function trimReportLine(line){
+    if(!line.trim())return '';
+    let start=0,end=line.length;
+    while(start<end&&/[^\S\t]/.test(line[start]))start++;
+    while(end>start&&/[^\S\t]/.test(line[end-1]))end--;
+    return line.slice(start,end);
+  }
   function parseDelimitedLine(line, delimiter) {
     if (!line.includes('"')) return line.split(delimiter).map(cell => cell.trim());
     const cells = [];
@@ -152,7 +160,7 @@
   function spacedFinanceCells(timestamp, body) {
     const parts = [...body.matchAll(/\S+/g)];
     const number = /^-?\d+(?:[.,]\d+)?$/;
-    const unit = /(?:мин\.?|руб\.?|₽|\$)$/i;
+    const unit = /(?:мин\.?|руб\.?|rub|usd|₽|\$)$/i;
     const fields = [];
     let i = parts.length;
     while (i > 1 && fields.length < 4) {
@@ -176,13 +184,24 @@
   function parseFinance(input) {
     const records = [], errors = [];
     if (String(input ?? '').includes('\uFFFD')) return { records, errors: ['Текст содержит символ U+FFFD: файл, вероятно, не в UTF-8. Сохраните его в UTF-8 и повторите импорт.'] };
-    const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const lines = String(input ?? '').split(/\r?\n/).map(trimReportLine).filter(Boolean);
     if (!lines.length) return { records, errors: ['Поле пустое. Вставьте финансовую историю RG.'] };
     const financeDate = String.raw`(?:\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})\s+\d{1,2}:\d{2}(?::\d{2})?`;
     const rowStart = new RegExp('^(' + financeDate + ')(?=\\s|[|;,])');
-    const headerLike = line => /^(?:дата|время|date|timestamp)(?=\s|[|;,]|$)/i.test(line);
+    const heading=[/^(дата( и время)?|время|date( and time)?|timestamp)$/i,/^(описание( операции)?|операция|operation|description)$/i,
+      /^(баланс до|до|balance before)$/i,/^(количество|quantity)$/i,/^(баланс после|после|balance after)$/i,/^(сумма|amount)$/i];
+    let invalidHeader=false;
     lines.forEach((line, index) => {
       if (/^\|?\s*:?-{2,}/.test(line)) return;
+      if(/^\|?\s*"?(?:дата|время|date|timestamp)(?=[\s"|;,]|$)/i.test(line)){
+        if(/^дата и время\s+(описание операции|операция)\s+баланс до\s+количество\s+баланс после\s+сумма$/i.test(line))return;
+        const sep=line.match(/[|;,\t]/)?.[0];
+        const fields=sep?parseDelimitedLine(line,sep):[];
+        if(sep==='|'&&fields[0]==='')fields.shift();
+        if(sep==='|'&&fields.at(-1)==='')fields.pop();
+        if(fields.length!==6||!heading.every((rule,i)=>rule.test(fields[i])))invalidHeader=true;
+        return;
+      }
       // The separator follows the timestamp, never infer it from the description.
       const start = line.match(rowStart);
       const rest = start ? line.slice(start[0].length).replace(/^ +/, '') : line;
@@ -192,12 +211,10 @@
       if (delimiter === '|' && cells[0] === '') cells.shift();
       if (delimiter === '|' && cells.at(-1) === '') cells.pop();
       if (cells.length !== 6) {
-        if (headerLike(line)) return;
         errors.push(`Строка ${index + 1}: не удалось выделить 6 колонок. Проверьте формат строки RG.`);
         return;
       }
       const [timestamp, description, balanceBeforeRaw, quantityRaw, balanceAfterRaw, amountRaw] = cells;
-      if ((/дата|время|date|timestamp/i.test(timestamp)) && /операц|описан|operation|description/i.test(description)) return;
       let match = timestamp.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
       let yy, mm, dd, hh, mi, ss;
       if (match) [, yy, mm, dd, hh, mi, ss] = match;
@@ -238,12 +255,13 @@
       });
     });
     if (!records.length && !errors.length) errors.push('Не удалось найти строки финансовых операций. Проверьте, что таблица содержит шесть колонок.');
+    if(invalidHeader)return {records:[],errors:['Неверный заголовок финансового отчёта. Нужны колонки даты, операции, баланса до, количества, баланса после и суммы в указанном порядке.'],invalidHeader:true};
     return { records, errors };
   }
 
   function parseBulk(input, { details = false } = {}) {
     if (String(input ?? '').includes('\uFFFD')) return { records: [], errors: ['Текст содержит символ U+FFFD: файл, вероятно, не в UTF-8. Сохраните его в UTF-8 и повторите импорт.'] };
-    const lines = String(input ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const lines = String(input ?? '').split(/\r?\n/).map(trimReportLine).filter(Boolean);
     const guardedCsv = lines.some(line => /RentLedger CSV/i.test(line) && /formula-guard=apostrophe/i.test(line));
     const records = [], errors = [];
     let doubleTimeRows = 0;
@@ -255,22 +273,32 @@
         .match(/^(\d+(?:[.,]\d+)?)\s*(?:мин\.?)?$/i);
       return match ? Number(match[1].replace(',', '.')) : NaN;
     };
-    const headerMap = cells => {
-      const low = cells.map(x => x.toLocaleLowerCase('ru-RU'));
-      const date = low.findIndex(x => /дата|date|start/.test(x));
-      const duration = low.findIndex((x, i) => i !== date && /мин|длит|duration|minutes|время/.test(x));
-      const account = low.findIndex(x => /аккаунт|логин|account|login/.test(x));
-      const game = low.findIndex(x => /игр|game/.test(x));
-      return date >= 0 && duration >= 0 && account >= 0 && game >= 0 ? { date, duration, account, game } : null;
+    const schema = {
+      date:/^(?:дата(?: и время| начала)?|начало|date(?: and time)?|start(?:ed[_ ]?at)?|timestamp)$/i,
+      duration:/^(?:мин(?:уты|ут|\.)?|длительность|время|duration|minutes)(?:\s*[, (]+\s*мин(?:уты|ут|\.)?\)?)?$/i,
+      account:/^(?:аккаунт|логин(?: аккаунта)?|account|login)$/i,
+      game:/^(?:игра|название игры|game)$/i
     };
     let header = null, headerIndex = -1;
     for (let i = 0; i < lines.length && !header; i++) {
-      if (!/дата|date|start/i.test(lines[i])) continue;
+      if (/^"?\d{4}-\d\d-\d\d /.test(lines[i])||!/дата|начало|date|start|timestamp|минут|duration|minutes|аккаунт|account/i.test(lines[i])) continue;
       for (const delimiter of delimiters) {
         const cells = parseDelimitedLine(lines[i], delimiter);
-        if (cells.length < 4) continue;
-        const ix = headerMap(cells);
-        if (ix) { header = { delimiter, ix }; headerIndex = i; break; }
+        if (cells.length < 2 || !cells.some(c=>schema.date.test(c)) && cells.filter(c=>Object.values(schema).some(rule=>rule.test(c))).length<3) continue;
+        const ix = {};
+        let invalid = cells.length<4 || cells.length>5;
+        for (const [j,cell] of cells.entries()) {
+          const key = Object.keys(schema).find(k=>schema[k].test(cell));
+          if (!key) {
+            if (j!==4 || !/^(?:пользователь|user|начислено,?\s*₽)$/i.test(cell)) invalid=true;
+          } else if (Object.hasOwn(ix,key)) invalid=true;
+          else ix[key]=j;
+        }
+        if (invalid || Object.keys(ix).length!==4) {
+          return {records:[], errors:['Неверный заголовок таблицы. Проверьте колонки даты, минут, аккаунта и игры.'],
+            blocked:true, invalidHeader:true, layout:'table'};
+        }
+        header = {delimiter,ix,width:cells.length};headerIndex=i;break;
       }
     }
     // A report label, not a rule for converting user timestamps.
@@ -327,8 +355,9 @@
         // A broken CSV row is data, even when its date or duration is missing.
         if (timeNote.test(lines[i])) continue;
         if (header && row.length === 1 && /^(?:всего|итого)\s*:?\s*\d+\s*$/i.test(row[0])) continue;
-        if (Math.max(col.date, col.duration, col.account, col.game) >= row.length) {
-          errors.push('Строка ' + (i + 1) + ': не хватает колонок. Нужны дата, длительность, аккаунт и игра.');
+        const width=header?.width??4;
+        if (row.length!==width) {
+          errors.push('Строка ' + (i + 1) + ': ожидалось колонок: '+width+', получено: '+row.length+'. Проверьте разделитель и кавычки. Для дробных минут используйте табуляцию или «;». Для пятой колонки нужен заголовок.');
           continue;
         }
         add(row[col.date], row[col.duration], row[col.account], row[col.game], i + 1);
@@ -562,6 +591,8 @@
         const validCosts = rows => Array.isArray(rows) && rows.every(r => object(r) && id(r.account) &&
           [r.before, r.after].every(v => v === null || (object(v) && validateAccountCosts({[r.account]:v}).ok)));
         if (!object(d) || !id(entry.id) || richIds.has(entry.id) || !fields.includes(d.field) || !kinds.includes(d.kind) ||
+            (d.financeOrder!==undefined && (d.field!=='finance' || !['delete','rollback'].includes(d.kind) ||
+              !Array.isArray(d.financeOrder) || !d.financeOrder.every(id) || new Set(d.financeOrder).size!==d.financeOrder.length)) ||
             !validMarks(d.added) || !validRows(d.removed) || !validChanges(d.changed) ||
             !validCosts(d.costs) || (d.field === 'accountCosts' && (d.added.length || d.removed.length || d.changed.length)) ||
             (d.field !== 'accountCosts' && d.costs.length) ||
@@ -575,7 +606,7 @@
         } else {
           richIds.add(entry.id);
           entry.detail = {field:d.field, kind:d.kind, added:d.added, removed:d.removed, changed:d.changed, costs:d.costs,
-            ...(d.minutes===undefined?{}:{minutes:d.minutes}), ...(d.ref ? {ref:d.ref} : {}), ...(d.expired ? {expired:true} : {}), ...(d.pending ? {pending:d.pending} : {})};
+            ...(d.financeOrder?{financeOrder:d.financeOrder}:{}), ...(d.minutes===undefined?{}:{minutes:d.minutes}), ...(d.ref ? {ref:d.ref} : {}), ...(d.expired ? {expired:true} : {}), ...(d.pending ? {pending:d.pending} : {})};
         }
       }
       value.push(entry);
@@ -706,7 +737,7 @@
     accountTopupUsd,
     ownValue,
     validateAccountCosts,
-    parseDelimitedLine,
+    trimReportLine, parseDelimitedLine,
     parseFinance,
     parseBulk,
     parseDateTime,
