@@ -1,4 +1,5 @@
 // IndexedDB snapshots: atomic FIFO retention, separate from the live database.
+import {ledgerDatabase} from '../ledger-db.js?v=1';
 import core from '../core.js?v=12';
 import {state,historyForBackup,isStorageBlocked} from '../store.js?v=13';
 const DB='rentledger-import-snapshots', STORE='timeline', MANUAL='manual';
@@ -32,27 +33,74 @@ async function database(factory=globalThis.indexedDB){
 async function transaction(store,mode,operation,factory){
  const db=await database(factory);
  try{return await new Promise((resolve,reject)=>{
-  const tx=db.transaction(store,mode);let value;
+  const tx=db.transaction(store===STORE?[STORE,MANUAL]:store,mode);let value;
   tx.oncomplete=()=>resolve(value);
   tx.onabort=()=>reject(tx.error||new Error('Транзакция снимка прервана.'));
   tx.onerror=()=>reject(tx.error||new Error('Не удалось прочитать или сохранить снимок.'));
-  try{operation(tx.objectStore(store),v=>{value=v;});}catch(error){tx.abort();reject(error);}
+  try{operation(tx.objectStore(store),v=>{value=v;},tx.objectStore(MANUAL));}catch(error){tx.abort();reject(error);}
  });}finally{db.close();}
+}
+// The two databases cannot share an IndexedDB transaction. Keep a single
+// unpublished pre-image outside the FIFO until the ledger confirms the write.
+// Promotion, pruning and removal of the staging slot commit together.
+const pending=factory=>transaction(MANUAL,'readonly',(store,done)=>{
+ const req=store.get('pending');req.onsuccess=()=>done(req.result);
+},factory);
+function append(store,entry,done){
+ const req=store.add(entry);
+ req.onsuccess=()=>{
+  const keys=store.getAllKeys();
+  keys.onsuccess=()=>{for(const key of keys.result.slice(0,-SNAPSHOT_LIMIT))store.delete(key);done(req.result);};
+ };
+}
+export async function settleSnapshot(factory=globalThis.indexedDB){
+ const meta=await pending(factory);
+ if(!meta)return;
+ const head=await ledgerDatabase(factory).revision();
+ if(head.originId!==meta.originId||head.snapshotToken!==meta.token)return meta;
+ await transaction(STORE,'readwrite',(store,done,manual)=>{
+  const marker=manual.get('pending');
+  marker.onsuccess=()=>{
+   if(marker.result?.token!==meta.token)return;
+   const body=manual.get('pending-body');
+   body.onsuccess=()=>{
+    if(!body.result){store.transaction.abort();return;}
+    append(store,{...body.result,stage:head.snapshotStage||meta.stage},done);
+    manual.delete('pending');manual.delete('pending-body');
+   };
+  };
+ },factory);
+}
+export async function prepareSnapshot(stage,factory=globalThis.indexedDB){
+ if(isStorageBlocked())throw new Error('Локальные данные прочитаны не полностью.');
+ const previous=await settleSnapshot(factory);
+ const {originId,revision}=await ledgerDatabase(factory).revision();
+ if(revision!==state.revision)throw new Error('Данные изменились. Повторите проверку.');
+ const reuse=previous?.originId===originId&&previous.revision===revision;
+ if(reuse)return {...previous,stage};
+ const entry=snapshotPayload(stage);
+ if(!core.validateBackup(entry.backup).ok)throw new Error('Исходные данные не прошли проверку снимка.');
+ const meta={originId,revision,stage,token:crypto.randomUUID()};
+ return transaction(MANUAL,'readwrite',(store,done)=>{
+  const marker=store.get('pending');
+  marker.onsuccess=()=>{
+   if(marker.result?.token!==previous?.token){store.transaction.abort();return;}
+   store.put(entry,'pending-body');
+   store.put(meta,'pending');done(meta);
+  };
+ },factory);
 }
 export async function saveImportSnapshot(stage,factory=globalThis.indexedDB){
  if(isStorageBlocked())throw new Error('Локальные данные прочитаны не полностью.');
  const entry=snapshotPayload(stage);
  if(!core.validateBackup(entry.backup).ok)throw new Error('Исходные данные не прошли проверку снимка.');
- return transaction(STORE,'readwrite',(store,done)=>{
-  const req=store.add(entry);
-  req.onsuccess=()=>{
-   const keys=store.getAllKeys();
-   keys.onsuccess=()=>{for(const key of keys.result.slice(0,-SNAPSHOT_LIMIT))store.delete(key);done(req.result);};
-  };
- },factory);
+ await settleSnapshot(factory);
+ return transaction(STORE,'readwrite',(store,done)=>append(store,entry,done),factory);
 }
 // Keep at most one snapshot payload in memory while building the list.
-export function snapshotSummaries(factory=globalThis.indexedDB){
+export async function snapshotSummaries(factory=globalThis.indexedDB){
+ // If rotation is interrupted, the five older backups remain readable.
+ await settleSnapshot(factory).catch(()=>{});
  return transaction(STORE,'readonly',(store,done)=>{
   const items=[],req=store.openCursor(null,'prev');
   req.onsuccess=()=>{
@@ -64,10 +112,14 @@ export function snapshotSummaries(factory=globalThis.indexedDB){
   };
  },factory);
 }
-export function listSnapshots(factory=globalThis.indexedDB){
+export async function listSnapshots(factory=globalThis.indexedDB){
+ // If rotation is interrupted, the five older backups remain readable.
+ await settleSnapshot(factory).catch(()=>{});
  return transaction(STORE,'readonly',(store,done)=>{const req=store.getAll();req.onsuccess=()=>done(req.result.reverse());},factory);
 }
-export function readSnapshot(id,factory=globalThis.indexedDB){
+export async function readSnapshot(id,factory=globalThis.indexedDB){
+ // If rotation is interrupted, the five older backups remain readable.
+ await settleSnapshot(factory).catch(()=>{});
  return transaction(STORE,'readonly',(store,done)=>{const req=store.get(Number(id));req.onsuccess=()=>done(req.result||null);},factory);
 }
 export async function readImportSnapshot(stage,factory=globalThis.indexedDB){

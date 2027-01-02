@@ -416,10 +416,16 @@ export async function verifyRevision() {
   }
 }
 
-async function commitLedger(changes) {
+async function commitLedger(changes,expectedRevision=state.revision,snapshot) {
   if (isStorageBlocked() || !checkRevision()) throw new Error('Сохранение недоступно. Проверьте актуальные данные.');
   const next = {...head, revision:newRevision()};
-  try { await ledger.write(head, next, changes); }
+  // Retain a receipt across unrelated edits until another snapshot supersedes it.
+  if(snapshot?.token){
+    next.snapshotToken=snapshot.token;
+    next.snapshotStage=snapshot.stage;
+  }
+  // The original dialog revision is compared with the durable head inside readwrite.
+  try { await ledger.write({...head,revision:expectedRevision}, next, changes); }
   catch (error) {
     if (error instanceof RevisionConflict) conflict();
     throw error;
@@ -431,9 +437,9 @@ async function commitLedger(changes) {
   return true;
 }
 
-async function saveLedgerChange(changes, result) {
+async function saveLedgerChange(changes, result, expectedRevision,snapshot) {
   try {
-    await commitLedger(changes);
+    await commitLedger(changes,expectedRevision,snapshot);
     return result;
   } catch (error) {
     reportStorageProblem(storageMessage(error));
@@ -579,7 +585,7 @@ const isTrash = e => ['delete','rollback'].includes(e.detail?.kind);
 function pruneHistory(log, now) {
   return log.map(e => isTrash(e) && !e.detail.pending && !e.detail.expired &&
     now >= Date.parse(e.importedAt) + TRASH_TTL
-    ? {...e, detail:{...e.detail, removed:[], expired:true}} : e);
+    ? {...e, detail:{...e.detail, removed:[], financeOrder:undefined, expired:true}} : e);
 }
 export function historyForBackup(log=state.importLog,now=Date.now()) { return pruneHistory(log,now); }
 function persistHistory(log) {
@@ -626,6 +632,7 @@ function recoverHistory(warnings) {
  */
 export function saveHistoryChange(field, next, options = {}) {
   if (!['sessions','finance','accountCosts'].includes(field) || isStorageBlocked() || !checkRevision()) return false;
+  if(options.expectedRevision!==undefined&&options.expectedRevision!==state.revision)return conflict();
   const before = state[field], kind = options.kind;
   if (options.ref && (state.importLog.some(e=>e.detail?.ref===options.ref) || !state.importLog.some(e=>e.id===options.ref && !e.detail?.pending && !e.detail?.expired && (!isTrash(e) || Date.now()<Date.parse(e.importedAt)+TRASH_TTL)))) return false;
   const beforeSig = historySignature(before), afterSig = historySignature(next);
@@ -653,19 +660,33 @@ export function saveHistoryChange(field, next, options = {}) {
   const count = added.length + removed.length + changed.length + costs.length;
   const beforeIds=new Set(field==='sessions'?before.map(r=>r.id):[]);
   const minutes = field==='sessions' && ['import','delete','rollback'].includes(kind) ? (kind==='import'?next.filter(r=>!beforeIds.has(r.id)):removed).reduce((n,r)=>n+Number(r.duration),0) : null;
+  // v1 extension: keep ID order only for affected groups with timestamp ties.
+  const order={};
+  if(field==='finance'&&removed.length){
+    const affected=new Set(removed.map(r=>core.timestampKey(r.timestamp)));
+    const groups=new Map();
+    for(const row of before){
+      const time=core.timestampKey(row.timestamp);
+      if(!affected.has(time))continue;
+      if(!groups.has(time))groups.set(time,[]);
+      groups.get(time).push(row.id);
+    }
+    const ties=[...groups.values()].filter(ids=>ids.length>1).flat();
+    if(ties.length)order.financeOrder=ties;
+  }
   const entry = {
     id:globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2),
     type:options.type || (field==='sessions'?'Сессия':field==='finance'?'Финансы':'Стоимость игр'),
     importedAt:new Date().toISOString(),action,total:options.total??count,added:added.length,
     duplicates:options.duplicates??0,errors:options.errors??0,
-    detail:{field,kind,added,removed,changed,costs,...(minutes===null?{}:{minutes}),...(options.ref?{ref:options.ref}:{}),pending:{before:beforeSig,after:afterSig}}
+    detail:{field,kind,added,removed,changed,costs,...order,...(minutes===null?{}:{minutes}),...(options.ref?{ref:options.ref}:{}),pending:{before:beforeSig,after:afterSig}}
   };
   if (!validateImportLog([entry]).ok) return false;
   const previous = pruneHistory(state.importLog,Date.now());
   if (ledger) {
     const {pending:_, ...detail} = entry.detail;
     const committed = {...entry,detail};
-    return saveLedgerChange({[field]:next, importLog:retainHistory([committed,...previous])}, committed);
+    return saveLedgerChange({[field]:next, importLog:retainHistory([committed,...previous])}, committed, options.expectedRevision,options.snapshot);
   }
   if (!bumpRevision() || !persistHistory(retainHistory([entry,...previous]))) return false;
   let saved;
@@ -690,13 +711,13 @@ export function saveHistoryChange(field, next, options = {}) {
  * Заменяет всё состояние уже провалидированным бэкапом.
  * Использует журнал транзакции: при обрыве или ошибке загрузки данные откатываются.
  */
-export function replaceFromBackup(next, exportedAt, {preserveBackup=false}={}) {
+export function replaceFromBackup(next, exportedAt, {preserveBackup=false,snapshot,expectedRevision}={}) {
   const nextLog=pruneHistory(next.importLog,Date.now());
   if (isStorageBlocked()) throw new Error('Локальные данные прочитаны не полностью — восстановление отменено. Перезагрузите страницу.');
   if (ledger) {
     const data = {sessions:next.sessions, finance:next.finance, importLog:nextLog, accountCosts:next.accountCosts || {}};
     validateLedger(data);
-    return commitLedger(data).then(() => {
+    return commitLedger(data,expectedRevision,snapshot).then(() => {
       if (!preserveBackup && !markBackupExported(exportedAt || new Date().toISOString())) {
         reportStorageProblem('Копия восстановлена, но не удалось обновить отметку времени.');
       }

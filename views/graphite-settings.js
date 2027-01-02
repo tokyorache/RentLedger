@@ -1,6 +1,6 @@
 import {PERIOD_LABELS,backupStatusLabel} from '../preferences.js?v=1';
 import {APP_VERSION} from '../version.js?v=13';
-import {bindPwaDiagnostics} from './diagnostics.js?v=144';
+import {bindPwaDiagnostics} from './diagnostics.js?v=152';
 
 const glyphs={check:'m5 12 4 4L19 6',calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2M8 17h2',shield:'m12 3 9 4v5q0 5-9 10-9-5-9-10V7z',
  update:'M20 5v6h-6m6 0a8 8 0 1 0-3 7',help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 10a3 3 0 1 1 4 2.8q-1 .3-1 1.7M12 17h.01',

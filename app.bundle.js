@@ -6,7 +6,7 @@ var ACTIVE_CONSENT = "active-yes-v2";
 var SECTION_IDS = Object.freeze(["dashboard", "analytics", "accounts", "finance", "sessions", "history", "settings", "diagnostics", "backups"]);
 var CHANNEL = "rl-metrica-v1";
 var isSection = (page2) => typeof page2 === "string" && SECTION_IDS.includes(page2);
-function createConsentController({ enabled = false, storage, connect }) {
+function createConsentController({ enabled = false, storage, connect, online = () => true }) {
   let page2 = null, last = null, transport = null, failure = false, listeners = /* @__PURE__ */ new Set();
   const read2 = () => {
     try {
@@ -36,9 +36,13 @@ function createConsentController({ enabled = false, storage, connect }) {
     } else allowed = true;
   }
   function send() {
-    if (!allowed || !page2 || last === page2) return;
+    if (!allowed || !online() || !page2 || last === page2) return;
     try {
-      if (!transport) transport = connect();
+      if (!transport) transport = connect(() => {
+        sync();
+        if (!online()) stop();
+        return allowed && online();
+      });
       transport.send(page2);
       last = page2;
     } catch {
@@ -78,9 +82,11 @@ function createConsentController({ enabled = false, storage, connect }) {
     notify();
     return true;
   }
-  function storageChanged() {
+  function storageChanged(event) {
+    if (event?.type === "storage" && (event.key === null || event.newValue !== ACTIVE_CONSENT)) stop();
     sync();
-    send();
+    if (!online()) stop();
+    else send();
     notify();
   }
   return {
@@ -116,7 +122,7 @@ function mountConsentBanner(doc, controller) {
   controller.subscribe(refresh);
   refresh();
 }
-function connectSandbox(doc) {
+function connectSandbox(doc, permitted = () => true) {
   const frame = doc.createElement("iframe");
   frame.hidden = true;
   frame.title = "Изолированная аналитика";
@@ -131,14 +137,15 @@ function connectSandbox(doc) {
       if (queue.length < 32) queue.push(page2);
       return;
     }
+    if (!permitted() || closed) return;
     frame.contentWindow.postMessage({ channel: CHANNEL, page: page2 }, "*");
   };
   frame.addEventListener("load", () => {
-    if (closed) return;
+    if (closed || !permitted()) return;
     ready = true;
-    const pending = queue;
+    const pending2 = queue;
     queue = [];
-    for (const item of pending) send(item);
+    for (const item of pending2) send(item);
   }, { once: true });
   doc.body.append(frame);
   return { send, close() {
@@ -149,9 +156,11 @@ function connectSandbox(doc) {
 }
 function createMetrica(storage, win = window, doc = document) {
   const enabled = METRICA_RELEASE_ENABLED && win.location.origin === METRICA_ORIGIN;
-  const controller = createConsentController({ enabled, storage, connect: () => connectSandbox(doc) });
+  const controller = createConsentController({ enabled, storage, online: () => win.navigator?.onLine !== false, connect: (check2) => connectSandbox(doc, check2) });
+  win.addEventListener("offline", controller.storageChanged);
+  win.addEventListener("online", controller.storageChanged);
   win.addEventListener("storage", (event) => {
-    if (event.key === CONSENT_KEY || event.key === null) controller.storageChanged();
+    if (event.key === CONSENT_KEY || event.key === null) controller.storageChanged(event);
   });
   return controller;
 }
@@ -238,145 +247,6 @@ function backupStatusLabel(stamp) {
   return Number.isFinite(date3.getTime()) ? "Последняя копия · " + date3.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) + ", " + date3.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "Дата копии неизвестна";
 }
 
-// ledger-db.js?v=1
-var DB_NAME = "rentledger-ledger";
-var STORE = "current";
-var FIELDS = ["sessions", "finance", "importLog", "accountCosts"];
-var MAX_BACKUP_BYTES = 128 * 1024 * 1024;
-function checkBackupSize(bytes) {
-  if (bytes > MAX_BACKUP_BYTES) throw new Error("Размер копии превышает " + MAX_BACKUP_BYTES / (1024 * 1024) + " МиБ. Данные не изменены.");
-}
-var envelopeBytes = JSON.stringify({
-  format: "rg-analytics-backup",
-  version: 1,
-  exportedAt: "2000-01-01T00:00:00.000Z",
-  sessions: 0,
-  finance: 0,
-  importLog: 0,
-  accountCosts: 0
-}).length - FIELDS.length;
-function checkEncoded(strings) {
-  if (envelopeBytes + strings.reduce((n2, s) => n2 + s.length * 3, 0) <= MAX_BACKUP_BYTES) return;
-  const length = envelopeBytes + strings.reduce((n2, s) => n2 + s.length, 0);
-  checkBackupSize(length);
-  checkBackupSize(envelopeBytes + new Blob(strings).size);
-}
-function checkLedgerSize(data) {
-  checkEncoded(FIELDS.map((field) => JSON.stringify(data[field])));
-}
-var RevisionConflict = class extends Error {
-  constructor() {
-    super("Данные изменились в другой вкладке. Повторите действие после обновления.");
-  }
-};
-function open(factory) {
-  return new Promise((resolve, reject) => {
-    if (!factory) throw new Error("В браузере недоступна IndexedDB.");
-    const request = factory.open(DB_NAME, 1);
-    let blocked = false;
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => {
-      blocked = true;
-      reject(new Error("Закройте другие окна RentLedger и повторите открытие."));
-    };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (blocked) return db.close();
-      db.onversionchange = () => db.close();
-      resolve(db);
-    };
-  });
-}
-async function transact(factory, mode, run) {
-  const db = await open(factory);
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
-      let result, failure;
-      const abort = (error2) => {
-        failure = error2;
-        tx.abort();
-      };
-      tx.oncomplete = () => resolve(result);
-      tx.onabort = () => reject(failure || tx.error || new Error("Запись в IndexedDB прервана."));
-      try {
-        run(tx.objectStore(STORE), (value) => {
-          result = value;
-        }, abort);
-      } catch (error2) {
-        abort(error2);
-      }
-    });
-  } finally {
-    db.close();
-  }
-}
-function validHead(head2) {
-  return head2 && head2.schema === 1 && typeof head2.revision === "string" && head2.revision && typeof head2.originId === "string" && head2.originId && typeof head2.legacyRevision === "string";
-}
-function ledgerDatabase(factory = globalThis.indexedDB) {
-  return {
-    read() {
-      return transact(factory, "readonly", (store, done, abort) => {
-        const head2 = store.get("head");
-        const parts = FIELDS.map((field) => store.get(field));
-        const count2 = store.count();
-        count2.onsuccess = () => {
-          if (!count2.result) return done(null);
-          try {
-            if (!validHead(head2.result) || parts.some((p) => typeof p.result !== "string")) {
-              throw new Error("База IndexedDB прочитана не полностью.");
-            }
-            const data = Object.fromEntries(FIELDS.map((field, i) => [field, JSON.parse(parts[i].result)]));
-            done({ head: head2.result, data });
-          } catch (error2) {
-            abort(error2);
-          }
-        };
-      });
-    },
-    revision() {
-      return transact(factory, "readonly", (store, done, abort) => {
-        const req = store.get("head");
-        req.onsuccess = () => validHead(req.result) ? done(req.result) : abort(new Error("Не найдена ревизия базы IndexedDB."));
-      });
-    },
-    // expected === null is valid only for a completely empty database.
-    write(expected, head2, changes2) {
-      if (!validHead(head2)) throw new Error("Неверная ревизия.");
-      const fields = FIELDS.filter((field) => Object.hasOwn(changes2, field));
-      if (!fields.length || !expected && fields.length !== FIELDS.length) throw new Error("Неполная запись.");
-      const encoded = fields.map((field) => [field, JSON.stringify(changes2[field])]);
-      const missing = FIELDS.filter((field) => !Object.hasOwn(changes2, field));
-      return transact(factory, "readwrite", (store, done, abort) => {
-        const unchanged = missing.map((field) => store.get(field));
-        const req = expected ? store.get("head") : store.count();
-        req.onsuccess = () => {
-          const old = req.result;
-          if (expected ? !validHead(old) || old.revision !== expected.revision || old.originId !== expected.originId || head2.originId !== old.originId : old !== 0) {
-            return abort(new RevisionConflict());
-          }
-          try {
-            checkEncoded([...encoded.map(([, json]) => json), ...unchanged.map((r) => r.result)]);
-            for (const [field, json] of encoded) store.put(json, field);
-            store.put(head2, "head");
-            for (const [field, json] of encoded) {
-              const check2 = store.get(field);
-              check2.onsuccess = () => {
-                if (check2.result !== json) abort(new Error("Данные не прошли проверку после записи."));
-              };
-            }
-            done(head2);
-          } catch (error2) {
-            abort(error2);
-          }
-        };
-      });
-    }
-  };
-}
-
 // rg-core.js?v=12
 (function(root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -439,7 +309,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     const unit = valueUnit(raw);
     return unit ? value + " " + unit : value;
   }
-  function sessionKey5(item) {
+  function sessionKey4(item) {
     return JSON.stringify([
       timestampKey3(item.startedAt) ?? String(item.startedAt ?? ""),
       Number(item.duration) || 0,
@@ -460,7 +330,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
   function parseAmount(raw) {
     const value = String(raw ?? "").trim();
     if (!value || value === "-") return null;
-    const match = value.match(/^(-?(?:\d+|\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+)(?:[.,]\d+)?)\s*(?:мин\.?|руб\.?|₽|\$)?$/i);
+    const match = value.match(/^(-?(?:\d+|\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+)(?:[.,]\d+)?)\s*(?:мин\.?|руб\.?|rub|usd|₽|\$)?$/i);
     if (!match) return NaN;
     return Number(match[1].replace(/\s/g, "").replace(",", "."));
   }
@@ -470,6 +340,13 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     const amounts = [...text.matchAll(/(?:\$\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*\$)/g)].map((m) => Number(String(m[1] || m[2]).replace(",", "."))).filter(Number.isFinite);
     if (!amounts.length) return null;
     return amounts.reduce((sum, n2) => sum + n2, 0);
+  }
+  function trimReportLine(line2) {
+    if (!line2.trim()) return "";
+    let start = 0, end = line2.length;
+    while (start < end && /[^\S\t]/.test(line2[start])) start++;
+    while (end > start && /[^\S\t]/.test(line2[end - 1])) end--;
+    return line2.slice(start, end);
   }
   function parseDelimitedLine2(line2, delimiter) {
     if (!line2.includes('"')) return line2.split(delimiter).map((cell) => cell.trim());
@@ -505,7 +382,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
   function spacedFinanceCells(timestamp, body) {
     const parts = [...body.matchAll(/\S+/g)];
     const number2 = /^-?\d+(?:[.,]\d+)?$/;
-    const unit = /(?:мин\.?|руб\.?|₽|\$)$/i;
+    const unit = /(?:мин\.?|руб\.?|rub|usd|₽|\$)$/i;
     const fields = [];
     let i = parts.length;
     while (i > 1 && fields.length < 4) {
@@ -524,13 +401,30 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
   function parseFinance4(input) {
     const records = [], errors = [];
     if (String(input ?? "").includes("�")) return { records, errors: ["Текст содержит символ U+FFFD: файл, вероятно, не в UTF-8. Сохраните его в UTF-8 и повторите импорт."] };
-    const lines = String(input ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    const lines = String(input ?? "").split(/\r?\n/).map(trimReportLine).filter(Boolean);
     if (!lines.length) return { records, errors: ["Поле пустое. Вставьте финансовую историю RG."] };
     const financeDate = String.raw`(?:\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})\s+\d{1,2}:\d{2}(?::\d{2})?`;
     const rowStart = new RegExp("^(" + financeDate + ")(?=\\s|[|;,])");
-    const headerLike = (line2) => /^(?:дата|время|date|timestamp)(?=\s|[|;,]|$)/i.test(line2);
+    const heading = [
+      /^(дата( и время)?|время|date( and time)?|timestamp)$/i,
+      /^(описание( операции)?|операция|operation|description)$/i,
+      /^(баланс до|до|balance before)$/i,
+      /^(количество|quantity)$/i,
+      /^(баланс после|после|balance after)$/i,
+      /^(сумма|amount)$/i
+    ];
+    let invalidHeader = false;
     lines.forEach((line2, index) => {
       if (/^\|?\s*:?-{2,}/.test(line2)) return;
+      if (/^\|?\s*"?(?:дата|время|date|timestamp)(?=[\s"|;,]|$)/i.test(line2)) {
+        if (/^дата и время\s+(описание операции|операция)\s+баланс до\s+количество\s+баланс после\s+сумма$/i.test(line2)) return;
+        const sep = line2.match(/[|;,\t]/)?.[0];
+        const fields = sep ? parseDelimitedLine2(line2, sep) : [];
+        if (sep === "|" && fields[0] === "") fields.shift();
+        if (sep === "|" && fields.at(-1) === "") fields.pop();
+        if (fields.length !== 6 || !heading.every((rule, i) => rule.test(fields[i]))) invalidHeader = true;
+        return;
+      }
       const start = line2.match(rowStart);
       const rest = start ? line2.slice(start[0].length).replace(/^ +/, "") : line2;
       const delimiter = rest.match(/^[|;,\t]/)?.[0] || line2.match(/^"[^"]+" *([|;,\t])/)?.[1];
@@ -538,12 +432,10 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
       if (delimiter === "|" && cells[0] === "") cells.shift();
       if (delimiter === "|" && cells.at(-1) === "") cells.pop();
       if (cells.length !== 6) {
-        if (headerLike(line2)) return;
         errors.push(`Строка ${index + 1}: не удалось выделить 6 колонок. Проверьте формат строки RG.`);
         return;
       }
       const [timestamp, description, balanceBeforeRaw, quantityRaw, balanceAfterRaw, amountRaw] = cells;
-      if (/дата|время|date|timestamp/i.test(timestamp) && /операц|описан|operation|description/i.test(description)) return;
       let match = timestamp.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
       let yy, mm, dd, hh, mi, ss;
       if (match) [, yy, mm, dd, hh, mi, ss] = match;
@@ -590,11 +482,12 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
       });
     });
     if (!records.length && !errors.length) errors.push("Не удалось найти строки финансовых операций. Проверьте, что таблица содержит шесть колонок.");
+    if (invalidHeader) return { records: [], errors: ["Неверный заголовок финансового отчёта. Нужны колонки даты, операции, баланса до, количества, баланса после и суммы в указанном порядке."], invalidHeader: true };
     return { records, errors };
   }
   function parseBulk2(input, { details = false } = {}) {
     if (String(input ?? "").includes("�")) return { records: [], errors: ["Текст содержит символ U+FFFD: файл, вероятно, не в UTF-8. Сохраните его в UTF-8 и повторите импорт."] };
-    const lines = String(input ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    const lines = String(input ?? "").split(/\r?\n/).map(trimReportLine).filter(Boolean);
     const guardedCsv = lines.some((line2) => /RentLedger CSV/i.test(line2) && /formula-guard=apostrophe/i.test(line2));
     const records = [], errors = [];
     let doubleTimeRows = 0;
@@ -605,26 +498,39 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
       const match = String(value ?? "").replace(/\u00a0/g, " ").trim().match(/^(\d+(?:[.,]\d+)?)\s*(?:мин\.?)?$/i);
       return match ? Number(match[1].replace(",", ".")) : NaN;
     };
-    const headerMap = (cells) => {
-      const low = cells.map((x) => x.toLocaleLowerCase("ru-RU"));
-      const date3 = low.findIndex((x) => /дата|date|start/.test(x));
-      const duration = low.findIndex((x, i) => i !== date3 && /мин|длит|duration|minutes|время/.test(x));
-      const account = low.findIndex((x) => /аккаунт|логин|account|login/.test(x));
-      const game = low.findIndex((x) => /игр|game/.test(x));
-      return date3 >= 0 && duration >= 0 && account >= 0 && game >= 0 ? { date: date3, duration, account, game } : null;
+    const schema = {
+      date: /^(?:дата(?: и время| начала)?|начало|date(?: and time)?|start(?:ed[_ ]?at)?|timestamp)$/i,
+      duration: /^(?:мин(?:уты|ут|\.)?|длительность|время|duration|minutes)(?:\s*[, (]+\s*мин(?:уты|ут|\.)?\)?)?$/i,
+      account: /^(?:аккаунт|логин(?: аккаунта)?|account|login)$/i,
+      game: /^(?:игра|название игры|game)$/i
     };
     let header = null, headerIndex = -1;
     for (let i = 0; i < lines.length && !header; i++) {
-      if (!/дата|date|start/i.test(lines[i])) continue;
+      if (/^"?\d{4}-\d\d-\d\d /.test(lines[i]) || !/дата|начало|date|start|timestamp|минут|duration|minutes|аккаунт|account/i.test(lines[i])) continue;
       for (const delimiter2 of delimiters) {
         const cells = parseDelimitedLine2(lines[i], delimiter2);
-        if (cells.length < 4) continue;
-        const ix = headerMap(cells);
-        if (ix) {
-          header = { delimiter: delimiter2, ix };
-          headerIndex = i;
-          break;
+        if (cells.length < 2 || !cells.some((c) => schema.date.test(c)) && cells.filter((c) => Object.values(schema).some((rule) => rule.test(c))).length < 3) continue;
+        const ix = {};
+        let invalid = cells.length < 4 || cells.length > 5;
+        for (const [j, cell] of cells.entries()) {
+          const key2 = Object.keys(schema).find((k) => schema[k].test(cell));
+          if (!key2) {
+            if (j !== 4 || !/^(?:пользователь|user|начислено,?\s*₽)$/i.test(cell)) invalid = true;
+          } else if (Object.hasOwn(ix, key2)) invalid = true;
+          else ix[key2] = j;
         }
+        if (invalid || Object.keys(ix).length !== 4) {
+          return {
+            records: [],
+            errors: ["Неверный заголовок таблицы. Проверьте колонки даты, минут, аккаунта и игры."],
+            blocked: true,
+            invalidHeader: true,
+            layout: "table"
+          };
+        }
+        header = { delimiter: delimiter2, ix, width: cells.length };
+        headerIndex = i;
+        break;
       }
     }
     const timeNote = /^\*\s+время в отч[её]те UTC[+-](?:[0-9]|1[0-4])$/i;
@@ -697,8 +603,9 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
         const row2 = rows[i];
         if (timeNote.test(lines[i])) continue;
         if (header && row2.length === 1 && /^(?:всего|итого)\s*:?\s*\d+\s*$/i.test(row2[0])) continue;
-        if (Math.max(col.date, col.duration, col.account, col.game) >= row2.length) {
-          errors.push("Строка " + (i + 1) + ": не хватает колонок. Нужны дата, длительность, аккаунт и игра.");
+        const width2 = header?.width ?? 4;
+        if (row2.length !== width2) {
+          errors.push("Строка " + (i + 1) + ": ожидалось колонок: " + width2 + ", получено: " + row2.length + ". Проверьте разделитель и кавычки. Для дробных минут используйте табуляцию или «;». Для пятой колонки нужен заголовок.");
           continue;
         }
         add2(row2[col.date], row2[col.duration], row2[col.account], row2[col.game], i + 1);
@@ -843,7 +750,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     if (!isNonEmptyString(x.game)) return "не указана игра";
     return null;
   }
-  function financeRecordError4(x) {
+  function financeRecordError3(x) {
     if (!x || typeof x !== "object") return "запись не является объектом";
     if (!isNonEmptyString(x.id)) return "отсутствует id";
     if (!reportParts(x.timestamp)) return "некорректная дата и время";
@@ -916,7 +823,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
         const object = (v) => v && typeof v === "object" && !Array.isArray(v);
         const sig2 = (v) => typeof v === "string" && /^\d+:[a-f0-9]+:[a-f0-9]+$/.test(v);
         const id = (v) => typeof v === "string" && !!v;
-        const validator = d?.field === "sessions" ? sessionRecordError3 : (r) => financeRecordError4(r) || reconcileFinanceNumbers(r).error;
+        const validator = d?.field === "sessions" ? sessionRecordError3 : (r) => financeRecordError3(r) || reconcileFinanceNumbers(r).error;
         const validRows = (rows) => Array.isArray(rows) && rows.every((r) => !validator(r));
         const validMarks = (rows) => Array.isArray(rows) && rows.every((r) => object(r) && id(r.id) && sig2(r.sig));
         const validChanges = (rows) => Array.isArray(rows) && rows.every((r) => object(r) && !validator(r.before) && !validator(r.after) && r.before.id === r.after.id && sig2(r.sig));
@@ -930,7 +837,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
           return !a && !r && (c > 0 || k > 0);
         };
         const validCosts = (rows) => Array.isArray(rows) && rows.every((r) => object(r) && id(r.account) && [r.before, r.after].every((v) => v === null || object(v) && validateAccountCosts3({ [r.account]: v }).ok));
-        if (!object(d) || !id(entry.id) || richIds.has(entry.id) || !fields.includes(d.field) || !kinds.includes(d.kind) || !validMarks(d.added) || !validRows(d.removed) || !validChanges(d.changed) || !validCosts(d.costs) || d.field === "accountCosts" && (d.added.length || d.removed.length || d.changed.length) || d.field !== "accountCosts" && d.costs.length || d.minutes !== void 0 && (!Number.isFinite(d.minutes) || d.minutes < 0 || d.field !== "sessions") || d.ref !== void 0 && (!id(d.ref) || d.ref === entry.id) || d.expired !== void 0 && typeof d.expired !== "boolean" || d.expired && (!["delete", "rollback"].includes(d.kind) || d.removed.length || d.pending) || d.pending !== void 0 && (!object(d.pending) || !sig2(d.pending.before) || !sig2(d.pending.after) || d.pending.before === d.pending.after) || (/* @__PURE__ */ new Set([...d.added.map((r) => r.id), ...d.removed.map((r) => r.id), ...d.changed.map((r) => r.before.id)])).size !== d.added.length + d.removed.length + d.changed.length || new Set(d.costs.map((r) => r.account)).size !== d.costs.length || !validShape(d)) {
+        if (!object(d) || !id(entry.id) || richIds.has(entry.id) || !fields.includes(d.field) || !kinds.includes(d.kind) || d.financeOrder !== void 0 && (d.field !== "finance" || !["delete", "rollback"].includes(d.kind) || !Array.isArray(d.financeOrder) || !d.financeOrder.every(id) || new Set(d.financeOrder).size !== d.financeOrder.length) || !validMarks(d.added) || !validRows(d.removed) || !validChanges(d.changed) || !validCosts(d.costs) || d.field === "accountCosts" && (d.added.length || d.removed.length || d.changed.length) || d.field !== "accountCosts" && d.costs.length || d.minutes !== void 0 && (!Number.isFinite(d.minutes) || d.minutes < 0 || d.field !== "sessions") || d.ref !== void 0 && (!id(d.ref) || d.ref === entry.id) || d.expired !== void 0 && typeof d.expired !== "boolean" || d.expired && (!["delete", "rollback"].includes(d.kind) || d.removed.length || d.pending) || d.pending !== void 0 && (!object(d.pending) || !sig2(d.pending.before) || !sig2(d.pending.after) || d.pending.before === d.pending.after) || (/* @__PURE__ */ new Set([...d.added.map((r) => r.id), ...d.removed.map((r) => r.id), ...d.changed.map((r) => r.before.id)])).size !== d.added.length + d.removed.length + d.changed.length || new Set(d.costs.map((r) => r.account)).size !== d.costs.length || !validShape(d)) {
           errors.push(`Журнал изменений, запись ${i + 1}: повреждены сведения об изменении`);
         } else {
           richIds.add(entry.id);
@@ -941,6 +848,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
             removed: d.removed,
             changed: d.changed,
             costs: d.costs,
+            ...d.financeOrder ? { financeOrder: d.financeOrder } : {},
             ...d.minutes === void 0 ? {} : { minutes: d.minutes },
             ...d.ref ? { ref: d.ref } : {},
             ...d.expired ? { expired: true } : {},
@@ -1033,7 +941,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     if (Array.isArray(data.finance)) {
       const seen = /* @__PURE__ */ new Set();
       data.finance.forEach((x, i) => {
-        const err = financeRecordError4(x);
+        const err = financeRecordError3(x);
         if (err) {
           errors.push(`Финансовая операция ${i + 1}: ${err}.`);
           return;
@@ -1076,12 +984,13 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     gameKey: gameKey6,
     textKey,
     timestampKey: timestampKey3,
-    sessionKey: sessionKey5,
+    sessionKey: sessionKey4,
     financeKey: financeKey4,
     parseAmount,
     accountTopupUsd: accountTopupUsd2,
     ownValue,
     validateAccountCosts: validateAccountCosts3,
+    trimReportLine,
     parseDelimitedLine: parseDelimitedLine2,
     parseFinance: parseFinance4,
     parseBulk: parseBulk2,
@@ -1097,7 +1006,7 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
     classifyBatch,
     isNonEmptyString,
     sessionRecordError: sessionRecordError3,
-    financeRecordError: financeRecordError4,
+    financeRecordError: financeRecordError3,
     validateImportLog: validateImportLog2,
     validateBackup
   };
@@ -1107,6 +1016,510 @@ function ledgerDatabase(factory = globalThis.indexedDB) {
 var core = globalThis.RGCore || void 0;
 if (!core) throw new Error("RGCore не загрузился");
 var core_default = core;
+
+// selectors.js?v=11
+var { RUB_PER_MINUTE, accountKey, gameKey, normalizeAccount, financeKey, timestampKey, accountTopupUsd } = core_default;
+function groupBy(list, keyFn) {
+  const map = /* @__PURE__ */ new Map();
+  list.forEach((item) => {
+    const key2 = keyFn(item);
+    if (!map.has(key2)) map.set(key2, []);
+    map.get(key2).push(item);
+  });
+  return map;
+}
+function displayMap(list, keyFn, displayFn) {
+  const map = /* @__PURE__ */ new Map();
+  for (const item of list) {
+    const key2 = keyFn(item);
+    if (key2 && !map.has(key2)) map.set(key2, displayFn(item));
+  }
+  return map;
+}
+function buildAccountStats(sessions) {
+  const accounts = groupBy(sessions, (x) => accountKey(x.account));
+  const accountDisplay = displayMap(sessions, (x) => accountKey(x.account), (x) => normalizeAccount(x.account));
+  return [...accounts].map(([key2, rows]) => {
+    const minutes = rows.reduce((s, x) => s + Number(x.duration || 0), 0);
+    const games = new Set(rows.map((x) => gameKey(x.game))).size;
+    return [accountDisplay.get(key2) || normalizeAccount(rows[0]?.account || key2), {
+      count: rows.length,
+      minutes,
+      income: minutes * RUB_PER_MINUTE,
+      games
+    }];
+  }).sort((a, b) => b[1].minutes - a[1].minutes);
+}
+function countFinanceDuplicates(finance) {
+  const counts = groupBy(finance, financeKey);
+  return [...counts.values()].reduce((n2, rows) => n2 + Math.max(0, rows.length - 1), 0);
+}
+function buildAccountPayback(allGames, costData = {}) {
+  const games = (allGames || []).map((game) => {
+    const key2 = game.key || gameKey(game.name);
+    const costNumber = Number(core_default.ownValue(costData?.games, key2));
+    const cost2 = Number.isFinite(costNumber) && costNumber > 0 ? costNumber : null;
+    const income2 = Number(game.income) || 0;
+    return {
+      ...game,
+      key: key2,
+      cost: cost2,
+      income: income2,
+      percent: cost2 === null ? null : income2 / cost2 * 100,
+      remaining: cost2 === null ? null : Math.max(cost2 - income2, 0)
+    };
+  });
+  const gameCostTotal = games.reduce((sum, game) => sum + (game.cost ?? 0), 0);
+  const covered = games.filter((game) => game.cost !== null).length;
+  const rawAccountCost = costData?.accountCost;
+  const accountCostNumber = rawAccountCost === null || rawAccountCost === void 0 || rawAccountCost === "" ? NaN : Number(rawAccountCost);
+  const accountCost = Number.isFinite(accountCostNumber) && accountCostNumber >= 0 ? accountCostNumber : null;
+  const costSource = accountCost !== null ? "account" : gameCostTotal > 0 ? "games" : null;
+  const counted = costSource === "account" ? games : games.filter((game) => game.cost !== null);
+  const earned = counted.reduce((sum, game) => sum + game.income, 0);
+  const allEarned = games.reduce((sum, game) => sum + game.income, 0);
+  const cost = costSource === "account" ? accountCost : costSource === "games" ? gameCostTotal : null;
+  const percent2 = cost === null || cost === 0 ? null : earned / cost * 100;
+  return {
+    games,
+    accountCost,
+    gameCostTotal,
+    cost,
+    costSource,
+    earned,
+    allEarned,
+    percent: percent2,
+    remaining: cost === null ? null : Math.max(cost - earned, 0),
+    covered,
+    total: games.length,
+    partial: costSource === "games" && covered < games.length,
+    fully: cost !== null && earned >= cost
+  };
+}
+function steamWithdrawalUsd(row2) {
+  const description = String(row2?.description || "");
+  const fromDescription = accountTopupUsd(description);
+  if (fromDescription) return fromDescription;
+  if (!/пополнение\s+(?:баланса\s+)?steam/i.test(description)) return null;
+  const amounts = [...description.matchAll(/(?:\$\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*\$)/g)].map((match) => Number(String(match[1] || match[2]).replace(",", "."))).filter(Number.isFinite);
+  if (amounts.length) return amounts.reduce((sum, amount2) => sum + amount2, 0);
+  if (/\$|usd/i.test(String(row2?.amountRaw || ""))) {
+    const amount2 = Number(row2?.amount);
+    if (Number.isFinite(amount2) && amount2 > 0) return amount2;
+  }
+  return null;
+}
+function amountCurrency(raw) {
+  const text = String(raw ?? "").replace(/\s/g, "").toLowerCase();
+  if (!text || text === "-") return null;
+  if (text.includes("$") || text.includes("usd") || text.includes("долл")) return "USD";
+  if (text.includes("₽") || text.includes("руб") || text.includes("rub")) return "RUB";
+  return "";
+}
+function financeIssue(row2) {
+  if (!row2) return "";
+  const d = String(row2.description || "").trim(), raw = String(row2.amountRaw || "");
+  const q = numeric(row2.quantity), a = numeric(row2.amount), b = numeric(row2.balanceBefore), z = numeric(row2.balanceAfter);
+  const delta = b === null || z === null ? null : z - b;
+  const transfer = /^перенос\s+времени\.?$/i.test(d), refund = /^(возврат|возвращение)\s+комиссии\.?$/i.test(d);
+  const fee = /^(удержание|списание)\s+комиссии\.?$/i.test(d), steam = /пополнение\s+(?:аккаунта|(?:баланса\s+)?steam)/i.test(d);
+  const card2 = /заявка\s+обработана/i.test(d) && !steam;
+  const usd = amountCurrency(raw) === "USD";
+  if ((fee || refund || transfer || d === SNAPSHOT) && a !== null)
+    return "Сверьте единицы. В этой операции укажите количество минут без денежной суммы.";
+  if (steam && a !== null && !usd && !steamWithdrawalUsd({ ...row2, amountRaw: "" }))
+    return "Укажите сумму пополнения Steam в долларах.";
+  if ([row2.balanceBeforeRaw, row2.quantityRaw, row2.balanceAfterRaw].some((v) => /₽|руб|rub|\$|usd|долл/i.test(v || "")) || /мин|min/i.test(raw) || usd && (!steam || /₽|руб|rub/i.test(raw)))
+    return "Проверьте единицы. В балансах и количестве нужны минуты, для выплаты на карту — рубли, для Steam — доллары.";
+  if (card2 && (a === null || a <= 0) || steam && (!steamWithdrawalUsd(row2) || a !== null && a <= 0) || (transfer || refund) && (q !== null && q <= 0 || delta !== null && delta < 0) || (steam || fee || card2) && delta > 0 || isManual(row2) && q < 0 || d === SNAPSHOT && q < 0)
+    return "Сверьте знак, сумму и направление операции с отчётом RG.";
+  return "";
+}
+function classifyFinanceOperation(row2) {
+  if (financeIssue(row2)) return { kind: "ambiguous", amount: null };
+  const amount2 = Number(row2?.amount);
+  const usd = steamWithdrawalUsd(row2);
+  if (usd !== null && usd > 0) return { kind: "steam", amount: usd };
+  const description = String(row2?.description || "").replace(/\s+/g, " ").trim();
+  if (/^заявка\s+обработана\.?$/i.test(description) && Number.isFinite(amount2) && amount2 > 0) {
+    if (amountCurrency(row2?.amountRaw) === "USD") return { kind: "ambiguous", amount: null };
+    return { kind: "card", amount: toKopecks(amount2) / 100 };
+  }
+  if (/заявка\s+обработана/i.test(description) || /пополнение\s+(?:аккаунта|(?:баланса\s+)?steam)/i.test(description)) {
+    return { kind: "ambiguous", amount: null };
+  }
+  return { kind: "other", amount: null };
+}
+function toKopecks(rub) {
+  const [digits, exponent = "0"] = String(rub).split("e");
+  return Math.round(Number(digits + "e" + (Number(exponent) + 2)));
+}
+function cardPayout(grossRub) {
+  if (!Number.isFinite(grossRub) || grossRub < 0) return null;
+  const grossKop = toKopecks(grossRub);
+  const feeKop = Math.round(grossKop * 3 / 100);
+  return { feeKop, netKop: grossKop - feeKop };
+}
+var MANUAL_PREFIX = "gf-manual-";
+var SNAPSHOT = "Снимок минут (сверка).";
+var numeric = (v) => v != null && String(v).trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
+var minuteQty = (r) => numeric(r.quantity) === null || financeIssue(r) ? null : Math.abs(Number(r.quantity));
+var isManual = (r) => String(r.id || "").startsWith(MANUAL_PREFIX);
+function financeKind(row2) {
+  if (row2.description === SNAPSHOT) return financeIssue(row2) ? "ambiguous" : "snapshot";
+  const op = classifyFinanceOperation(row2);
+  if (op.kind !== "other") return op.kind;
+  const d = String(row2.description || "").trim();
+  if (/^перенос\s+времени\.?$/i.test(d)) return "transfer";
+  if (/^(?:возврат|возвращение)\s+комиссии\.?$/i.test(d)) return "refund";
+  if (/^(?:удержание|списание)\s+комиссии\.?$/i.test(d)) return "fee";
+  return "other";
+}
+function buildFinanceLedger(sessions, finance) {
+  const events = [];
+  for (const s of sessions) {
+    const date3 = timestampKey(s.startedAt), value = numeric(s.duration);
+    if (date3 && value > 0) events.push({ date: date3, kind: "earned", value });
+  }
+  for (const row2 of finance) {
+    const date3 = timestampKey(row2.timestamp);
+    if (date3) events.push({ date: date3, kind: financeKind(row2), row: row2 });
+  }
+  events.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : Number(!!a.row) - Number(!!b.row));
+  let minutes = sessions.length || finance.some((r) => isManual(r) && !financeIssue(r) && financeKind(r) !== "snapshot") ? 0 : null;
+  const firstOp = events.find((e) => e.row && e.kind !== "snapshot" && !financeIssue(e.row));
+  let main = firstOp && !isManual(firstOp.row) ? null : minutes === null ? null : 0, actualAt = null, actualMinutes = null, snapshot = null, mainAt = null, mainCalculated = false;
+  const rows = [], daily = /* @__PURE__ */ new Map(), issues = [], invalid = [];
+  const note2 = (event, text, manual = false) => {
+    issues.push({ id: event.row?.id, message: text });
+    (event.warnings ??= []).push(text);
+    if (manual) invalid.push({ id: event.row.id, message: text });
+  };
+  const settle = (e, value) => {
+    if (minutes === null || minutes + value < -1e-7) {
+      note2(e, "Недостаточно подтверждённых накопленных минут.", isManual(e.row || {}));
+      return false;
+    }
+    minutes = Math.max(0, minutes + value);
+    return true;
+  };
+  const unknownMain = () => {
+    main = null;
+    mainAt = null;
+    mainCalculated = false;
+  };
+  let earnedDay = null;
+  const flushEarned = () => {
+    if (earnedDay) {
+      rows.push(earnedDay);
+      earnedDay = null;
+    }
+  };
+  for (const e of events) {
+    const day = e.date.slice(0, 10);
+    if (e.kind === "earned") {
+      if (minutes !== null) minutes += e.value;
+      if (earnedDay?.day !== day) flushEarned();
+      if (!earnedDay) earnedDay = { kind: "earned", date: e.date, day, quantity: 0, count: 0, minutes, main };
+      earnedDay.date = e.date;
+      earnedDay.quantity += e.value;
+      earnedDay.count++;
+      earnedDay.minutes = minutes;
+      earnedDay.main = main;
+      daily.set(day, { date: e.date, value: minutes });
+      continue;
+    }
+    flushEarned();
+    const r = e.row, manual = isManual(r), q = minuteQty(r), before = numeric(r.balanceBefore), after = numeric(r.balanceAfter);
+    const issue = financeIssue(r);
+    if (issue) {
+      note2(e, "Требуется сверка. " + issue);
+      rows.push({ ...e, manual, quantity: null, amount: null, beforeMinutes: minutes, beforeMain: main, minutes, main, invalid: false });
+      continue;
+    }
+    if (e.kind === "snapshot") {
+      if (q !== null) snapshot = { value: q, date: e.date, expected: minutes, id: r.id };
+      continue;
+    }
+    const op = classifyFinanceOperation(r), entry = { ...e, manual, quantity: q, amount: op.amount, beforeMinutes: minutes, beforeMain: main };
+    if (manual) {
+      if (e.kind === "transfer") {
+        if (minutes === null || minutes < 1e3) note2(e, "Для перевода необходимо не менее 1 000 накопленных минут.", true);
+        else if (q !== null && Math.abs(q - minutes) > 1e-7) {
+          note2(e, "Количество минут в проведённом переводе отличается от начислений. Сверьте перевод с RG.", true);
+          minutes = null;
+          unknownMain();
+        } else {
+          entry.quantity = minutes;
+          entry.feeMinutes = minutes * 0.1;
+          entry.creditMinutes = minutes * 0.9;
+          main = main === null ? null : main + entry.creditMinutes;
+          if (main !== null) {
+            mainAt = r.timestamp;
+            mainCalculated = true;
+          }
+          minutes = 0;
+        }
+      } else if (e.kind === "card") {
+        const debit = op.amount * 0.9 / RUB_PER_MINUTE;
+        if (main === null || Math.round(main * RUB_PER_MINUTE / 0.9 * 100) < Math.round(op.amount * 100)) note2(e, "На счёте RG недостаточно подтверждённых средств для выплаты.", true);
+        else {
+          main = Math.max(0, main - debit);
+          mainAt = r.timestamp;
+          mainCalculated = true;
+        }
+      } else if (e.kind === "steam" || e.kind === "fee") {
+        if (q === null || q <= 0) note2(e, "Не указано количество списанных минут.", true);
+        else settle(e, -q);
+      } else if (e.kind === "refund") {
+        if (q === null || q <= 0) note2(e, "Не указано количество возвращённых минут.", true);
+        else if (minutes === null) note2(e, "Накопленный остаток не известен.", true);
+        else minutes += q;
+      }
+    } else {
+      if (e.kind === "transfer") {
+        const credit = q ?? (before !== null && after !== null && after >= before ? after - before : null);
+        entry.creditMinutes = credit;
+        entry.quantity = credit === null ? null : credit / 0.9;
+        entry.feeMinutes = credit === null ? null : credit / 0.9 - credit;
+        if (minutes !== null && credit !== null && Math.abs(minutes * 0.9 - credit) > 0.02) note2(e, "Перенос не совпадает с начислениями из доступных сессий; использован отчёт RG.");
+        minutes = 0;
+        if (credit === null) note2(e, "Сумма переноса неизвестна. Сверьте зачисление и остаток с отчётом RG.");
+        if (after === null && credit === null) unknownMain();
+        if (after === null && credit !== null) {
+          main = before !== null ? before + credit : main === null ? null : main + credit;
+          if (main !== null) {
+            mainAt = r.timestamp;
+            mainCalculated = true;
+          }
+        }
+      } else if (["steam", "fee", "refund"].includes(e.kind) && after === null) {
+        note2(e, "Источник списания или возврата не подтверждён балансом RG.");
+        minutes = null;
+        unknownMain();
+      } else if (e.kind === "ambiguous") note2(e, "Не удалось однозначно определить валюту или вид выплаты.");
+      if (after !== null) {
+        main = after;
+        actualAt = r.timestamp;
+        actualMinutes = after;
+        mainAt = r.timestamp;
+        mainCalculated = false;
+      }
+      if (e.kind === "card" && after === null) note2(e, "В заявке нет нового остатка; последний баланс RG сохранён.");
+    }
+    if (e.kind === "card" && op.amount !== null) {
+      const p = cardPayout(op.amount);
+      entry.net = p.netKop / 100;
+      entry.feeRub = p.feeKop / 100;
+    }
+    entry.minutes = minutes;
+    entry.main = main;
+    entry.warnings = e.warnings || [];
+    entry.invalid = manual && invalid.at(-1)?.id === r.id;
+    rows.push(entry);
+    daily.set(day, { date: e.date, value: minutes });
+  }
+  flushEarned();
+  const disputed = new Set(invalid.map((x) => x.id));
+  const confirmed = finance.filter((r) => !disputed.has(r.id));
+  return {
+    confirmed,
+    minutes,
+    main,
+    mainRub: main === null ? null : main * RUB_PER_MINUTE,
+    mainGrossRub: main === null ? null : main * RUB_PER_MINUTE / 0.9,
+    actualAt,
+    actualMinutes,
+    mainAt,
+    mainCalculated,
+    snapshot,
+    rows,
+    daily: [...daily.values()],
+    issues,
+    invalid
+  };
+}
+function latest(rows) {
+  let result = null, last = "";
+  for (const row2 of rows) {
+    const time3 = timestampKey(row2.timestamp) ?? "";
+    if (time3 >= last) {
+      last = time3;
+      result = row2;
+    }
+  }
+  return result;
+}
+function buildPayoutSummary(rows) {
+  let withdrawnSteamUsd = 0, withdrawnCardCount = 0;
+  let feeKop = 0, netKop = 0, ambiguousCount = 0;
+  const withdrawals = [];
+  for (const row2 of rows) {
+    const op = classifyFinanceOperation(row2);
+    if (op.kind === "card") {
+      const payout = cardPayout(op.amount);
+      withdrawnCardCount++;
+      feeKop += payout.feeKop;
+      netKop += payout.netKop;
+    } else if (op.kind === "steam") {
+      withdrawnSteamUsd += op.amount;
+    } else {
+      if (op.kind === "ambiguous") ambiguousCount++;
+      continue;
+    }
+    withdrawals.push(row2);
+  }
+  return {
+    withdrawnRub: (feeKop + netKop) / 100,
+    withdrawnCardCount,
+    withdrawnSteamUsd,
+    ambiguousCount,
+    withdrawnFeeRub: feeKop / 100,
+    withdrawnNetRub: netKop / 100,
+    withdrawnCount: withdrawals.length,
+    withdrawnSteamCount: withdrawals.length - withdrawnCardCount,
+    lastWithdrawalAt: latest(withdrawals)?.timestamp || null
+  };
+}
+
+// ledger-db.js?v=1
+var DB_NAME = "rentledger-ledger";
+var STORE = "current";
+var FIELDS = ["sessions", "finance", "importLog", "accountCosts"];
+var MAX_BACKUP_BYTES = 128 * 1024 * 1024;
+function checkBackupSize(bytes) {
+  if (bytes > MAX_BACKUP_BYTES) throw new Error("Размер копии превышает " + MAX_BACKUP_BYTES / (1024 * 1024) + " МиБ. Данные не изменены.");
+}
+var envelopeBytes = JSON.stringify({
+  format: "rg-analytics-backup",
+  version: 1,
+  exportedAt: "2000-01-01T00:00:00.000Z",
+  sessions: 0,
+  finance: 0,
+  importLog: 0,
+  accountCosts: 0
+}).length - FIELDS.length;
+function checkEncoded(strings) {
+  if (envelopeBytes + strings.reduce((n2, s) => n2 + s.length * 3, 0) <= MAX_BACKUP_BYTES) return;
+  const length = envelopeBytes + strings.reduce((n2, s) => n2 + s.length, 0);
+  checkBackupSize(length);
+  checkBackupSize(envelopeBytes + new Blob(strings).size);
+}
+function checkLedgerSize(data) {
+  checkEncoded(FIELDS.map((field) => JSON.stringify(data[field])));
+}
+var RevisionConflict = class extends Error {
+  constructor() {
+    super("Данные изменились в другой вкладке. Повторите действие после обновления.");
+  }
+};
+function open(factory) {
+  return new Promise((resolve, reject) => {
+    if (!factory) throw new Error("В браузере недоступна IndexedDB.");
+    const request = factory.open(DB_NAME, 1);
+    let blocked = false;
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("Закройте другие окна RentLedger и повторите открытие."));
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      if (blocked) return db.close();
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+  });
+}
+async function transact(factory, mode, run) {
+  const db = await open(factory);
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, mode);
+      let result, failure;
+      const abort = (error2) => {
+        failure = error2;
+        tx.abort();
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(failure || tx.error || new Error("Запись в IndexedDB прервана."));
+      try {
+        run(tx.objectStore(STORE), (value) => {
+          result = value;
+        }, abort);
+      } catch (error2) {
+        abort(error2);
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+function validHead(head2) {
+  return head2 && head2.schema === 1 && typeof head2.revision === "string" && head2.revision && typeof head2.originId === "string" && head2.originId && typeof head2.legacyRevision === "string";
+}
+function ledgerDatabase(factory = globalThis.indexedDB) {
+  return {
+    read() {
+      return transact(factory, "readonly", (store, done, abort) => {
+        const head2 = store.get("head");
+        const parts = FIELDS.map((field) => store.get(field));
+        const count2 = store.count();
+        count2.onsuccess = () => {
+          if (!count2.result) return done(null);
+          try {
+            if (!validHead(head2.result) || parts.some((p) => typeof p.result !== "string")) {
+              throw new Error("База IndexedDB прочитана не полностью.");
+            }
+            const data = Object.fromEntries(FIELDS.map((field, i) => [field, JSON.parse(parts[i].result)]));
+            done({ head: head2.result, data });
+          } catch (error2) {
+            abort(error2);
+          }
+        };
+      });
+    },
+    revision() {
+      return transact(factory, "readonly", (store, done, abort) => {
+        const req = store.get("head");
+        req.onsuccess = () => validHead(req.result) ? done(req.result) : abort(new Error("Не найдена ревизия базы IndexedDB."));
+      });
+    },
+    // expected === null is valid only for a completely empty database.
+    write(expected, head2, changes2) {
+      if (!validHead(head2)) throw new Error("Неверная ревизия.");
+      const fields = FIELDS.filter((field) => Object.hasOwn(changes2, field));
+      if (!fields.length || !expected && fields.length !== FIELDS.length) throw new Error("Неполная запись.");
+      const encoded = fields.map((field) => [field, JSON.stringify(changes2[field])]);
+      const missing = FIELDS.filter((field) => !Object.hasOwn(changes2, field));
+      return transact(factory, "readwrite", (store, done, abort) => {
+        const unchanged = missing.map((field) => store.get(field));
+        const req = expected ? store.get("head") : store.count();
+        req.onsuccess = () => {
+          const old = req.result;
+          if (expected ? !validHead(old) || old.revision !== expected.revision || old.originId !== expected.originId || head2.originId !== old.originId : old !== 0) {
+            return abort(new RevisionConflict());
+          }
+          try {
+            checkEncoded([...encoded.map(([, json]) => json), ...unchanged.map((r) => r.result)]);
+            for (const [field, json] of encoded) store.put(json, field);
+            store.put(head2, "head");
+            for (const [field, json] of encoded) {
+              const check2 = store.get(field);
+              check2.onsuccess = () => {
+                if (check2.result !== json) abort(new Error("Данные не прошли проверку после записи."));
+              };
+            }
+            done(head2);
+          } catch (error2) {
+            abort(error2);
+          }
+        };
+      });
+    }
+  };
+}
 
 // store.js?v=13
 var { validateImportLog, validateAccountCosts, sessionRecordError, financeRecordError } = core_default;
@@ -1538,11 +1951,15 @@ async function verifyRevision() {
     return false;
   }
 }
-async function commitLedger(changes2) {
+async function commitLedger(changes2, expectedRevision = state.revision, snapshot) {
   if (isStorageBlocked() || !checkRevision()) throw new Error("Сохранение недоступно. Проверьте актуальные данные.");
   const next = { ...head, revision: newRevision() };
+  if (snapshot?.token) {
+    next.snapshotToken = snapshot.token;
+    next.snapshotStage = snapshot.stage;
+  }
   try {
-    await ledger.write(head, next, changes2);
+    await ledger.write({ ...head, revision: expectedRevision }, next, changes2);
   } catch (error2) {
     if (error2 instanceof RevisionConflict) conflict();
     throw error2;
@@ -1555,9 +1972,9 @@ async function commitLedger(changes2) {
   }
   return true;
 }
-async function saveLedgerChange(changes2, result) {
+async function saveLedgerChange(changes2, result, expectedRevision, snapshot) {
   try {
-    await commitLedger(changes2);
+    await commitLedger(changes2, expectedRevision, snapshot);
     return result;
   } catch (error2) {
     reportStorageProblem(storageMessage(error2));
@@ -1714,7 +2131,7 @@ var retainHistory = (log) => {
 };
 var isTrash = (e) => ["delete", "rollback"].includes(e.detail?.kind);
 function pruneHistory(log, now) {
-  return log.map((e) => isTrash(e) && !e.detail.pending && !e.detail.expired && now >= Date.parse(e.importedAt) + TRASH_TTL ? { ...e, detail: { ...e.detail, removed: [], expired: true } } : e);
+  return log.map((e) => isTrash(e) && !e.detail.pending && !e.detail.expired && now >= Date.parse(e.importedAt) + TRASH_TTL ? { ...e, detail: { ...e.detail, removed: [], financeOrder: void 0, expired: true } } : e);
 }
 function historyForBackup(log = state.importLog, now = Date.now()) {
   return pruneHistory(log, now);
@@ -1733,15 +2150,15 @@ function expireHistory(now = Date.now()) {
 }
 function recoverHistory(warnings) {
   if (pendingQuarantine.has("import-log")) return;
-  const pending = state.importLog.filter((e) => e.detail?.pending);
-  if (pending.length > 1 || pending.length && warnings.length) {
+  const pending2 = state.importLog.filter((e) => e.detail?.pending);
+  if (pending2.length > 1 || pending2.length && warnings.length) {
     storageBlocked = true;
     warnings.push("Не удалось проверить прерванное изменение. Сохранение остановлено.");
     return;
   }
   let next = state.importLog;
-  if (pending.length) {
-    const e = pending[0], d = e.detail, actual = historySignature(state[d.field]);
+  if (pending2.length) {
+    const e = pending2[0], d = e.detail, actual = historySignature(state[d.field]);
     if (actual === d.pending.after) {
       const { pending: _, ...detail } = d;
       next = next.map((x) => x === e ? { ...e, detail } : x);
@@ -1763,6 +2180,7 @@ function recoverHistory(warnings) {
 }
 function saveHistoryChange(field, next, options = {}) {
   if (!["sessions", "finance", "accountCosts"].includes(field) || isStorageBlocked() || !checkRevision()) return false;
+  if (options.expectedRevision !== void 0 && options.expectedRevision !== state.revision) return conflict();
   const before = state[field], kind = options.kind;
   if (options.ref && (state.importLog.some((e) => e.detail?.ref === options.ref) || !state.importLog.some((e) => e.id === options.ref && !e.detail?.pending && !e.detail?.expired && (!isTrash(e) || Date.now() < Date.parse(e.importedAt) + TRASH_TTL)))) return false;
   const beforeSig = historySignature(before), afterSig = historySignature(next);
@@ -1789,6 +2207,19 @@ function saveHistoryChange(field, next, options = {}) {
   const count2 = added.length + removed.length + changed.length + costs.length;
   const beforeIds = new Set(field === "sessions" ? before.map((r) => r.id) : []);
   const minutes = field === "sessions" && ["import", "delete", "rollback"].includes(kind) ? (kind === "import" ? next.filter((r) => !beforeIds.has(r.id)) : removed).reduce((n2, r) => n2 + Number(r.duration), 0) : null;
+  const order = {};
+  if (field === "finance" && removed.length) {
+    const affected = new Set(removed.map((r) => core_default.timestampKey(r.timestamp)));
+    const groups = /* @__PURE__ */ new Map();
+    for (const row2 of before) {
+      const time3 = core_default.timestampKey(row2.timestamp);
+      if (!affected.has(time3)) continue;
+      if (!groups.has(time3)) groups.set(time3, []);
+      groups.get(time3).push(row2.id);
+    }
+    const ties = [...groups.values()].filter((ids) => ids.length > 1).flat();
+    if (ties.length) order.financeOrder = ties;
+  }
   const entry = {
     id: globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2),
     type: options.type || (field === "sessions" ? "Сессия" : field === "finance" ? "Финансы" : "Стоимость игр"),
@@ -1798,14 +2229,14 @@ function saveHistoryChange(field, next, options = {}) {
     added: added.length,
     duplicates: options.duplicates ?? 0,
     errors: options.errors ?? 0,
-    detail: { field, kind, added, removed, changed, costs, ...minutes === null ? {} : { minutes }, ...options.ref ? { ref: options.ref } : {}, pending: { before: beforeSig, after: afterSig } }
+    detail: { field, kind, added, removed, changed, costs, ...order, ...minutes === null ? {} : { minutes }, ...options.ref ? { ref: options.ref } : {}, pending: { before: beforeSig, after: afterSig } }
   };
   if (!validateImportLog([entry]).ok) return false;
   const previous = pruneHistory(state.importLog, Date.now());
   if (ledger) {
     const { pending: _2, ...detail2 } = entry.detail;
     const committed2 = { ...entry, detail: detail2 };
-    return saveLedgerChange({ [field]: next, importLog: retainHistory([committed2, ...previous]) }, committed2);
+    return saveLedgerChange({ [field]: next, importLog: retainHistory([committed2, ...previous]) }, committed2, options.expectedRevision, options.snapshot);
   }
   if (!bumpRevision() || !persistHistory(retainHistory([entry, ...previous]))) return false;
   let saved;
@@ -1825,13 +2256,13 @@ function saveHistoryChange(field, next, options = {}) {
   }
   return committed;
 }
-function replaceFromBackup(next, exportedAt, { preserveBackup = false } = {}) {
+function replaceFromBackup(next, exportedAt, { preserveBackup = false, snapshot, expectedRevision } = {}) {
   const nextLog = pruneHistory(next.importLog, Date.now());
   if (isStorageBlocked()) throw new Error("Локальные данные прочитаны не полностью — восстановление отменено. Перезагрузите страницу.");
   if (ledger) {
     const data = { sessions: next.sessions, finance: next.finance, importLog: nextLog, accountCosts: next.accountCosts || {} };
     validateLedger(data);
-    return commitLedger(data).then(() => {
+    return commitLedger(data, expectedRevision, snapshot).then(() => {
       if (!preserveBackup && !markBackupExported(exportedAt || (/* @__PURE__ */ new Date()).toISOString())) {
         reportStorageProblem("Копия восстановлена, но не удалось обновить отметку времени.");
       }
@@ -1911,347 +2342,44 @@ function markBackupExported(stamp = (/* @__PURE__ */ new Date()).toISOString()) 
   }
 }
 
-// selectors.js?v=11
-var { RUB_PER_MINUTE, accountKey, gameKey, normalizeAccount, financeKey, timestampKey, accountTopupUsd } = core_default;
-function groupBy(list, keyFn) {
-  const map = /* @__PURE__ */ new Map();
-  list.forEach((item) => {
-    const key2 = keyFn(item);
-    if (!map.has(key2)) map.set(key2, []);
-    map.get(key2).push(item);
-  });
-  return map;
-}
-function displayMap(list, keyFn, displayFn) {
-  const map = /* @__PURE__ */ new Map();
-  for (const item of list) {
-    const key2 = keyFn(item);
-    if (key2 && !map.has(key2)) map.set(key2, displayFn(item));
-  }
-  return map;
-}
-function buildAccountStats(sessions) {
-  const accounts = groupBy(sessions, (x) => accountKey(x.account));
-  const accountDisplay = displayMap(sessions, (x) => accountKey(x.account), (x) => normalizeAccount(x.account));
-  return [...accounts].map(([key2, rows]) => {
-    const minutes = rows.reduce((s, x) => s + Number(x.duration || 0), 0);
-    const games = new Set(rows.map((x) => gameKey(x.game))).size;
-    return [accountDisplay.get(key2) || normalizeAccount(rows[0]?.account || key2), {
-      count: rows.length,
-      minutes,
-      income: minutes * RUB_PER_MINUTE,
-      games
-    }];
-  }).sort((a, b) => b[1].minutes - a[1].minutes);
-}
-function countFinanceDuplicates(finance) {
-  const counts = groupBy(finance, financeKey);
-  return [...counts.values()].reduce((n2, rows) => n2 + Math.max(0, rows.length - 1), 0);
-}
-function buildAccountPayback(allGames, costData = {}) {
-  const games = (allGames || []).map((game) => {
-    const key2 = game.key || gameKey(game.name);
-    const costNumber = Number(core_default.ownValue(costData?.games, key2));
-    const cost2 = Number.isFinite(costNumber) && costNumber > 0 ? costNumber : null;
-    const income2 = Number(game.income) || 0;
-    return {
-      ...game,
-      key: key2,
-      cost: cost2,
-      income: income2,
-      percent: cost2 === null ? null : income2 / cost2 * 100,
-      remaining: cost2 === null ? null : Math.max(cost2 - income2, 0)
-    };
-  });
-  const gameCostTotal = games.reduce((sum, game) => sum + (game.cost ?? 0), 0);
-  const covered = games.filter((game) => game.cost !== null).length;
-  const rawAccountCost = costData?.accountCost;
-  const accountCostNumber = rawAccountCost === null || rawAccountCost === void 0 || rawAccountCost === "" ? NaN : Number(rawAccountCost);
-  const accountCost = Number.isFinite(accountCostNumber) && accountCostNumber >= 0 ? accountCostNumber : null;
-  const costSource = accountCost !== null ? "account" : gameCostTotal > 0 ? "games" : null;
-  const counted = costSource === "account" ? games : games.filter((game) => game.cost !== null);
-  const earned = counted.reduce((sum, game) => sum + game.income, 0);
-  const allEarned = games.reduce((sum, game) => sum + game.income, 0);
-  const cost = costSource === "account" ? accountCost : costSource === "games" ? gameCostTotal : null;
-  const percent2 = cost === null || cost === 0 ? null : earned / cost * 100;
-  return {
-    games,
-    accountCost,
-    gameCostTotal,
-    cost,
-    costSource,
-    earned,
-    allEarned,
-    percent: percent2,
-    remaining: cost === null ? null : Math.max(cost - earned, 0),
-    covered,
-    total: games.length,
-    partial: costSource === "games" && covered < games.length,
-    fully: cost !== null && earned >= cost
-  };
-}
-function steamWithdrawalUsd(row2) {
-  const description = String(row2?.description || "");
-  const fromDescription = accountTopupUsd(description);
-  if (fromDescription) return fromDescription;
-  if (!/пополнение\s+(?:баланса\s+)?steam/i.test(description)) return null;
-  const amounts = [...description.matchAll(/(?:\$\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*\$)/g)].map((match) => Number(String(match[1] || match[2]).replace(",", "."))).filter(Number.isFinite);
-  if (amounts.length) return amounts.reduce((sum, amount2) => sum + amount2, 0);
-  if (/\$|usd/i.test(String(row2?.amountRaw || ""))) {
-    const amount2 = Number(row2?.amount);
-    if (Number.isFinite(amount2) && amount2 > 0) return amount2;
-  }
-  return null;
-}
-function amountCurrency(raw) {
-  const text = String(raw ?? "").replace(/\s/g, "").toLowerCase();
-  if (!text || text === "-") return null;
-  if (text.includes("$") || text.includes("usd") || text.includes("долл")) return "USD";
-  if (text.includes("₽") || text.includes("руб") || text.includes("rub")) return "RUB";
-  return "";
-}
-function classifyFinanceOperation(row2) {
-  const amount2 = Number(row2?.amount);
-  const usd = steamWithdrawalUsd(row2);
-  if (usd !== null && usd > 0) return { kind: "steam", amount: usd };
-  const description = String(row2?.description || "").replace(/\s+/g, " ").trim();
-  if (/^заявка\s+обработана\.?$/i.test(description) && Number.isFinite(amount2) && amount2 > 0) {
-    if (amountCurrency(row2?.amountRaw) === "USD") return { kind: "ambiguous", amount: null };
-    return { kind: "card", amount: toKopecks(amount2) / 100 };
-  }
-  if (/заявка\s+обработана/i.test(description) || /пополнение\s+(?:аккаунта|(?:баланса\s+)?steam)/i.test(description)) {
-    return { kind: "ambiguous", amount: null };
-  }
-  return { kind: "other", amount: null };
-}
-function toKopecks(rub) {
-  const [digits, exponent = "0"] = String(rub).split("e");
-  return Math.round(Number(digits + "e" + (Number(exponent) + 2)));
-}
-function cardPayout(grossRub) {
-  if (!Number.isFinite(grossRub) || grossRub < 0) return null;
-  const grossKop = toKopecks(grossRub);
-  const feeKop = Math.round(grossKop * 3 / 100);
-  return { feeKop, netKop: grossKop - feeKop };
-}
-var MANUAL_PREFIX = "gf-manual-";
-var SNAPSHOT = "Снимок минут (сверка).";
-var numeric = (v) => v != null && String(v).trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
-var minuteQty = (r) => numeric(r.quantity) === null || /₽|руб|\$/i.test(r.quantityRaw || "") ? null : Math.abs(Number(r.quantity));
-var isManual = (r) => String(r.id || "").startsWith(MANUAL_PREFIX);
-function financeKind(row2) {
-  if (row2.description === SNAPSHOT) return "snapshot";
-  const op = classifyFinanceOperation(row2);
-  if (op.kind !== "other") return op.kind;
-  const d = String(row2.description || "").trim();
-  if (/^перенос\s+времени\.?$/i.test(d)) return "transfer";
-  if (/^(?:возврат|возвращение)\s+комиссии\.?$/i.test(d)) return "refund";
-  if (/^(?:удержание|списание)\s+комиссии\.?$/i.test(d)) return "fee";
-  return "other";
-}
-function buildFinanceLedger(sessions, finance) {
-  const events = [];
-  for (const s of sessions) {
-    const date3 = timestampKey(s.startedAt), value = numeric(s.duration);
-    if (date3 && value > 0) events.push({ date: date3, kind: "earned", value });
-  }
-  for (const row2 of finance) {
-    const date3 = timestampKey(row2.timestamp);
-    if (date3) events.push({ date: date3, kind: financeKind(row2), row: row2 });
-  }
-  events.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : Number(!!a.row) - Number(!!b.row));
-  let minutes = sessions.length || finance.some((r) => isManual(r) && financeKind(r) !== "snapshot") ? 0 : null;
-  const firstOp = events.find((e) => e.row && e.kind !== "snapshot");
-  let main = firstOp && !isManual(firstOp.row) ? null : minutes === null ? null : 0, actualAt = null, actualMinutes = null, snapshot = null, mainAt = null, mainCalculated = false;
-  const rows = [], daily = /* @__PURE__ */ new Map(), issues = [], invalid = [];
-  const note2 = (event, text, manual = false) => {
-    issues.push({ id: event.row?.id, message: text });
-    (event.warnings ??= []).push(text);
-    if (manual) invalid.push({ id: event.row.id, message: text });
-  };
-  const settle = (e, value) => {
-    if (minutes === null || minutes + value < -1e-7) {
-      note2(e, "Недостаточно подтверждённых накопленных минут.", isManual(e.row || {}));
-      return false;
-    }
-    minutes = Math.max(0, minutes + value);
-    return true;
-  };
-  const unknownMain = () => {
-    main = null;
-    mainAt = null;
-    mainCalculated = false;
-  };
-  let earnedDay = null;
-  const flushEarned = () => {
-    if (earnedDay) {
-      rows.push(earnedDay);
-      earnedDay = null;
-    }
-  };
-  for (const e of events) {
-    const day = e.date.slice(0, 10);
-    if (e.kind === "earned") {
-      if (minutes !== null) minutes += e.value;
-      if (earnedDay?.day !== day) flushEarned();
-      if (!earnedDay) earnedDay = { kind: "earned", date: e.date, day, quantity: 0, count: 0, minutes, main };
-      earnedDay.date = e.date;
-      earnedDay.quantity += e.value;
-      earnedDay.count++;
-      earnedDay.minutes = minutes;
-      earnedDay.main = main;
-      daily.set(day, { date: e.date, value: minutes });
-      continue;
-    }
-    flushEarned();
-    const r = e.row, manual = isManual(r), q = minuteQty(r), before = numeric(r.balanceBefore), after = numeric(r.balanceAfter);
-    if (e.kind === "snapshot") {
-      if (q !== null) snapshot = { value: q, date: e.date, expected: minutes, id: r.id };
-      continue;
-    }
-    const op = classifyFinanceOperation(r), entry = { ...e, manual, quantity: q, amount: op.amount, beforeMinutes: minutes, beforeMain: main };
-    if (manual) {
-      if (e.kind === "transfer") {
-        if (minutes === null || minutes < 1e3) note2(e, "Для перевода необходимо не менее 1 000 накопленных минут.", true);
-        else if (q !== null && Math.abs(q - minutes) > 1e-7) {
-          note2(e, "Количество минут в проведённом переводе отличается от начислений. Сверьте перевод с RG.", true);
-          minutes = null;
-          unknownMain();
-        } else {
-          entry.quantity = minutes;
-          entry.feeMinutes = minutes * 0.1;
-          entry.creditMinutes = minutes * 0.9;
-          main = main === null ? null : main + entry.creditMinutes;
-          if (main !== null) {
-            mainAt = r.timestamp;
-            mainCalculated = true;
-          }
-          minutes = 0;
-        }
-      } else if (e.kind === "card") {
-        const debit = op.amount * 0.9 / RUB_PER_MINUTE;
-        if (main === null || Math.round(main * RUB_PER_MINUTE / 0.9 * 100) < Math.round(op.amount * 100)) note2(e, "На счёте RG недостаточно подтверждённых средств для выплаты.", true);
-        else {
-          main = Math.max(0, main - debit);
-          mainAt = r.timestamp;
-          mainCalculated = true;
-        }
-      } else if (e.kind === "steam" || e.kind === "fee") {
-        if (q === null || q <= 0) note2(e, "Не указано количество списанных минут.", true);
-        else settle(e, -q);
-      } else if (e.kind === "refund") {
-        if (q === null || q <= 0) note2(e, "Не указано количество возвращённых минут.", true);
-        else if (minutes === null) note2(e, "Накопленный остаток не известен.", true);
-        else minutes += q;
-      }
-    } else {
-      if (e.kind === "transfer") {
-        const credit = q ?? (before !== null && after !== null && after >= before ? after - before : null);
-        entry.creditMinutes = credit;
-        entry.quantity = credit === null ? null : credit / 0.9;
-        entry.feeMinutes = credit === null ? null : credit / 0.9 - credit;
-        if (minutes !== null && credit !== null && Math.abs(minutes * 0.9 - credit) > 0.02) note2(e, "Перенос не совпадает с начислениями из доступных сессий; использован отчёт RG.");
-        minutes = 0;
-        if (credit === null) note2(e, "Сумма переноса неизвестна. Сверьте зачисление и остаток с отчётом RG.");
-        if (after === null && credit === null) unknownMain();
-        if (after === null && credit !== null) {
-          main = before !== null ? before + credit : main === null ? null : main + credit;
-          if (main !== null) {
-            mainAt = r.timestamp;
-            mainCalculated = true;
-          }
-        }
-      } else if (["steam", "fee", "refund"].includes(e.kind) && after === null) {
-        note2(e, "Источник списания или возврата не подтверждён балансом RG.");
-        minutes = null;
-        unknownMain();
-      } else if (e.kind === "ambiguous") note2(e, "Не удалось однозначно определить валюту или вид выплаты.");
-      if (after !== null) {
-        main = after;
-        actualAt = r.timestamp;
-        actualMinutes = after;
-        mainAt = r.timestamp;
-        mainCalculated = false;
-      }
-      if (e.kind === "card" && after === null) note2(e, "В заявке нет нового остатка; последний баланс RG сохранён.");
-    }
-    if (e.kind === "card" && op.amount !== null) {
-      const p = cardPayout(op.amount);
-      entry.net = p.netKop / 100;
-      entry.feeRub = p.feeKop / 100;
-    }
-    entry.minutes = minutes;
-    entry.main = main;
-    entry.warnings = e.warnings || [];
-    entry.invalid = manual && invalid.at(-1)?.id === r.id;
-    rows.push(entry);
-    daily.set(day, { date: e.date, value: minutes });
-  }
-  flushEarned();
-  const disputed = new Set(invalid.map((x) => x.id));
-  const confirmed = finance.filter((r) => !disputed.has(r.id));
-  return {
-    confirmed,
-    minutes,
-    main,
-    mainRub: main === null ? null : main * RUB_PER_MINUTE,
-    mainGrossRub: main === null ? null : main * RUB_PER_MINUTE / 0.9,
-    actualAt,
-    actualMinutes,
-    mainAt,
-    mainCalculated,
-    snapshot,
-    rows,
-    daily: [...daily.values()],
-    issues,
-    invalid
-  };
-}
-function latest(rows) {
-  let result = null, last = "";
-  for (const row2 of rows) {
-    const time3 = timestampKey(row2.timestamp) ?? "";
-    if (time3 >= last) {
-      last = time3;
-      result = row2;
-    }
-  }
-  return result;
-}
-function buildPayoutSummary(rows) {
-  let withdrawnSteamUsd = 0, withdrawnCardCount = 0;
-  let feeKop = 0, netKop = 0, ambiguousCount = 0;
-  const withdrawals = [];
-  for (const row2 of rows) {
-    const op = classifyFinanceOperation(row2);
-    if (op.kind === "card") {
-      const payout = cardPayout(op.amount);
-      withdrawnCardCount++;
-      feeKop += payout.feeKop;
-      netKop += payout.netKop;
-    } else if (op.kind === "steam") {
-      withdrawnSteamUsd += op.amount;
-    } else {
-      if (op.kind === "ambiguous") ambiguousCount++;
-      continue;
-    }
-    withdrawals.push(row2);
-  }
-  return {
-    withdrawnRub: (feeKop + netKop) / 100,
-    withdrawnCardCount,
-    withdrawnSteamUsd,
-    ambiguousCount,
-    withdrawnFeeRub: feeKop / 100,
-    withdrawnNetRub: netKop / 100,
-    withdrawnCount: withdrawals.length,
-    withdrawnSteamCount: withdrawals.length - withdrawnCardCount,
-    lastWithdrawalAt: latest(withdrawals)?.timestamp || null
-  };
-}
-
 // views/finance-model.js?v=4
 var { timestampKey: timestampKey2, dayKey, getPeriodRange, parseFinance } = core_default;
+var orderIssue = "Неясен порядок операций с одинаковым временем. Сверьте строки с отчётом RG или выберите проверенную полную копию.";
+function orderFinanceRows(rows, currentIds, sourceIds) {
+  const index = /* @__PURE__ */ new Map(), groups = /* @__PURE__ */ new Map();
+  for (const [i, row2] of rows.entries()) {
+    const time3 = timestampKey2(row2.timestamp);
+    if (!groups.has(time3)) groups.set(time3, { slots: [], left: [], right: [] });
+    const group2 = groups.get(time3);
+    group2.slots.push(i);
+    index.set(row2.id, { group: group2, row: row2 });
+  }
+  for (const id of currentIds) index.get(id)?.group.left.push(id);
+  for (const id of sourceIds) index.get(id)?.group.right.push(id);
+  const merged = rows.slice();
+  for (const { slots, left: left2, right: right2 } of groups.values()) {
+    if (slots.length < 2) continue;
+    const a = new Set(left2), b = new Set(right2);
+    let i = 0, j = 0;
+    for (const slot of slots) {
+      const x = left2[i], y = right2[j];
+      let id;
+      if (x !== void 0 && x === y) {
+        id = x;
+        i++;
+        j++;
+      } else if (x !== void 0 && !b.has(x) && (y === void 0 || a.has(y))) {
+        id = x;
+        i++;
+      } else if (y !== void 0 && !a.has(y) && (x === void 0 || b.has(x))) {
+        id = y;
+        j++;
+      } else return null;
+      merged[slot] = index.get(id).row;
+    }
+  }
+  return merged;
+}
 var descriptions = { transfer: "Перенос времени.", card: "Заявка обработана.", steam: "Пополнение Steam", fee: "Удержание комиссии.", refund: "Возврат комиссии.", snapshot: SNAPSHOT };
 var operationLabels = { earned: "Начисления", transfer: "Перевод на счёт RG", card: "Вывод на карту", steam: "Пополнение Steam", fee: "Удержание комиссии", refund: "Возврат комиссии", ambiguous: "Требует проверки", other: "Операция RG", snapshot: "Сверка минут" };
 function manualOverlap(a, b) {
@@ -2393,7 +2521,7 @@ async function transaction(store, mode, operation, factory) {
   const db = await database(factory);
   try {
     return await new Promise((resolve, reject) => {
-      const tx = db.transaction(store, mode);
+      const tx = db.transaction(store === STORE2 ? [STORE2, MANUAL] : store, mode);
       let value;
       tx.oncomplete = () => resolve(value);
       tx.onabort = () => reject(tx.error || new Error("Транзакция снимка прервана."));
@@ -2401,7 +2529,7 @@ async function transaction(store, mode, operation, factory) {
       try {
         operation(tx.objectStore(store), (v) => {
           value = v;
-        });
+        }, tx.objectStore(MANUAL));
       } catch (error2) {
         tx.abort();
         reject(error2);
@@ -2411,22 +2539,68 @@ async function transaction(store, mode, operation, factory) {
     db.close();
   }
 }
-async function saveImportSnapshot(stage, factory = globalThis.indexedDB) {
-  if (isStorageBlocked()) throw new Error("Локальные данные прочитаны не полностью.");
-  const entry = snapshotPayload(stage);
-  if (!core_default.validateBackup(entry.backup).ok) throw new Error("Исходные данные не прошли проверку снимка.");
-  return transaction(STORE2, "readwrite", (store, done) => {
-    const req = store.add(entry);
-    req.onsuccess = () => {
-      const keys = store.getAllKeys();
-      keys.onsuccess = () => {
-        for (const key2 of keys.result.slice(0, -SNAPSHOT_LIMIT)) store.delete(key2);
-        done(req.result);
+var pending = (factory) => transaction(MANUAL, "readonly", (store, done) => {
+  const req = store.get("pending");
+  req.onsuccess = () => done(req.result);
+}, factory);
+function append(store, entry, done) {
+  const req = store.add(entry);
+  req.onsuccess = () => {
+    const keys = store.getAllKeys();
+    keys.onsuccess = () => {
+      for (const key2 of keys.result.slice(0, -SNAPSHOT_LIMIT)) store.delete(key2);
+      done(req.result);
+    };
+  };
+}
+async function settleSnapshot(factory = globalThis.indexedDB) {
+  const meta = await pending(factory);
+  if (!meta) return;
+  const head2 = await ledgerDatabase(factory).revision();
+  if (head2.originId !== meta.originId || head2.snapshotToken !== meta.token) return meta;
+  await transaction(STORE2, "readwrite", (store, done, manual) => {
+    const marker = manual.get("pending");
+    marker.onsuccess = () => {
+      if (marker.result?.token !== meta.token) return;
+      const body = manual.get("pending-body");
+      body.onsuccess = () => {
+        if (!body.result) {
+          store.transaction.abort();
+          return;
+        }
+        append(store, { ...body.result, stage: head2.snapshotStage || meta.stage }, done);
+        manual.delete("pending");
+        manual.delete("pending-body");
       };
     };
   }, factory);
 }
-function snapshotSummaries(factory = globalThis.indexedDB) {
+async function prepareSnapshot(stage, factory = globalThis.indexedDB) {
+  if (isStorageBlocked()) throw new Error("Локальные данные прочитаны не полностью.");
+  const previous = await settleSnapshot(factory);
+  const { originId, revision } = await ledgerDatabase(factory).revision();
+  if (revision !== state.revision) throw new Error("Данные изменились. Повторите проверку.");
+  const reuse = previous?.originId === originId && previous.revision === revision;
+  if (reuse) return { ...previous, stage };
+  const entry = snapshotPayload(stage);
+  if (!core_default.validateBackup(entry.backup).ok) throw new Error("Исходные данные не прошли проверку снимка.");
+  const meta = { originId, revision, stage, token: crypto.randomUUID() };
+  return transaction(MANUAL, "readwrite", (store, done) => {
+    const marker = store.get("pending");
+    marker.onsuccess = () => {
+      if (marker.result?.token !== previous?.token) {
+        store.transaction.abort();
+        return;
+      }
+      store.put(entry, "pending-body");
+      store.put(meta, "pending");
+      done(meta);
+    };
+  }, factory);
+}
+async function snapshotSummaries(factory = globalThis.indexedDB) {
+  await settleSnapshot(factory).catch(() => {
+  });
   return transaction(STORE2, "readonly", (store, done) => {
     const items = [], req = store.openCursor(null, "prev");
     req.onsuccess = () => {
@@ -2438,7 +2612,9 @@ function snapshotSummaries(factory = globalThis.indexedDB) {
     };
   }, factory);
 }
-function readSnapshot(id, factory = globalThis.indexedDB) {
+async function readSnapshot(id, factory = globalThis.indexedDB) {
+  await settleSnapshot(factory).catch(() => {
+  });
   return transaction(STORE2, "readonly", (store, done) => {
     const req = store.get(Number(id));
     req.onsuccess = () => done(req.result || null);
@@ -2533,7 +2709,12 @@ function planBackup(current, source2, mode = "merge", { checkLedger = true } = {
     return result;
   }
   const sessions = rows("Сессии", a.sessions, b.sessions);
-  const finance = rows("Операции", a.finance, b.finance, true);
+  const combined = rows("Операции", a.finance, b.finance, true);
+  const retainedTimes = new Map(combined.map((r) => [r.id, core_default.timestampKey(r.timestamp)]));
+  const incomingOrder = b.finance.filter((r) => retainedTimes.get(r.id) === core_default.timestampKey(r.timestamp)).map(key);
+  const finance = mode === "replace" ? combined : orderFinanceRows(combined, a.finance.map(key), incomingOrder);
+  if (!finance && !overlap) return { error: orderIssue };
+  if (!finance) return { error: "Найдены совпадающие записи с разными ID. " + orderIssue };
   const accountCosts = /* @__PURE__ */ Object.create(null);
   for (const account of /* @__PURE__ */ new Set([...Object.keys(a.accountCosts), ...Object.keys(b.accountCosts)])) {
     const x = core_default.ownValue(a.accountCosts, account) || {}, y = core_default.ownValue(b.accountCosts, account) || {}, games = /* @__PURE__ */ Object.create(null);
@@ -2573,6 +2754,8 @@ function planBackup(current, source2, mode = "merge", { checkLedger = true } = {
       error2 = transferChangeIssue(buildFinanceLedger(b.sessions, b.finance), trial) || "";
     }
   }
+  const disputed = finance.filter(financeIssue).length;
+  if (disputed) warning += (warning ? " " : "") + "Операций для сверки: " + disputed + ". Исходные записи сохранятся без участия в расчётах.";
   return { next: verified.value, stats, lines, details, total: stats.added + stats.removed + stats.changed, historyAdded, warning, error: error2 };
 }
 function backupChangeCount(current, baseline) {
@@ -2586,7 +2769,7 @@ function reminderStatus({ base, current, stamp, days = 7, changes: changes2 = 50
   const time3 = Date.parse(stamp || base.exportedAt);
   return { count: count2, warning: count2 === null ? !!hasData : count2 > 0 && (!Number.isFinite(time3) || now - time3 >= days * 864e5 || count2 >= changes2) };
 }
-async function restoreGraphiteBackup({ source: source2, mode, expectedRevision }, snapshot = saveImportSnapshot) {
+async function restoreGraphiteBackup({ source: source2, mode, expectedRevision }, snapshot = prepareSnapshot) {
   return withStorageLock(async () => {
     if (isStorageBlocked() || state.revision !== expectedRevision || !await verifyRevision()) return { error: "Данные изменились. Проверьте копию повторно.", stale: true };
     const plan = planBackup(backupPayload(), source2, mode);
@@ -2596,265 +2779,21 @@ async function restoreGraphiteBackup({ source: source2, mode, expectedRevision }
     } catch (error2) {
       return { error: error2.message };
     }
+    let staged;
     try {
-      await snapshot("before-recovery");
+      staged = await snapshot("before-recovery");
     } catch (error2) {
       return { error: "Не удалось создать снимок. Восстановление остановлено. " + error2.message };
     }
     if (state.revision !== expectedRevision || !await verifyRevision()) return { error: "Данные изменились. Восстановление остановлено.", stale: true };
     try {
-      await replaceFromBackup(plan.next, null, { preserveBackup: true });
+      await replaceFromBackup(plan.next, null, { preserveBackup: true, snapshot: staged, expectedRevision });
+      if (staged?.token) await settleSnapshot().catch(() => {
+      });
       return { ok: true, plan };
     } catch (error2) {
       return { error: error2.message };
     }
-  });
-}
-
-// views/import-model.js?v=2
-var { parseBulk, parseFinance: parseFinance2, parseDelimitedLine, parseDateTime, sessionKey, financeKey: financeKey2, RUB_PER_MINUTE: RUB_PER_MINUTE2 } = core_default;
-var MAX_IMPORT_BYTES = 20 * 1024 * 1024;
-var IMPORT_PAGE_SIZE = 4;
-var MAX_IMPORT_ROWS = 5e4;
-var rowLimitMessage = "За один импорт можно добавить до 50 000 записей. Разделите отчёт на части. Данные не изменены.";
-var rejected = (error2) => ({ kind: "", lines: [], units: [], layout: "", blocked: true, globalErrors: [error2] });
-function overLineBudget(text) {
-  let breaks = 0;
-  for (let pos = text.indexOf("\n"); pos >= 0; pos = text.indexOf("\n", pos + 1)) {
-    if (++breaks > MAX_IMPORT_ROWS * 4 + 10) return true;
-  }
-  let count2 = 0, blocks = false;
-  for (const match of text.matchAll(/[^\n]+/g)) {
-    const line2 = match[0].trim();
-    if (!line2) continue;
-    if (++count2 <= 2 && dateStart.test(line2)) blocks = true;
-    if (count2 > MAX_IMPORT_ROWS * (blocks ? 4 : 1) + 10) return true;
-  }
-  return false;
-}
-var normalizedLines = (text) => String(text ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-var dateStart = /^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}:\d{2}$/;
-var looksMinutes = /^\d+(?:[.,]\d+)?(?:\s*\(\s*\d+(?:[.,]\d+)?\s*\))?\s*(?:мин\.?)?$/i;
-var doubleTime = /^\d+(?:[.,]\d+)?\s*\(\s*\d+(?:[.,]\d+)?\s*\)\s*(?:мин\.?)?$/i;
-var delims = ["	", ";", "|", ","];
-function structuralSignals(lines) {
-  let session = false, finance = false, partial = false;
-  for (let i = 0; i < lines.length; i++) {
-    const line2 = lines[i];
-    if (dateStart.test(line2) && i + 1 < lines.length && doubleTime.test(lines[i + 1])) {
-      session = true;
-      partial = true;
-    }
-    if (dateStart.test(line2) && i + 3 < lines.length && looksMinutes.test(lines[i + 1])) session = true;
-    for (const d of delims) {
-      if (!line2.includes(d)) continue;
-      const c = parseDelimitedLine(line2, d);
-      if (c.length < 4) continue;
-      const fields = c.join(" ").toLocaleLowerCase("ru-RU");
-      if (/дата|date|start/i.test(c[0]) && /аккаунт|логин|account|login/.test(fields) && /игр|game/.test(fields) && /мин|длит|duration|minutes/.test(fields)) session = true;
-      if (/дата|время|date|timestamp/i.test(c[0]) && /операц|описан|operation|description/i.test(c[1] || "")) finance = true;
-      if ((c.length === 4 || c.length === 5) && dateStart.test(c[0]) && looksMinutes.test(c[1])) {
-        session = true;
-        if (doubleTime.test(c[1])) partial = true;
-      }
-    }
-  }
-  return { session, finance, partial };
-}
-function importLimitError(text) {
-  if (text.length > MAX_IMPORT_BYTES || new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) return "Объём данных превышает 20 МБ. Разделите отчёт на части.";
-  return overLineBudget(text) ? rowLimitMessage : "";
-}
-function analyzeImportSource(text, hint = "") {
-  const error2 = importLimitError(text);
-  if (error2) return rejected(error2);
-  if (/[\u0000\uFFFD]/.test(text)) return { kind: "", lines: [], globalErrors: ["Текст повреждён или файл не в UTF-8. Загрузите корректный текстовый отчёт."], units: [], layout: "" };
-  let lines = normalizedLines(text);
-  if (!lines.length) return { kind: "", lines, globalErrors: ["Вставьте данные или выберите файл."], units: [], layout: "" };
-  const s = parseBulk(text, { details: true }), f = parseFinance2(text), signals = structuralSignals(lines);
-  const session = signals.session || !!s.records.length || !!s.blocked, finance = signals.finance || !!f.records.length;
-  if (session && finance) return { kind: "mixed", lines, globalErrors: ["Сессии и финансовые операции нужно загрузить отдельно. Разделите исходные данные."], units: [], layout: "" };
-  const kind = session ? "session" : finance ? "finance" : hint === "session" || hint === "finance" ? hint : "";
-  if (!kind) return { kind, lines, globalErrors: ["Не удалось определить тип. Выберите тип отчёта или сверяйтесь с примером."], units: [], layout: "" };
-  const p = kind === "session" ? s : f, layout = kind === "session" ? s.layout : "table";
-  if (layout === "blocks" && p.blockLines) lines = p.blockLines;
-  const errorsByRow = /* @__PURE__ */ new Map(), globalErrors = [];
-  for (const error3 of p.errors) {
-    const match = error3.match(/^Строка (\d+):\s*(.*)$/s);
-    if (match) {
-      const n2 = Number(match[1]);
-      const list = errorsByRow.get(n2) || [];
-      list.push(match[2]);
-      errorsByRow.set(n2, list);
-    } else if (kind === "session" && layout === "blocks" && /^После удаления пустых строк/.test(error3)) {
-      errorsByRow.set(Math.floor(lines.length / 4) + 1, [error3]);
-    } else globalErrors.push(error3);
-  }
-  const recordsByRow = new Map(p.records.map((r) => [r.sourceRow, r]));
-  const rows = [.../* @__PURE__ */ new Set([...recordsByRow.keys(), ...errorsByRow.keys()])].sort((a, b) => a - b);
-  if (rows.length > MAX_IMPORT_ROWS) return rejected(rowLimitMessage);
-  const units = rows.map((no) => {
-    const start = layout === "blocks" ? (no - 1) * 4 : no - 1, end = Math.min(lines.length, start + (layout === "blocks" ? 4 : 1));
-    return { no, start, end, raw: lines.slice(start, end).join("\n"), record: recordsByRow.get(no) || null, errors: errorsByRow.get(no) || [] };
-  });
-  if (kind === "session" && signals.partial && !p.blocked) globalErrors.push("В отчёте найдено двойное время. Сформируйте отчёт за период, включающий сессии целиком.");
-  return { kind, lines, layout, units, globalErrors, blocked: !!p.blocked || kind === "session" && signals.partial, inferred: session || finance };
-}
-function repairImportUnit(source2, unit, replacement, omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set()) {
-  const lines = normalizedLines(replacement), expected = source2.layout === "blocks" ? 4 : 1;
-  if (lines.length !== expected) return { error: expected === 4 ? "Нужны четыре строки: дата и время, минуты, логин, игра." : "Исправление должно занимать одну строку отчёта." };
-  const delta = lines.length - (unit.end - unit.start);
-  const adjusted = (set) => new Set([...set].filter((k) => k !== unit.start).map((k) => k >= unit.end ? k + delta : k));
-  const text = [...source2.lines.slice(0, unit.start), ...lines, ...source2.lines.slice(unit.end)].join("\n");
-  const next = analyzeImportSource(text, source2.kind);
-  if (next.kind !== source2.kind || next.layout !== source2.layout || next.blocked) return { error: "Формат изменился или отчёт неполный. Исправьте исходные данные на первом шаге." };
-  if (!next.units.some((x) => x.start === unit.start)) return { error: "Строка не распознана. Не удаляйте обязательные поля." };
-  return { text, source: next, omitted: adjusted(omitted), included: adjusted(included) };
-}
-var balanceMismatch = (r) => r.balanceBefore !== null && r.quantity !== null && r.balanceAfter !== null && Math.abs(r.balanceBefore + r.quantity - r.balanceAfter) > 0.01;
-function buildImportReview(source2, { sessions = [], finance = [], omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set() } = {}) {
-  const isSession = source2.kind === "session", existing = isSession ? sessions : finance, key2 = isSession ? sessionKey : financeKey2;
-  const known = new Set(existing.map(key2)), overlaps = isSession ? null : manualOverlapCheck(finance);
-  const valid = [], duplicates = [], possible = [], bad = [], skipped = [];
-  for (const u of source2.units) {
-    if (omitted.has(u.start)) {
-      skipped.push(u);
-      continue;
-    }
-    if (u.errors.length || !u.record) {
-      bad.push(u);
-      continue;
-    }
-    const k = key2(u.record);
-    if (known.has(k)) {
-      duplicates.push(u);
-      continue;
-    }
-    if (overlaps?.(u.record)) {
-      const choice = { ...u, separate: included.has(u.start) };
-      possible.push(choice);
-      if (!choice.separate) {
-        duplicates.push(choice);
-        continue;
-      }
-    }
-    known.add(k);
-    valid.push(u);
-  }
-  const minutes = isSession ? valid.reduce((sum, u) => sum + u.record.duration, 0) : 0;
-  const warnings = [], globalErrors = [...source2.globalErrors];
-  let projected = null;
-  if (isSession && valid.length && finance.some(isManual)) {
-    const issue = sessionMutationIssue(sessions, sessions.concat(valid.map((u) => u.record)), finance);
-    if (issue) globalErrors.push(issue);
-  }
-  if (source2.kind === "finance") {
-    const mismatches = valid.filter((u) => balanceMismatch(u.record)).length;
-    if (mismatches) warnings.push("В " + mismatches + " строках баланс до + количество не совпадает с балансом после. Значения RG не исправляются автоматически.");
-    if (valid.length) {
-      const candidate = finance.concat(valid.map((u, i) => ({ ...u.record, id: "preview-import-" + i })));
-      const book = buildFinanceLedger(sessions, candidate);
-      projected = { minutes: book.minutes, mainRub: book.mainRub };
-      if (book.main === null && book.issues.some((x) => x.id?.startsWith("preview-import-"))) warnings.push("Остаток счёта RG неизвестен. Сверьте операции с финансовым отчётом.");
-      if (finance.some(isManual)) {
-        const before = buildFinanceLedger(sessions, finance);
-        const issue = transferChangeIssue(before, book);
-        if (issue) globalErrors.push(issue);
-        const existingInvalid = new Set(before.invalid.map((x) => JSON.stringify([x.id, x.message])));
-        if (book.invalid.some((x) => !existingInvalid.has(JSON.stringify([x.id, x.message])))) warnings.push("После импорта ручные финансовые записи могут потребовать сверки. Фактические строки RG сохраняются без изменений.");
-      }
-    }
-  }
-  return {
-    kind: source2.kind,
-    valid,
-    duplicates,
-    possible,
-    bad,
-    skipped,
-    minutes,
-    income: minutes * RUB_PER_MINUTE2,
-    warnings,
-    projected,
-    globalErrors,
-    blocked: source2.blocked || globalErrors.length > 0,
-    canApply: !source2.blocked && !globalErrors.length && !bad.length && valid.length > 0,
-    total: source2.units.length
-  };
-}
-function importReviewFingerprint(review) {
-  return JSON.stringify([review.kind, review.valid.map((x) => [x.start, x.record]), review.duplicates.map((x) => x.start), review.bad.map((x) => x.start), review.skipped.map((x) => x.start), review.blocked]);
-}
-function importPage(rows, page2, size = IMPORT_PAGE_SIZE) {
-  const pages = Math.max(1, Math.ceil(rows.length / size)), current = Math.max(0, Math.min(pages - 1, Number.isInteger(page2) ? page2 : 0));
-  return { page: current, pages, rows: rows.slice(current * size, (current + 1) * size), first: current * size + 1, last: Math.min((current + 1) * size, rows.length), total: rows.length };
-}
-function planUndoImport(batch, currentSessions, currentFinance) {
-  const isSession = batch.kind === "session", current = isSession ? currentSessions : currentFinance;
-  const byId3 = new Map(current.map((r) => [r.id, r]));
-  if (!batch.rows.length || batch.rows.some((r) => JSON.stringify(byId3.get(r.id)) !== JSON.stringify(r))) return { error: "Импортированные записи были изменены или удалены. Отмена недоступна." };
-  const ids = new Set(batch.rows.map((r) => r.id)), next = current.filter((r) => !ids.has(r.id));
-  if (!currentFinance.some(isManual)) return { next };
-  const issue = financialChangeIssue(
-    buildFinanceLedger(currentSessions, currentFinance),
-    buildFinanceLedger(isSession ? next : currentSessions, isSession ? currentFinance : next)
-  );
-  if (issue) return { error: issue };
-  return { next };
-}
-
-// views/import-storage.js?v=5
-var uuid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
-var makeRows = (valid, existing) => {
-  const ids = new Set(existing.map((r) => r.id));
-  return valid.map((u) => {
-    let id;
-    do {
-      id = uuid();
-    } while (ids.has(id));
-    ids.add(id);
-    return { ...u.record, id };
-  });
-};
-var stale = () => ({ error: "Данные изменились после проверки. Проверьте обновлённый список и подтвердите импорт снова.", stale: true });
-async function commitGraphiteImport({ source: source2, omitted, included, expectedRevision, fingerprint }, snapshot = saveImportSnapshot) {
-  return withStorageLock(async () => {
-    if (isStorageBlocked()) return { error: "Локальные данные прочитаны не полностью. Импорт остановлен." };
-    if (state.revision !== expectedRevision || !await verifyRevision()) return stale();
-    const reparsed = analyzeImportSource(source2.lines.join("\n"), source2.kind);
-    const review = buildImportReview(reparsed, { sessions: state.sessions, finance: state.finance, omitted, included });
-    if (!review.canApply || importReviewFingerprint(review) !== fingerprint) return stale();
-    try {
-      await snapshot("before-import");
-    } catch (error2) {
-      return { error: "Не удалось создать снимок. Импорт остановлен. " + (error2.message || "") };
-    }
-    if (state.revision !== expectedRevision || !await verifyRevision()) return stale();
-    const isSession = review.kind === "session", field = isSession ? "sessions" : "finance", type = isSession ? "Сессия" : "Финансы";
-    const rows = makeRows(review.valid, state[field]);
-    const event = await saveHistoryChange(field, state[field].concat(rows), { kind: "import", type, total: review.total, duplicates: review.duplicates.length, errors: review.skipped.length });
-    if (!event) return { error: "Не удалось сохранить данные и журнал. Импорт не подтверждён." };
-    const logged = true;
-    return { historyId: event.id, kind: review.kind, rows: rows.map((r) => ({ ...r })), total: review.total, duplicates: review.duplicates.length, possible: review.duplicates.filter((u) => u.separate === false).length, skipped: review.skipped.length, minutes: review.minutes, income: review.income, logged, undone: false };
-  });
-}
-async function undoGraphiteImport(batch, snapshot = saveImportSnapshot) {
-  return withStorageLock(async () => {
-    if (batch.undone || isStorageBlocked()) return { error: "Отмена недоступна." };
-    if (!await verifyRevision()) return { error: "Данные изменились в другой вкладке. Проверьте их и повторите отмену." };
-    const revision = state.revision, plan = planUndoImport(batch, state.sessions, state.finance);
-    if (plan.error) return plan;
-    try {
-      await snapshot("before-undo");
-    } catch (error2) {
-      return { error: "Не удалось создать снимок. Отмена остановлена. " + (error2.message || "") };
-    }
-    if (state.revision !== revision || !await verifyRevision()) return { error: "Данные изменились. Отмена остановлена." };
-    const isSession = batch.kind === "session", field = isSession ? "sessions" : "finance";
-    const event = await saveHistoryChange(field, plan.next, { kind: "rollback", ref: batch.historyId });
-    if (!event) return { error: "Не удалось сохранить отмену." };
-    const logged = true;
-    return { ...batch, undone: true, undoLogged: logged };
   });
 }
 
@@ -2912,13 +2851,20 @@ function planHistoryAction(entry, source2 = state, now = Date.now()) {
     const keys = new Set(unaffected.map(key2));
     const returning = [...d.removed, ...d.changed.map((r) => r.before)];
     if (returning.some((r) => keys.has(key2(r)) || d.field === "finance" && unaffected.some((x) => manualOverlap(x, r)))) return error("В журнале уже есть похожая запись. Проверьте дубликаты перед восстановлением.");
+    if (d.field === "finance" && d.removed.length) {
+      const ids = d.financeOrder || [];
+      const known = new Set(ids);
+      const order = ids.concat(d.removed.filter((r) => !known.has(r.id)).map((r) => r.id));
+      next = orderFinanceRows(next, current.map((r) => r.id), order);
+      if (!next) return error(orderIssue);
+    }
     const issue = financeHistoryIssue(sessions, finance, d.field === "finance" ? next : finance, d.field === "sessions" ? next : sessions);
     if (issue) return error(issue);
   }
   const kind = deletion(entry) ? "restore" : d.kind === "import" ? "rollback" : ["snap", "manual"].includes(d.kind) ? "delete" : "undo";
   return { field: d.field, next, kind, ref: entry.id };
 }
-async function applyHistoryAction(id, snapshot = saveImportSnapshot) {
+async function applyHistoryAction(id, snapshot = prepareSnapshot) {
   return withStorageLock(async () => {
     if (isStorageBlocked() || !await verifyRevision()) return error("Данные недоступны или изменились в другой вкладке. Перезагрузите страницу.");
     if (!await expireHistory()) return error("Не удалось проверить срок хранения записей.");
@@ -2927,15 +2873,18 @@ async function applyHistoryAction(id, snapshot = saveImportSnapshot) {
     const plan = planHistoryAction(entry);
     if (plan.error) return plan;
     const revision = state.revision;
+    let staged;
     if (plan.kind === "rollback" || plan.kind === "restore" && entry.detail.kind === "rollback") {
       try {
-        await snapshot(plan.kind === "rollback" ? "before-undo" : "before-restore");
+        staged = await snapshot(plan.kind === "rollback" ? "before-undo" : "before-restore");
       } catch (e) {
         return error("Не удалось создать снимок. Отмена остановлена. " + (e.message || ""));
       }
       if (revision !== state.revision || !await verifyRevision()) return later();
     }
-    const event = await saveHistoryChange(plan.field, plan.next, { kind: plan.kind, ref: plan.ref });
+    const event = await saveHistoryChange(plan.field, plan.next, { kind: plan.kind, ref: plan.ref, snapshot: staged, expectedRevision: revision });
+    if (event && staged?.token) await settleSnapshot().catch(() => {
+    });
     return event ? { event } : error("Не удалось сохранить изменение и журнал.");
   });
 }
@@ -3073,12 +3022,12 @@ function emitDataChanged() {
 
 // views/dashboard-model.js?v=4
 var {
-  RUB_PER_MINUTE: RUB_PER_MINUTE3,
+  RUB_PER_MINUTE: RUB_PER_MINUTE2,
   normalizeAccount: normalizeAccount2,
   accountKey: accountKey2,
   normalizeGame,
   gameKey: gameKey2,
-  parseDateTime: parseDateTime2,
+  parseDateTime,
   getPeriodRange: getPeriodRange2,
   isInPeriod,
   isInPreviousPeriod,
@@ -3091,7 +3040,7 @@ var calendarDays = (start, end) => Math.round((Date.UTC(end.getFullYear(), end.g
 function availableRange(sessions, finance) {
   let first = null, last = null;
   function collect(value) {
-    const d = parseDateTime2(value);
+    const d = parseDateTime(value);
     if (!d) return;
     if (!first || d < first) first = d;
     if (!last || d > last) last = d;
@@ -3110,7 +3059,7 @@ function buildDashboardModel(sessionsData, financeData, mode, today = /* @__PURE
   const sessions = sessionsData.filter((x) => isInPeriod(x.startedAt, period));
   const previous = period.compare ? sessionsData.filter((x) => isInPreviousPeriod(x.startedAt, period)) : [];
   const mins4 = sumMinutes(sessions), prevMins = sumMinutes(previous);
-  const income2 = mins4 * RUB_PER_MINUTE3, prevIncome = prevMins * RUB_PER_MINUTE3;
+  const income2 = mins4 * RUB_PER_MINUTE2, prevIncome = prevMins * RUB_PER_MINUTE2;
   const range = period.start ? { start: period.start, end: period.end } : availableRange(sessionsData, financeData);
   const days = range ? calendarDays(range.start, range.end) : 0;
   return {
@@ -3129,7 +3078,7 @@ function buildDashboardModel(sessionsData, financeData, mode, today = /* @__PURE
     hasFinance: financeData.length > 0,
     balance: graphiteBalance(sessionsData, financeData, book),
     payouts: buildPayoutSummary(book.confirmed.filter((x) => inFinancePeriod(x.timestamp, period))),
-    topAccounts: ranked(sessions, sessionsData, (x) => accountKey2(x.account), (x) => normalizeAccount2(x.account), RUB_PER_MINUTE3),
+    topAccounts: ranked(sessions, sessionsData, (x) => accountKey2(x.account), (x) => normalizeAccount2(x.account), RUB_PER_MINUTE2),
     topGames: ranked(sessions, sessionsData, (x) => gameKey2(x.game), (x) => normalizeGame(x.game), 1)
   };
 }
@@ -3140,7 +3089,7 @@ function buildHomeTrend(model) {
   const key2 = (d) => unit === "day" ? dayKey2(d) : unit === "month" ? monthKey(d) : String(d.getFullYear());
   const totals = /* @__PURE__ */ new Map();
   for (const row2 of sessions) {
-    const d = parseDateTime2(row2.startedAt);
+    const d = parseDateTime(row2.startedAt);
     if (!d) continue;
     const k = key2(d);
     totals.set(k, (totals.get(k) || 0) + Number(row2.duration || 0));
@@ -3152,7 +3101,7 @@ function buildHomeTrend(model) {
     const id = key2(cursor);
     const label = cursor.toLocaleDateString("ru-RU", unit === "day" ? { day: "numeric", month: "short" } : unit === "month" ? { month: "short", year: "2-digit" } : { year: "numeric" });
     const detail = cursor.toLocaleDateString("ru-RU", unit === "day" ? { day: "numeric", month: "long", year: "numeric" } : unit === "month" ? { month: "long", year: "numeric" } : { year: "numeric" });
-    points.push({ id, label, detail, value: (totals.get(id) || 0) * RUB_PER_MINUTE3 });
+    points.push({ id, label, detail, value: (totals.get(id) || 0) * RUB_PER_MINUTE2 });
     if (unit === "day") cursor.setDate(cursor.getDate() + 1);
     else if (unit === "month") cursor.setMonth(cursor.getMonth() + 1);
     else cursor.setFullYear(cursor.getFullYear() + 1);
@@ -3414,7 +3363,7 @@ function renderDashboard() {
 }
 
 // views/sessions.js?v=20
-var { RUB_PER_MINUTE: RUB_PER_MINUTE4, accountKey: accountKey3, parseDateTime: parseDateTime3, monthKey: monthKey2 } = core_default;
+var { RUB_PER_MINUTE: RUB_PER_MINUTE3, accountKey: accountKey3, parseDateTime: parseDateTime2, monthKey: monthKey2 } = core_default;
 var MONTH_NAMES = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
 function sessionMonthLabel(key2) {
   if (key2 === "no-date") return "Без даты";
@@ -3426,7 +3375,7 @@ function sessionMonthLabel(key2) {
 function groupSessionsByMonth(rows) {
   const byMonth = /* @__PURE__ */ new Map();
   for (const row2 of rows) {
-    const date3 = parseDateTime3(row2.startedAt);
+    const date3 = parseDateTime2(row2.startedAt);
     const key2 = date3 ? monthKey2(date3) : "no-date";
     let group2 = byMonth.get(key2);
     if (!group2) {
@@ -3474,7 +3423,7 @@ function csvCell(value) {
 }
 function buildSessionsCsv(rows) {
   const q = csvCell;
-  const table = [["RentLedger CSV", "version=1", "formula-guard=apostrophe"], ["Дата и время", "Аккаунт", "Игра", "Минуты", "Начислено, ₽"], ...rows.map((x) => [x.startedAt, x.account, x.game, x.duration, (Number(x.duration) * RUB_PER_MINUTE4).toFixed(2).replace(".", ",")])];
+  const table = [["RentLedger CSV", "version=1", "formula-guard=apostrophe"], ["Дата и время", "Аккаунт", "Игра", "Минуты", "Начислено, ₽"], ...rows.map((x) => [x.startedAt, x.account, x.game, x.duration, (Number(x.duration) * RUB_PER_MINUTE3).toFixed(2).replace(".", ",")])];
   return "\uFEFF" + table.map((row2) => row2.map(q).join(";")).join("\r\n");
 }
 function exportSessionsCsv(rows) {
@@ -3805,11 +3754,11 @@ function renderGraphiteAccounts(holder, rows, mode, now, refresh) {
 }
 
 // views/accounts.js?v=21
-var { RUB_PER_MINUTE: RUB_PER_MINUTE5, accountKey: accountKey5, normalizeGame: normalizeGame2, gameKey: gameKey4, parseDateTime: parseDateTime4, getPeriodRange: getPeriodRange4, isInPeriod: isInPeriod2, monthKey: monthKey3, buildMonthWindow } = core_default;
+var { RUB_PER_MINUTE: RUB_PER_MINUTE4, accountKey: accountKey5, normalizeGame: normalizeGame2, gameKey: gameKey4, parseDateTime: parseDateTime3, getPeriodRange: getPeriodRange4, isInPeriod: isInPeriod2, monthKey: monthKey3, buildMonthWindow } = core_default;
 function buildAccountRows(sessions, periodMode = "30d", now = /* @__PURE__ */ new Date(), accountCosts = {}) {
   const period = getPeriodRange4(periodMode, now);
   const periodRows = sessions.filter((row2) => isInPeriod2(row2.startedAt, period));
-  const periodTotals = periodRows.reduce((sum, row2) => sum + Number(row2.duration || 0) * RUB_PER_MINUTE5, 0);
+  const periodTotals = periodRows.reduce((sum, row2) => sum + Number(row2.duration || 0) * RUB_PER_MINUTE4, 0);
   const periodStats = new Map(buildAccountStats(periodRows).map(([name, stats]) => [accountKey5(name), stats]));
   const allByAccount = groupBy(sessions, (row2) => accountKey5(row2.account));
   const periodByAccount = groupBy(periodRows, (row2) => accountKey5(row2.account));
@@ -3837,7 +3786,7 @@ function buildAccountRows(sessions, periodMode = "30d", now = /* @__PURE__ */ ne
       };
       current.count++;
       current.minutes += Number(row2.duration || 0);
-      current.income += Number(row2.duration || 0) * RUB_PER_MINUTE5;
+      current.income += Number(row2.duration || 0) * RUB_PER_MINUTE4;
       gameMap.set(gameMapKey, current);
     });
     const games = [...gameMap.values()].sort((a, b) => b.income - a.income);
@@ -3853,7 +3802,7 @@ function buildAccountRows(sessions, periodMode = "30d", now = /* @__PURE__ */ ne
       };
       current.count++;
       current.minutes += Number(row2.duration || 0);
-      current.income += Number(row2.duration || 0) * RUB_PER_MINUTE5;
+      current.income += Number(row2.duration || 0) * RUB_PER_MINUTE4;
       allGameMap.set(gameMapKey, current);
     });
     const allGames = [...allGameMap.values()].sort((a, b) => b.income - a.income || a.name.localeCompare(b.name, "ru"));
@@ -4387,7 +4336,7 @@ function mountGraphiteBackups(section2, { onRestored, chooseFile, onStatus }) {
 }
 
 // version.js?v=13
-var APP_VERSION = "1.1.9";
+var APP_VERSION = "1.2.0";
 
 // ui.js
 function escapeHtml2(value) {
@@ -4433,8 +4382,23 @@ if (toastElement2) {
   });
 }
 
-// views/diagnostics.js?v=144
-var { sessionKey: sessionKey2, financeRecordError: financeRecordError2 } = core_default;
+// views/diagnostics.js?v=152
+var SHELL_GENERATION = "v152";
+var { sessionKey, financeRecordError: financeRecordError2 } = core_default;
+function renderDiagnostics() {
+  const dup = groupBy(state.sessions, sessionKey), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);
+  const financeFieldsOk = state.finance.every((x) => !financeRecordError2(x));
+  let html = '<div class="card"><div class="row"><span>Версия приложения</span><strong>' + escapeHtml2(APP_VERSION) + " · Оболочка " + SHELL_GENERATION + '</strong></div><div class="row"><span>Импортированные сессии</span><strong>' + state.sessions.length + '</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="' + (dups ? "warning" : "status-good") + '">' + dups + '</strong></div><div class="row"><span>Финансовые операции</span><strong>' + state.finance.length + '</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>' + countFinanceDuplicates(state.finance) + '</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="' + (financeFieldsOk ? "status-good" : "warning") + '">' + (financeFieldsOk ? "Пройдена" : "Есть проблемы") + "</strong></div></div>";
+  if (state.storageWarnings.length) html += '<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>' + state.storageWarnings.map((w) => '<li class="warning">' + escapeHtml2(w) + "</li>").join("") + "</ul></div>";
+  const quarantine = getQuarantineEntries(), kinds = Object.keys(quarantine);
+  if (kinds.length) {
+    const labels2 = { sessions: "Сессии", finance: "Финансовые операции", "import-log": "Журнал изменений", "account-costs": "Стоимость игр" };
+    html += '<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">' + kinds.map((kind) => '<button class="button" type="button" data-quarantine-download="' + escapeHtml2(kind) + '">' + escapeHtml2(labels2[kind] || kind) + " · " + quarantine[kind].length + " сохран.</button>").join("") + "</div></div>";
+  }
+  html += '<div class="card" style="margin-top:16px"><h2>Офлайн-режим</h2><div class="row"><span>Service Worker</span><strong id="pwaStatus" role="status">Проверка…</strong></div><div class="import-controls"><button class="button" id="pwaCheck" type="button">Проверить обновление</button></div><div class="sub" id="pwaUpdateNote"></div></div>';
+  document.getElementById("diagnosticsContent").innerHTML = html;
+  bindPwaDiagnostics(document.getElementById("pwaStatus"), document.getElementById("pwaUpdateNote"), document.getElementById("pwaCheck"));
+}
 function bindPwaDiagnostics(status, note2, button2, checkNow = false) {
   const sw = typeof navigator === "undefined" ? null : navigator.serviceWorker;
   if (!sw) {
@@ -4569,7 +4533,7 @@ var {
   getPeriodRange: getPeriodRange5,
   isInPeriod: isInPeriod3,
   isInPreviousPeriod: isInPreviousPeriod2,
-  parseDateTime: parseDateTime5,
+  parseDateTime: parseDateTime4,
   accountKey: accountKey6,
   gameKey: gameKey5,
   normalizeAccount: normalizeAccount3,
@@ -4608,7 +4572,7 @@ function buildAnalytics(rows, mode, filters = {}, today = /* @__PURE__ */ new Da
   const names3 = { account: /* @__PURE__ */ new Map(), game: /* @__PURE__ */ new Map() }, current = [], previous = [];
   let first = null, last = null;
   for (const row2 of rows) {
-    const date3 = parseDateTime5(row2.startedAt), minutes = Number(row2.duration);
+    const date3 = parseDateTime4(row2.startedAt), minutes = Number(row2.duration);
     const account = accountKey6(row2.account), game = gameKey5(row2.game);
     if (!date3 || !Number.isFinite(minutes) || minutes <= 0 || !account || !game) continue;
     if (!names3.account.has(account)) names3.account.set(account, normalizeAccount3(row2.account));
@@ -5169,7 +5133,7 @@ function mountGraphiteAnalytics(root, { sessions, period }) {
 }
 
 // views/finance.js?v=20
-var { parseDateTime: parseDateTime6 } = core_default;
+var { parseDateTime: parseDateTime5 } = core_default;
 var financeJournalBound = /* @__PURE__ */ new WeakSet();
 async function onFinanceJournalClick(event) {
   const target = event.target;
@@ -5208,7 +5172,7 @@ function bindFinanceJournalEvents(holder) {
 }
 
 // views/graphite-finance.js?v=8
-var { RUB_PER_MINUTE: RUB_PER_MINUTE6, formatDateTime: formatDateTime2, dayKey: dayKey4, parseFinance: parseFinance3, financeKey: financeKey3 } = core_default;
+var { RUB_PER_MINUTE: RUB_PER_MINUTE5, formatDateTime: formatDateTime2, dayKey: dayKey4, parseFinance: parseFinance2, financeKey: financeKey2 } = core_default;
 var h = escapeHtml;
 var fmt5 = (n2) => n2.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 var mins = (n2) => n2 === null || n2 === void 0 ? "Нет данных" : fmt5(n2) + " мин";
@@ -5226,10 +5190,10 @@ var big = (value) => '<strong class="gf-big">' + h(value) + "</strong>";
 var source = (book) => !book.mainAt ? "Нет данных о счёте" : book.mainCalculated ? "расчётный остаток" : "остаток из RG";
 function walletMarkup(book) {
   const main = book.mainAt ? mins(book.main) + " · " + source(book) : source(book);
-  const pending = book.minutes == null ? "Нет данных о накоплениях" : "≈ " + money(book.minutes * RUB_PER_MINUTE6) + " · ещё не перенесено";
+  const pending2 = book.minutes == null ? "Нет данных о накоплениях" : "≈ " + money(book.minutes * RUB_PER_MINUTE5) + " · ещё не перенесено";
   return `<div class="gf-wallet-grid">
     <div><span>${icon3("wallet")} На счёте RG</span><strong>${h(cash2(book.mainAt ? book.mainRub : null))}</strong><small>${h(main)}</small></div>
-    <div><span>${icon3("earned")} Накоплено</span><strong>${book.minutes == null ? "Нет данных" : fmt5(book.minutes) + " <small>мин</small>"}</strong><small>${h(pending)}</small></div>
+    <div><span>${icon3("earned")} Накоплено</span><strong>${book.minutes == null ? "Нет данных" : fmt5(book.minutes) + " <small>мин</small>"}</strong><small>${h(pending2)}</small></div>
   </div>` + button("balance", "Подробнее о балансе" + icon3("next"));
 }
 function balanceDetails(book) {
@@ -5281,7 +5245,7 @@ function operationMarkup(entry, feeFilter = false) {
   if (k === "earned") {
     v = "+" + mins(q);
     sub = "Из сессий";
-    detail = pair2("Сессии", fmt5(entry.count)) + pair2("Начислено", cash2(q * RUB_PER_MINUTE6));
+    detail = pair2("Сессии", fmt5(entry.count)) + pair2("Начислено", cash2(q * RUB_PER_MINUTE5));
   } else if (k === "card") {
     v = feeFilter ? "−" + cash2(entry.feeRub) : cash2(entry.net);
     sub = feeFilter ? "Комиссия 3%" : "После комиссии";
@@ -5291,9 +5255,9 @@ function operationMarkup(entry, feeFilter = false) {
     sub = q === null ? "Минуты не указаны" : "−" + mins(q);
     detail = pair2("Списано минут", mins(q));
   } else if (k === "transfer") {
-    v = feeFilter ? entry.feeMinutes == null ? "—" : "−" + mins(entry.feeMinutes) : entry.creditMinutes == null ? "—" : "+" + cash2(entry.creditMinutes * RUB_PER_MINUTE6);
+    v = feeFilter ? entry.feeMinutes == null ? "—" : "−" + mins(entry.feeMinutes) : entry.creditMinutes == null ? "—" : "+" + cash2(entry.creditMinutes * RUB_PER_MINUTE5);
     sub = feeFilter ? "Комиссия 10% (расчёт)" : q === null ? "Перенос минут" : "−" + mins(q);
-    detail = pair2("Переведено до комиссии", mins(q)) + pair2("Комиссия 10% (расчёт)", mins(entry.feeMinutes)) + pair2("Зачислено на счёт", entry.creditMinutes == null ? "Нет данных" : cash2(entry.creditMinutes * RUB_PER_MINUTE6));
+    detail = pair2("Переведено до комиссии", mins(q)) + pair2("Комиссия 10% (расчёт)", mins(entry.feeMinutes)) + pair2("Зачислено на счёт", entry.creditMinutes == null ? "Нет данных" : cash2(entry.creditMinutes * RUB_PER_MINUTE5));
   } else if (k === "fee" || k === "refund") {
     v = q === null ? "—" : (k === "fee" ? "−" : "+") + mins(q);
     sub = "Указано в операции";
@@ -5302,8 +5266,8 @@ function operationMarkup(entry, feeFilter = false) {
     sub = k === "ambiguous" ? "Проверьте исходную строку" : "Из отчёта RG";
   }
   if (entry.invalid) sub = "Не учтено · требуется сверка";
-  if (actual) detail += pair2("Описание RG", desc) + pair2("Баланс до", r.balanceBeforeRaw || "—") + pair2("Количество", r.quantityRaw || "—") + pair2("Баланс после", r.balanceAfterRaw || "—") + pair2("Сумма", r.amountRaw || "—");
-  detail += pair2("Накоплено после", mins(entry.minutes)) + pair2("Баланс RG после", entry.main === null ? "Нет данных" : cash2(entry.main * RUB_PER_MINUTE6));
+  if (actual || k === "ambiguous") detail += pair2("Описание RG", desc) + pair2("Баланс до", r.balanceBeforeRaw || "—") + pair2("Количество", r.quantityRaw || "—") + pair2("Баланс после", r.balanceAfterRaw || "—") + pair2("Сумма", r.amountRaw || "—");
+  detail += pair2("Накоплено после", mins(entry.minutes)) + pair2("Баланс RG после", entry.main === null ? "Нет данных" : cash2(entry.main * RUB_PER_MINUTE5));
   for (const warning of entry.warnings || []) detail += '<p class="gf-warning">' + h(warning) + "</p>";
   if (r) detail += '<div class="gf-row-actions"><button type="button" data-gf-edit="' + h(r.id) + '">Редактировать</button><button type="button" class="gf-danger" data-finance-delete="' + h(r.id) + '" aria-label="Удалить операцию ' + h(formatDateTime2(entry.date)) + '">Удалить</button></div>';
   return '<details class="gf-line"><summary><span class="gf-identity">' + glyph(k) + "<span><b>" + h(k === "other" ? desc : label) + "</b><small>" + h(formatDateTime2(entry.date)) + (entry.manual ? " · вручную" : "") + '</small></span></span><span class="gf-date">' + h(formatDateTime2(entry.date)) + (entry.manual ? " · вручную" : "") + '</span><span class="gf-right"><b>' + h(v) + "</b><small>" + h(sub) + "</small></span>" + icon3("next") + '</summary><div class="gf-detail">' + detail + "</div></details>";
@@ -5419,7 +5383,7 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
     const actual = row2 && !isManual(row2), snapshot = kind === "snapshot";
     const title2 = snapshot ? "Сверка минут" : "Редактировать операцию";
     const time3 = row2 ? row2.timestamp.replace(" ", "T") : localTimestamp();
-    editor.innerHTML = "<h2>" + title2 + '</h2><p class="gf-note">' + (snapshot ? "Снимок используется только для сравнения. Расчётный баланс не изменится." : actual ? "Изменяйте только фактические данные из отчёта RG." : "Локальная запись. Деньги и минуты в RentalGames не перемещаются. Не дублируйте операцию при следующем импорте.") + '</p><form class="gf-form"><div class="gf-fields">' + (actual ? '<label>Описание RG<input name="description" required maxlength="500" value="' + h(row2.description) + '"></label>' : !snapshot ? '<label>Операция<select name="kind">' + ["card", "steam", "transfer", "fee", "refund"].map((k) => '<option value="' + k + '"' + (k === kind ? " selected" : "") + ">" + operationLabels[k] + "</option>").join("") + "</select></label>" : "") + '<label>Дата и время<input name="timestamp" type="datetime-local" step="1" required ' + (snapshot ? "readonly " : "") + 'value="' + h(time3) + '" max="' + localTimestamp() + '"></label>' + (actual ? ["balanceBeforeRaw", "quantityRaw", "balanceAfterRaw", "amountRaw"].map((key2, i) => "<label>" + ["Баланс до", "Количество", "Баланс после", "Сумма"][i] + '<input name="' + key2 + '" value="' + h(row2[key2] || "-") + '" maxlength="80" required></label>').join("") : '<label class="gf-amount-field"><span></span><input name="amount" inputmode="decimal" maxlength="14" placeholder="0,00" value="' + h(row2?.amount ?? "") + '"></label><label class="gf-quantity-field"><span></span><input name="quantity" inputmode="decimal" maxlength="14" placeholder="0" value="' + h(row2?.quantity ?? "") + '"></label>') + '</div><div class="gf-preview" aria-live="polite"></div><p class="gf-error" role="alert"></p><div class="gf-submit">' + button("cancel", "Отмена") + '<button type="submit" class="gf-primary">' + (snapshot ? "Сохранить снимок" : "Сохранить") + "</button></div></form>";
+    editor.innerHTML = "<h2>" + title2 + '</h2><p class="gf-note">' + (snapshot ? "Снимок используется только для сравнения. Расчётный баланс не изменится." : actual ? "Изменяйте только фактические данные из отчёта RG." : "Локальная запись. Деньги и минуты в RentalGames не перемещаются. Не дублируйте операцию при следующем импорте.") + '</p><form class="gf-form"><div class="gf-fields">' + (actual ? '<label>Описание RG<input name="description" required maxlength="500" value="' + h(row2.description) + '"></label>' : !snapshot ? '<label>Операция<select name="kind">' + (kind === "ambiguous" ? '<option value="" selected disabled>Выберите после сверки</option>' : "") + ["card", "steam", "transfer", "fee", "refund"].map((k) => '<option value="' + k + '"' + (k === kind ? " selected" : "") + ">" + operationLabels[k] + "</option>").join("") + "</select></label>" : "") + '<label>Дата и время<input name="timestamp" type="datetime-local" step="1" required ' + (snapshot ? "readonly " : "") + 'value="' + h(time3) + '" max="' + localTimestamp() + '"></label>' + (actual ? ["balanceBeforeRaw", "quantityRaw", "balanceAfterRaw", "amountRaw"].map((key2, i) => "<label>" + ["Баланс до", "Количество", "Баланс после", "Сумма"][i] + '<input name="' + key2 + '" value="' + h(row2[key2] || "-") + '" maxlength="80" required></label>').join("") : '<label class="gf-amount-field"><span></span><input name="amount" inputmode="decimal" maxlength="14" placeholder="0,00" value="' + h(row2?.amount ?? "") + '"></label><label class="gf-quantity-field"><span></span><input name="quantity" inputmode="decimal" maxlength="14" placeholder="0" value="' + h(row2?.quantity ?? "") + '"></label>') + '</div><div class="gf-preview" aria-live="polite"></div><p class="gf-error" role="alert"></p><div class="gf-submit">' + button("cancel", "Отмена") + '<button type="submit" class="gf-primary">' + (snapshot ? "Сохранить снимок" : "Сохранить") + "</button></div></form>";
     const form = editor.querySelector("form"), fields = form.elements, preview = editor.querySelector(".gf-preview"), error2 = editor.querySelector(".gf-error"), submit = form.querySelector("[type=submit]");
     const id = row2?.id || "gf-manual-" + crypto.randomUUID();
     let activeKind = fields.kind?.value;
@@ -5428,9 +5392,10 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
       if (actual) {
         const values = [fields.timestamp.value.replace("T", " "), fields.description.value, fields.balanceBeforeRaw.value, fields.quantityRaw.value, fields.balanceAfterRaw.value, fields.amountRaw.value];
         if (values.some((v) => /[|\r\n\t]/.test(v))) return { error: "Недопустимый разделитель в поле." };
-        const p = parseFinance3(values.join(" | "));
+        const p = parseFinance2(values.join(" | "));
         return p.errors.length || p.records.length !== 1 ? { error: "Проверьте дату и значения полей." } : { row: { ...row2, ...p.records[0], id } };
       }
+      if (fields.kind && !fields.kind.value) return { error: "Требуется сверка. Укажите вид операции и введите подтверждённые значения." };
       if (fields.kind && type !== activeKind) {
         fields.amount.value = "";
         fields.quantity.value = "";
@@ -5450,11 +5415,16 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
         error2.textContent = c.error;
         return null;
       }
-      if (row2 && !state.finance.some((x) => x.id === row2.id && financeKey3(x) === financeKey3(row2))) {
+      const reason = financeIssue(c.row);
+      if (reason) {
+        error2.textContent = reason;
+        return null;
+      }
+      if (row2 && !state.finance.some((x) => x.id === row2.id && financeKey2(x) === financeKey2(row2))) {
         error2.textContent = "Операция изменилась в другой вкладке. Откройте её заново.";
         return null;
       }
-      if (state.finance.some((x) => x.id !== id && (financeKey3(x) === financeKey3(c.row) || manualOverlap(x, c.row)))) {
+      if (state.finance.some((x) => x.id !== id && (financeKey2(x) === financeKey2(c.row) || manualOverlap(x, c.row)))) {
         error2.textContent = "Похожая операция уже существует в журнале. Проверьте дубликаты.";
         return null;
       }
@@ -5478,7 +5448,7 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
         const snap = trial.snapshot;
         preview.innerHTML = pair2("По данным RentLedger", mins(snap?.expected)) + pair2("Расхождение", snap?.expected == null ? "Нет данных" : mins(snap.value - snap.expected));
       } else if (entry) {
-        preview.innerHTML = pair2("Накоплено до", mins(entry.beforeMinutes)) + pair2("Баланс RG до", entry.beforeMain === null ? "Нет данных" : money(entry.beforeMain * RUB_PER_MINUTE6)) + (entry.kind === "card" ? pair2("Комиссия 3%", cash2(entry.feeRub)) + pair2("На карту", cash2(entry.net)) : entry.kind === "transfer" ? pair2("Перевод всех минут", mins(entry.quantity)) + pair2("Комиссия 10% (расчёт)", mins(entry.feeMinutes)) + pair2("Зачислено на счёт", entry.creditMinutes == null ? "Нет данных" : money(entry.creditMinutes * RUB_PER_MINUTE6)) : "") + pair2("Накоплено после", mins(entry.minutes)) + pair2("Баланс RG после", entry.main === null ? "Нет данных" : money(entry.main * RUB_PER_MINUTE6));
+        preview.innerHTML = pair2("Накоплено до", mins(entry.beforeMinutes)) + pair2("Баланс RG до", entry.beforeMain === null ? "Нет данных" : money(entry.beforeMain * RUB_PER_MINUTE5)) + (entry.kind === "card" ? pair2("Комиссия 3%", cash2(entry.feeRub)) + pair2("На карту", cash2(entry.net)) : entry.kind === "transfer" ? pair2("Перевод всех минут", mins(entry.quantity)) + pair2("Комиссия 10% (расчёт)", mins(entry.feeMinutes)) + pair2("Зачислено на счёт", entry.creditMinutes == null ? "Нет данных" : money(entry.creditMinutes * RUB_PER_MINUTE5)) : "") + pair2("Накоплено после", mins(entry.minutes)) + pair2("Баланс RG после", entry.main === null ? "Нет данных" : money(entry.main * RUB_PER_MINUTE5));
       }
       error2.textContent = "";
       submit.disabled = false;
@@ -5493,17 +5463,21 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
         if (isStorageBlocked() || !await verifyRevision()) return false;
         const next = validate();
         if (!next) return false;
+        let staged;
         if (row2) {
           const rev = state.revision;
           try {
-            await saveImportSnapshot("before-finance-edit");
+            staged = await prepareSnapshot("before-finance-edit");
           } catch (error3) {
             notice("Не удалось создать снимок. Правка остановлена. " + error3.message);
             return false;
           }
           if (state.revision !== rev || !await verifyRevision()) return false;
         }
-        return saveHistoryChange("finance", next, { kind: row2 ? "edit" : snapshot ? "snap" : "manual", type: snapshot ? "Сверка минут" : "Финансы" });
+        const event = await saveHistoryChange("finance", next, { snapshot: staged, kind: row2 ? "edit" : snapshot ? "snap" : "manual", type: snapshot ? "Сверка минут" : "Финансы" });
+        if (event && staged) await settleSnapshot().catch(() => {
+        });
+        return event;
       });
       if (!saved) return;
       selectTab(snapshot ? "overview" : "ledger");
@@ -5597,11 +5571,11 @@ function mountGraphiteFinance(section2, { period, setPeriod, navigate, refreshAc
 }
 
 // views/graphite-sessions.js?v=7
-var { parseDateTime: parseDateTime7, formatDateTime: formatDateTime3, sessionRecordError: sessionRecordError2, sessionKey: sessionKey3, RUB_PER_MINUTE: RUB_PER_MINUTE7, dayKey: dayKey5, MAX_SESSION_MINUTES } = core_default;
+var { parseDateTime: parseDateTime6, formatDateTime: formatDateTime3, sessionRecordError: sessionRecordError2, sessionKey: sessionKey2, RUB_PER_MINUTE: RUB_PER_MINUTE6, dayKey: dayKey5, MAX_SESSION_MINUTES } = core_default;
 var SESSION_PAGE_SIZE = 8;
 var n = (x) => Number(x).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 var mins2 = (x) => n(x);
-var income = (x) => (x * RUB_PER_MINUTE7).toLocaleString("ru-RU", { style: "currency", currency: "RUB" });
+var income = (x) => (x * RUB_PER_MINUTE6).toLocaleString("ru-RU", { style: "currency", currency: "RUB" });
 var shortMonths = "янв фев мар апр мая июн июл авг сен окт ноя дек".split(" ");
 var paths2 = { left: "m15 6-6 6 6 6", right: "m9 6 6 6-6 6", down: "m6 9 6 6 6-6", search: "M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm6-2 5 5", close: "m6 6 12 12M18 6 6 18", edit: "m4 16 12-12 4 4L8 20H4Z", trash: "M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7" };
 var icon4 = (k) => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths2[k] + '"/></svg>';
@@ -5614,7 +5588,7 @@ function sessionJournal(rows, { query: query2 = "", account = null } = {}) {
   const filtered = source2.filter((r) => {
     const index = fold(r.account + " " + r.game);
     return terms.every((t) => index.includes(t));
-  }).map((r, i) => ({ r, i, date: parseDateTime7(r.startedAt) })).sort((a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity) || a.i - b.i).map((x) => x.r);
+  }).map((r, i) => ({ r, i, date: parseDateTime6(r.startedAt) })).sort((a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity) || a.i - b.i).map((x) => x.r);
   const groups = groupSessionsByMonth(filtered);
   return { groups, years: [...new Set(groups.map((g) => g.key === "no-date" ? "no-date" : g.key.slice(0, 4)))], count: filtered.length };
 }
@@ -5637,18 +5611,18 @@ function editSessionRecord(old, fields, rows) {
   const next = { ...old, startedAt: date3 + " " + (clock.length === 5 ? clock + ":00" : clock), duration: Number(fields.minutes), account: String(fields.account || "").trim(), game: String(fields.game || "").trim() };
   const error2 = sessionRecordError2(next);
   if (error2) return { error: error2 };
-  if (sessionKey3(next) !== sessionKey3(old) && rows.some((r) => r.id !== old.id && sessionKey3(r) === sessionKey3(next))) return { error: "Такая сессия уже существует. Проверьте данные." };
+  if (sessionKey2(next) !== sessionKey2(old) && rows.some((r) => r.id !== old.id && sessionKey2(r) === sessionKey2(next))) return { error: "Такая сессия уже существует. Проверьте данные." };
   return { next };
 }
 var prop = (label, value) => "<span><small>" + escapeHtml(label) + "</small>" + escapeHtml(value) + "</span>";
 var action = (key2, label, glyph2 = "") => '<button type="button" data-ss-act="' + key2 + '">' + (glyph2 ? icon4(glyph2) : "") + escapeHtml(label) + "</button>";
 function sessionDetailMarkup(r, mode = "") {
-  const d = parseDateTime7(r.startedAt);
+  const d = parseDateTime6(r.startedAt);
   if (mode === "edit" && d) return '<form class="ss-detail ss-edit"><div class="ss-form"><label>Аккаунт<input name="account" required value="' + escapeHtml(r.account) + '"></label><label>Игра<input name="game" required value="' + escapeHtml(r.game) + '"></label><label>Дата<input name="date" type="date" required value="' + dayKey5(d) + '"></label><label>Начало<input name="time" type="time" step="1" required value="' + time(d) + '"></label><label>Начислено минут<input name="minutes" type="number" step="any" min="0.000000001" max="' + MAX_SESSION_MINUTES + '" required value="' + escapeHtml(r.duration) + '"></label></div><div class="ss-error" role="alert"></div><div class="ss-actions"><button type="submit" class="ss-main">Сохранить</button>' + action("cancel", "Отмена") + "</div></form>";
   return '<div class="ss-detail"><div class="ss-info">' + prop("Начало", formatDateTime3(r.startedAt, true)) + prop("Начислено минут", mins2(r.duration)) + prop("Доход", income(r.duration)) + '</div><div class="ss-actions"><button type="button" data-account-link="' + escapeHtml(r.account) + '">Открыть аккаунт</button>' + action("edit", "Редактировать", "edit") + action("delete", "Удалить", "trash") + "</div></div>";
 }
 function sessionRowMarkup(r, selected = null, mode = "") {
-  const d = parseDateTime7(r.startedAt), open2 = selected === String(r.id);
+  const d = parseDateTime6(r.startedAt), open2 = selected === String(r.id);
   return '<div class="ss-item"><button type="button" class="ss-grid ss-entry" aria-expanded="' + open2 + '" data-ss-id="' + escapeHtml(r.id) + '"><span>' + (d ? d.getDate() + " " + shortMonths[d.getMonth()] : "Без даты") + "<small>" + (d ? time(d).slice(0, 5) : "—") + '</small></span><span class="ss-game">' + escapeHtml(r.game) + '<small class="ss-compact">' + escapeHtml(r.account) + '</small></span><span class="ss-wide">' + escapeHtml(r.account) + '</span><span class="ss-wide ss-right">' + mins2(r.duration) + '</span><span class="ss-right ss-amount">' + income(r.duration) + '<small class="ss-compact">' + mins2(r.duration) + ' мин</small></span><span class="ss-chevron">' + icon4("right") + "</span></button>" + (open2 ? sessionDetailMarkup(r, mode) : "") + "</div>";
 }
 function pager(key2, p) {
@@ -5771,18 +5745,21 @@ function mountGraphiteSessions(section2, { requestImport } = {}) {
       else candidate.splice(index, 1);
       issue = sessionMutationIssue(state.sessions, candidate, state.finance);
       if (issue) return false;
+      let staged;
       if (!next) {
         const rev = state.revision;
         if (!await verifyRevision()) return false;
         try {
-          await saveImportSnapshot("before-delete");
+          staged = await prepareSnapshot("before-delete");
         } catch (error2) {
           issue = "Не удалось создать снимок. Удаление остановлено. " + error2.message;
           return false;
         }
         if (state.revision !== rev || !await verifyRevision()) return false;
       }
-      const event = await saveHistoryChange("sessions", candidate, { kind: next ? "edit" : "delete" });
+      const event = await saveHistoryChange("sessions", candidate, { snapshot: staged, kind: next ? "edit" : "delete" });
+      if (event && staged) await settleSnapshot().catch(() => {
+      });
       return event ? { index, logged: true, id: event.id } : false;
     });
     busy = false;
@@ -6100,6 +6077,263 @@ function mountGraphiteHistory(section2) {
     clearTimeout(timer);
     confirm = "";
   }, show };
+}
+
+// views/import-model.js?v=2
+var { parseBulk, parseFinance: parseFinance3, parseDelimitedLine, parseDateTime: parseDateTime7, sessionKey: sessionKey3, financeKey: financeKey3, RUB_PER_MINUTE: RUB_PER_MINUTE7 } = core_default;
+var MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+var IMPORT_PAGE_SIZE = 4;
+var MAX_IMPORT_ROWS = 5e4;
+var rowLimitMessage = "За один импорт можно добавить до 50 000 записей. Разделите отчёт на части. Данные не изменены.";
+var rejected = (error2) => ({ kind: "", lines: [], units: [], layout: "", blocked: true, globalErrors: [error2] });
+function overLineBudget(text) {
+  let breaks = 0;
+  for (let pos = text.indexOf("\n"); pos >= 0; pos = text.indexOf("\n", pos + 1)) {
+    if (++breaks > MAX_IMPORT_ROWS * 4 + 10) return true;
+  }
+  let count2 = 0, blocks = false;
+  for (const match of text.matchAll(/[^\n]+/g)) {
+    const line2 = match[0].trim();
+    if (!line2) continue;
+    if (++count2 <= 2 && dateStart.test(line2)) blocks = true;
+    if (count2 > MAX_IMPORT_ROWS * (blocks ? 4 : 1) + 10) return true;
+  }
+  return false;
+}
+var normalizedLines = (text) => String(text ?? "").split(/\r?\n/).map(core_default.trimReportLine).filter(Boolean);
+var dateStart = /^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}:\d{2}$/;
+var looksMinutes = /^\d+(?:[.,]\d+)?(?:\s*\(\s*\d+(?:[.,]\d+)?\s*\))?\s*(?:мин\.?)?$/i;
+var doubleTime = /^\d+(?:[.,]\d+)?\s*\(\s*\d+(?:[.,]\d+)?\s*\)\s*(?:мин\.?)?$/i;
+var delims = ["	", ";", "|", ","];
+function structuralSignals(lines) {
+  let session = false, finance = false, partial = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line2 = lines[i];
+    if (dateStart.test(line2) && i + 1 < lines.length && doubleTime.test(lines[i + 1])) {
+      session = true;
+      partial = true;
+    }
+    if (dateStart.test(line2) && i + 3 < lines.length && looksMinutes.test(lines[i + 1])) session = true;
+    for (const d of delims) {
+      if (!line2.includes(d)) continue;
+      const c = parseDelimitedLine(line2, d);
+      if (c.length < 4) continue;
+      const fields = c.join(" ").toLocaleLowerCase("ru-RU");
+      if (/дата|date|start/i.test(c[0]) && /аккаунт|логин|account|login/.test(fields) && /игр|game/.test(fields) && /мин|длит|duration|minutes/.test(fields)) session = true;
+      if (/дата|время|date|timestamp/i.test(c[0]) && /операц|описан|operation|description/i.test(c[1] || "")) finance = true;
+      if ((c.length === 4 || c.length === 5) && dateStart.test(c[0]) && looksMinutes.test(c[1])) {
+        session = true;
+        if (doubleTime.test(c[1])) partial = true;
+      }
+    }
+  }
+  return { session, finance, partial };
+}
+function importLimitError(text) {
+  if (text.length > MAX_IMPORT_BYTES || new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) return "Объём данных превышает 20 МБ. Разделите отчёт на части.";
+  return overLineBudget(text) ? rowLimitMessage : "";
+}
+function analyzeImportSource(text, hint = "") {
+  const error2 = importLimitError(text);
+  if (error2) return rejected(error2);
+  if (/[\u0000\uFFFD]/.test(text)) return { kind: "", lines: [], globalErrors: ["Текст повреждён или файл не в UTF-8. Загрузите корректный текстовый отчёт."], units: [], layout: "" };
+  let lines = normalizedLines(text);
+  if (!lines.length) return { kind: "", lines, globalErrors: ["Вставьте данные или выберите файл."], units: [], layout: "" };
+  const s = parseBulk(text, { details: true }), f = parseFinance3(text), signals = structuralSignals(lines);
+  const session = signals.session || !!s.records.length || !!s.blocked && !s.invalidHeader, finance = signals.finance || !!f.records.length;
+  if (session && finance) return { kind: "mixed", lines, globalErrors: ["Сессии и финансовые операции нужно загрузить отдельно. Разделите исходные данные."], units: [], layout: "" };
+  if (f.invalidHeader && signals.finance) return rejected(f.errors[0]);
+  if (s.invalidHeader && !finance) return rejected(s.errors[0]);
+  const kind = session ? "session" : finance ? "finance" : hint === "session" || hint === "finance" ? hint : "";
+  if (!kind) return { kind, lines, globalErrors: ["Не удалось определить тип. Выберите тип отчёта или сверяйтесь с примером."], units: [], layout: "" };
+  const p = kind === "session" ? s : f, layout = kind === "session" ? s.layout : "table";
+  if (layout === "blocks" && p.blockLines) lines = p.blockLines;
+  const errorsByRow = /* @__PURE__ */ new Map(), globalErrors = [];
+  for (const error3 of p.errors) {
+    const match = error3.match(/^Строка (\d+):\s*(.*)$/s);
+    if (match) {
+      const n2 = Number(match[1]);
+      const list = errorsByRow.get(n2) || [];
+      list.push(match[2]);
+      errorsByRow.set(n2, list);
+    } else if (kind === "session" && layout === "blocks" && /^После удаления пустых строк/.test(error3)) {
+      errorsByRow.set(Math.floor(lines.length / 4) + 1, [error3]);
+    } else globalErrors.push(error3);
+  }
+  const recordsByRow = new Map(p.records.map((r) => [r.sourceRow, r]));
+  const rows = [.../* @__PURE__ */ new Set([...recordsByRow.keys(), ...errorsByRow.keys()])].sort((a, b) => a - b);
+  if (rows.length > MAX_IMPORT_ROWS) return rejected(rowLimitMessage);
+  const units = rows.map((no) => {
+    const start = layout === "blocks" ? (no - 1) * 4 : no - 1, end = Math.min(lines.length, start + (layout === "blocks" ? 4 : 1));
+    return { no, start, end, raw: lines.slice(start, end).join("\n"), record: recordsByRow.get(no) || null, errors: errorsByRow.get(no) || [] };
+  });
+  if (kind === "session" && signals.partial && !p.blocked) globalErrors.push("В отчёте найдено двойное время. Сформируйте отчёт за период, включающий сессии целиком.");
+  return { kind, lines, layout, units, globalErrors, blocked: !!p.blocked || kind === "session" && signals.partial, inferred: session || finance };
+}
+function repairImportUnit(source2, unit, replacement, omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set()) {
+  const lines = normalizedLines(replacement), expected = source2.layout === "blocks" ? 4 : 1;
+  if (lines.length !== expected) return { error: expected === 4 ? "Нужны четыре строки: дата и время, минуты, логин, игра." : "Исправление должно занимать одну строку отчёта." };
+  const delta = lines.length - (unit.end - unit.start);
+  const adjusted = (set) => new Set([...set].filter((k) => k !== unit.start).map((k) => k >= unit.end ? k + delta : k));
+  const text = [...source2.lines.slice(0, unit.start), ...lines, ...source2.lines.slice(unit.end)].join("\n");
+  const next = analyzeImportSource(text, source2.kind);
+  if (next.kind !== source2.kind || next.layout !== source2.layout || next.blocked) return { error: "Формат изменился или отчёт неполный. Исправьте исходные данные на первом шаге." };
+  if (!next.units.some((x) => x.start === unit.start)) return { error: "Строка не распознана. Не удаляйте обязательные поля." };
+  return { text, source: next, omitted: adjusted(omitted), included: adjusted(included) };
+}
+var balanceMismatch = (r) => r.balanceBefore !== null && r.quantity !== null && r.balanceAfter !== null && Math.abs(r.balanceBefore + r.quantity - r.balanceAfter) > 0.01;
+function buildImportReview(source2, { sessions = [], finance = [], omitted = /* @__PURE__ */ new Set(), included = /* @__PURE__ */ new Set() } = {}) {
+  const isSession = source2.kind === "session", existing = isSession ? sessions : finance, key2 = isSession ? sessionKey3 : financeKey3;
+  const known = new Set(existing.map(key2)), overlaps = isSession ? null : manualOverlapCheck(finance);
+  const valid = [], duplicates = [], possible = [], bad = [], skipped = [];
+  for (const u of source2.units) {
+    if (omitted.has(u.start)) {
+      skipped.push(u);
+      continue;
+    }
+    if (u.errors.length || !u.record) {
+      bad.push(u);
+      continue;
+    }
+    const k = key2(u.record);
+    if (known.has(k)) {
+      duplicates.push(u);
+      continue;
+    }
+    if (overlaps?.(u.record)) {
+      const choice = { ...u, separate: included.has(u.start) };
+      possible.push(choice);
+      if (!choice.separate) {
+        duplicates.push(choice);
+        continue;
+      }
+    }
+    known.add(k);
+    valid.push(u);
+  }
+  const minutes = isSession ? valid.reduce((sum, u) => sum + u.record.duration, 0) : 0;
+  const warnings = [], globalErrors = [...source2.globalErrors];
+  let projected = null;
+  if (isSession && valid.length && finance.some(isManual)) {
+    const issue = sessionMutationIssue(sessions, sessions.concat(valid.map((u) => u.record)), finance);
+    if (issue) globalErrors.push(issue);
+  }
+  if (source2.kind === "finance") {
+    const disputed = valid.filter((u) => financeIssue(u.record));
+    if (disputed.length) warnings.push("Требуют сверки и не войдут в расчёты: " + disputed.length + ". " + financeIssue(disputed[0].record));
+    const mismatches = valid.filter((u) => balanceMismatch(u.record)).length;
+    if (mismatches) warnings.push("В " + mismatches + " строках баланс до + количество не совпадает с балансом после. Значения RG не исправляются автоматически.");
+    if (valid.length) {
+      const candidate = finance.concat(valid.map((u, i) => ({ ...u.record, id: "preview-import-" + i })));
+      const book = buildFinanceLedger(sessions, candidate);
+      projected = { minutes: book.minutes, mainRub: book.mainRub };
+      if (book.main === null && book.issues.some((x) => x.id?.startsWith("preview-import-"))) warnings.push("Остаток счёта RG неизвестен. Сверьте операции с финансовым отчётом.");
+      if (finance.some(isManual)) {
+        const before = buildFinanceLedger(sessions, finance);
+        const issue = transferChangeIssue(before, book);
+        if (issue) globalErrors.push(issue);
+        const existingInvalid = new Set(before.invalid.map((x) => JSON.stringify([x.id, x.message])));
+        if (book.invalid.some((x) => !existingInvalid.has(JSON.stringify([x.id, x.message])))) warnings.push("После импорта ручные финансовые записи могут потребовать сверки. Фактические строки RG сохраняются без изменений.");
+      }
+    }
+  }
+  return {
+    kind: source2.kind,
+    valid,
+    duplicates,
+    possible,
+    bad,
+    skipped,
+    minutes,
+    income: minutes * RUB_PER_MINUTE7,
+    warnings,
+    projected,
+    globalErrors,
+    blocked: source2.blocked || globalErrors.length > 0,
+    canApply: !source2.blocked && !globalErrors.length && !bad.length && valid.length > 0,
+    total: source2.units.length
+  };
+}
+function importReviewFingerprint(review) {
+  return JSON.stringify([review.kind, review.valid.map((x) => [x.start, x.record]), review.duplicates.map((x) => x.start), review.bad.map((x) => x.start), review.skipped.map((x) => x.start), review.blocked]);
+}
+function importPage(rows, page2, size = IMPORT_PAGE_SIZE) {
+  const pages = Math.max(1, Math.ceil(rows.length / size)), current = Math.max(0, Math.min(pages - 1, Number.isInteger(page2) ? page2 : 0));
+  return { page: current, pages, rows: rows.slice(current * size, (current + 1) * size), first: current * size + 1, last: Math.min((current + 1) * size, rows.length), total: rows.length };
+}
+function planUndoImport(batch, currentSessions, currentFinance) {
+  const isSession = batch.kind === "session", current = isSession ? currentSessions : currentFinance;
+  const byId3 = new Map(current.map((r) => [r.id, r]));
+  if (!batch.rows.length || batch.rows.some((r) => JSON.stringify(byId3.get(r.id)) !== JSON.stringify(r))) return { error: "Импортированные записи были изменены или удалены. Отмена недоступна." };
+  const ids = new Set(batch.rows.map((r) => r.id)), next = current.filter((r) => !ids.has(r.id));
+  if (!currentFinance.some(isManual)) return { next };
+  const issue = financialChangeIssue(
+    buildFinanceLedger(currentSessions, currentFinance),
+    buildFinanceLedger(isSession ? next : currentSessions, isSession ? currentFinance : next)
+  );
+  if (issue) return { error: issue };
+  return { next };
+}
+
+// views/import-storage.js?v=5
+var uuid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+var makeRows = (valid, existing) => {
+  const ids = new Set(existing.map((r) => r.id));
+  return valid.map((u) => {
+    let id;
+    do {
+      id = uuid();
+    } while (ids.has(id));
+    ids.add(id);
+    return { ...u.record, id };
+  });
+};
+var stale = () => ({ error: "Данные изменились после проверки. Проверьте обновлённый список и подтвердите импорт снова.", stale: true });
+async function commitGraphiteImport({ source: source2, omitted, included, expectedRevision, fingerprint }, snapshot = prepareSnapshot) {
+  return withStorageLock(async () => {
+    if (isStorageBlocked()) return { error: "Локальные данные прочитаны не полностью. Импорт остановлен." };
+    if (state.revision !== expectedRevision || !await verifyRevision()) return stale();
+    const reparsed = analyzeImportSource(source2.lines.join("\n"), source2.kind);
+    const review = buildImportReview(reparsed, { sessions: state.sessions, finance: state.finance, omitted, included });
+    if (!review.canApply || importReviewFingerprint(review) !== fingerprint) return stale();
+    let staged;
+    try {
+      staged = await snapshot("before-import");
+    } catch (error2) {
+      return { error: "Не удалось создать снимок. Импорт остановлен. " + (error2.message || "") };
+    }
+    if (state.revision !== expectedRevision || !await verifyRevision()) return stale();
+    const isSession = review.kind === "session", field = isSession ? "sessions" : "finance", type = isSession ? "Сессия" : "Финансы";
+    const rows = makeRows(review.valid, state[field]);
+    const event = await saveHistoryChange(field, state[field].concat(rows), { kind: "import", snapshot: staged, expectedRevision, type, total: review.total, duplicates: review.duplicates.length, errors: review.skipped.length });
+    if (!event) return { error: "Не удалось сохранить данные и журнал. Импорт не подтверждён." };
+    if (staged?.token) await settleSnapshot().catch(() => {
+    });
+    const logged = true;
+    return { historyId: event.id, kind: review.kind, rows: rows.map((r) => ({ ...r })), total: review.total, duplicates: review.duplicates.length, possible: review.duplicates.filter((u) => u.separate === false).length, skipped: review.skipped.length, minutes: review.minutes, income: review.income, logged, undone: false };
+  });
+}
+async function undoGraphiteImport(batch, snapshot = prepareSnapshot) {
+  return withStorageLock(async () => {
+    if (batch.undone || isStorageBlocked()) return { error: "Отмена недоступна." };
+    if (!await verifyRevision()) return { error: "Данные изменились в другой вкладке. Проверьте их и повторите отмену." };
+    const revision = state.revision, plan = planUndoImport(batch, state.sessions, state.finance);
+    if (plan.error) return plan;
+    let staged;
+    try {
+      staged = await snapshot("before-undo");
+    } catch (error2) {
+      return { error: "Не удалось создать снимок. Отмена остановлена. " + (error2.message || "") };
+    }
+    if (state.revision !== revision || !await verifyRevision()) return { error: "Данные изменились. Отмена остановлена." };
+    const isSession = batch.kind === "session", field = isSession ? "sessions" : "finance";
+    const event = await saveHistoryChange(field, plan.next, { kind: "rollback", snapshot: staged, expectedRevision: revision, ref: batch.historyId });
+    if (!event) return { error: "Не удалось сохранить отмену." };
+    if (staged?.token) await settleSnapshot().catch(() => {
+    });
+    const logged = true;
+    return { ...batch, undone: true, undoLogged: logged };
+  });
 }
 
 // views/graphite-import.js?v=6
@@ -6795,59 +7029,6 @@ function mountGraphite({ navigate, refresh, sessions, finance, refreshAccounts, 
   } };
 }
 
-// views/diagnostics.js?v=150
-var SHELL_GENERATION = "v150";
-var { sessionKey: sessionKey4, financeRecordError: financeRecordError3 } = core_default;
-function renderDiagnostics() {
-  const dup = groupBy(state.sessions, sessionKey4), dups = [...dup.values()].reduce((n2, r) => n2 + (r.length > 1 ? r.length - 1 : 0), 0);
-  const financeFieldsOk = state.finance.every((x) => !financeRecordError3(x));
-  let html = '<div class="card"><div class="row"><span>Версия приложения</span><strong>' + escapeHtml2(APP_VERSION) + " · Оболочка " + SHELL_GENERATION + '</strong></div><div class="row"><span>Импортированные сессии</span><strong>' + state.sessions.length + '</strong></div><div class="row"><span>Повторяющиеся сессии</span><strong class="' + (dups ? "warning" : "status-good") + '">' + dups + '</strong></div><div class="row"><span>Финансовые операции</span><strong>' + state.finance.length + '</strong></div><div class="row"><span>Дубликаты финансовых операций</span><strong>' + countFinanceDuplicates(state.finance) + '</strong></div><div class="row"><span>Проверка обязательных полей финансов</span><strong class="' + (financeFieldsOk ? "status-good" : "warning") + '">' + (financeFieldsOk ? "Пройдена" : "Есть проблемы") + "</strong></div></div>";
-  if (state.storageWarnings.length) html += '<div class="card" style="margin-top:16px"><h2>Предупреждения хранилища</h2><ul>' + state.storageWarnings.map((w) => '<li class="warning">' + escapeHtml2(w) + "</li>").join("") + "</ul></div>";
-  const quarantine = getQuarantineEntries(), kinds = Object.keys(quarantine);
-  if (kinds.length) {
-    const labels2 = { sessions: "Сессии", finance: "Финансовые операции", "import-log": "Журнал изменений", "account-costs": "Стоимость игр" };
-    html += '<div class="card" style="margin-top:16px"><h2>Карантин повреждённых данных</h2><div class="sub">Исходные данные сохранены до перезаписи. Скачайте файл, чтобы разобрать записи вручную.</div><div class="import-controls">' + kinds.map((kind) => '<button class="button" type="button" data-quarantine-download="' + escapeHtml2(kind) + '">' + escapeHtml2(labels2[kind] || kind) + " · " + quarantine[kind].length + " сохран.</button>").join("") + "</div></div>";
-  }
-  html += '<div class="card" style="margin-top:16px"><h2>Офлайн-режим</h2><div class="row"><span>Service Worker</span><strong id="pwaStatus" role="status">Проверка…</strong></div><div class="import-controls"><button class="button" id="pwaCheck" type="button">Проверить обновление</button></div><div class="sub" id="pwaUpdateNote"></div></div>';
-  document.getElementById("diagnosticsContent").innerHTML = html;
-  bindPwaDiagnostics2(document.getElementById("pwaStatus"), document.getElementById("pwaUpdateNote"), document.getElementById("pwaCheck"));
-}
-function bindPwaDiagnostics2(status, note2, button2, checkNow = false) {
-  const sw = typeof navigator === "undefined" ? null : navigator.serviceWorker;
-  if (!sw) {
-    status.textContent = "Недоступен";
-    note2.textContent = "Откройте приложение в поддерживаемом браузере по HTTPS.";
-    button2.disabled = true;
-    return;
-  }
-  async function refresh(check2 = false) {
-    try {
-      const registration = await sw.getRegistration();
-      if (!registration) {
-        status.textContent = "Не зарегистрирован";
-        note2.textContent = "Для офлайн-запуска нужна успешная установка. Проверьте подключение и перезагрузите страницу.";
-        return;
-      }
-      if (check2) await registration.update();
-      status.textContent = sw.controller?.state === "activated" ? "Активен" : registration.installing ? "Устанавливается" : "Ожидает активации";
-      note2.textContent = registration.waiting ? "Обновление готово. Завершите редактирование, закройте все окна RentLedger и откройте приложение снова." : registration.installing ? "Загружается новая версия. Повторите проверку после установки." : checkNow && check2 && !registration.waiting && sw.controller ? "Проверка завершена. Обновлений не найдено." : sw.controller ? "Страница контролируется Service Worker." : "Откройте приложение повторно после установки.";
-    } catch (error2) {
-      status.textContent = sw.controller ? "Активен" : "Не удалось проверить";
-      note2.textContent = "Проверка обновления не удалась. Проверьте подключение.";
-    }
-  }
-  button2.onclick = async () => {
-    button2.disabled = true;
-    try {
-      await refresh(true);
-    } finally {
-      button2.disabled = false;
-    }
-  };
-  if (checkNow) button2.onclick();
-  else refresh();
-}
-
 // app.js
 installInteractionPolicy();
 setStorageProblemHandler((message) => showToast(message, void 0, void 0, "error"));
@@ -7050,7 +7231,27 @@ var clearFinanceConfirm = document.getElementById("clearFinanceConfirm");
 var clearFinanceYes = document.getElementById("clearFinanceYes");
 var clearFinanceCancel = document.getElementById("clearFinanceCancel");
 var clearFinanceCount = document.getElementById("clearFinanceCount");
+var financeRevision = null;
+var sessionsRevision = null;
+var staleClear = "Данные изменились. Удаление отменено. Проверьте записи и подтвердите удаление заново.";
+async function clearConfirmed(field, expectedRevision) {
+  return withStorageLock(async () => {
+    if (expectedRevision === null || state.revision !== expectedRevision || !await verifyRevision()) {
+      showToast(staleClear, void 0, void 0, "warning");
+      return false;
+    }
+    if (field === "sessions") {
+      const issue = sessionMutationIssue(state.sessions, [], state.finance);
+      if (issue) {
+        showToast(issue, void 0, void 0, "warning");
+        return false;
+      }
+    }
+    return saveHistoryChange(field, [], { kind: "delete", expectedRevision });
+  });
+}
 function hideClearFinanceConfirm() {
+  financeRevision = null;
   if (clearFinanceConfirm.open) clearFinanceConfirm.close();
   clearFinanceConfirm.hidden = true;
   clearFinanceButton.hidden = false;
@@ -7063,6 +7264,7 @@ clearFinanceButton.addEventListener("click", () => {
     showToast("Финансовых операций нет — удалять нечего", void 0, void 0, "warning");
     return;
   }
+  financeRevision = state.revision;
   clearFinanceCount.textContent = state.finance.length.toLocaleString("ru-RU");
   clearFinanceButton.hidden = true;
   clearFinanceButton.setAttribute("aria-expanded", "true");
@@ -7084,7 +7286,7 @@ clearFinanceYes.addEventListener("click", async () => {
   if (clearFinanceYes.disabled) return;
   clearFinanceYes.disabled = true;
   clearFinanceCancel.disabled = true;
-  const saved = await withStorageLock(() => saveHistoryChange("finance", [], { kind: "delete" }));
+  const saved = await clearConfirmed("finance", financeRevision);
   if (!saved) {
     emitDataChanged();
     hideClearFinanceConfirm();
@@ -7103,6 +7305,7 @@ var clearSessionsConfirm = document.getElementById("clearSessionsConfirm");
 var clearSessionsYes = document.getElementById("clearSessionsYes");
 var clearSessionsCancel = document.getElementById("clearSessionsCancel");
 function hideClearSessionsConfirm() {
+  sessionsRevision = null;
   if (clearSessionsConfirm.open) clearSessionsConfirm.close();
   clearSessionsConfirm.hidden = true;
   clearSessionsButton.hidden = false;
@@ -7115,6 +7318,7 @@ clearSessionsButton.addEventListener("click", () => {
     showToast("Сессий нет — удалять нечего", void 0, void 0, "warning");
     return;
   }
+  sessionsRevision = state.revision;
   clearSessionsButton.hidden = true;
   clearSessionsButton.setAttribute("aria-expanded", "true");
   clearSessionsConfirm.hidden = false;
@@ -7135,15 +7339,8 @@ clearSessionsYes.addEventListener("click", async () => {
   if (clearSessionsYes.disabled) return;
   clearSessionsYes.disabled = true;
   clearSessionsCancel.disabled = true;
-  let previous = [], issue = null;
-  const saved = await withStorageLock(() => {
-    previous = state.sessions.slice();
-    issue = sessionMutationIssue(previous, [], state.finance);
-    if (issue) return false;
-    return saveHistoryChange("sessions", [], { kind: "delete" });
-  });
+  const saved = await clearConfirmed("sessions", sessionsRevision);
   if (!saved) {
-    if (issue) showToast(issue, void 0, void 0, "warning");
     emitDataChanged();
     hideClearSessionsConfirm();
     return;

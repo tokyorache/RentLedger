@@ -1,4 +1,5 @@
-import {saveImportSnapshot} from './backup-storage.js?v=3';
+import {financeIssue} from '../selectors.js?v=11';
+import {prepareSnapshot,settleSnapshot} from './backup-storage.js?v=3';
 import {applyHistoryAction} from './history-model.js?v=4';
 import core from '../core.js?v=12';
 import {state,saveHistoryChange,withStorageLock,verifyRevision,isStorageBlocked} from '../store.js?v=13';
@@ -99,7 +100,7 @@ export function operationMarkup(entry,feeFilter=false){
  else if(k==='fee'||k==='refund'){v=q===null?'—':(k==='fee'?'−':'+')+mins(q);sub='Указано в операции';}
  else {v=r?.amountRaw&&r.amountRaw!=='-'?r.amountRaw:'—';sub=k==='ambiguous'?'Проверьте исходную строку':'Из отчёта RG';}
  if(entry.invalid)sub='Не учтено · требуется сверка';
- if(actual)detail+=pair('Описание RG',desc)+pair('Баланс до',r.balanceBeforeRaw||'—')+pair('Количество',r.quantityRaw||'—')+pair('Баланс после',r.balanceAfterRaw||'—')+pair('Сумма',r.amountRaw||'—');
+ if(actual||k==='ambiguous')detail+=pair('Описание RG',desc)+pair('Баланс до',r.balanceBeforeRaw||'—')+pair('Количество',r.quantityRaw||'—')+pair('Баланс после',r.balanceAfterRaw||'—')+pair('Сумма',r.amountRaw||'—');
  detail+=pair('Накоплено после',mins(entry.minutes))+pair('Баланс RG после',entry.main===null?'Нет данных':cash(entry.main*RUB_PER_MINUTE));
  for(const warning of entry.warnings||[])detail+='<p class="gf-warning">'+h(warning)+'</p>';
  if(r)detail+='<div class="gf-row-actions"><button type="button" data-gf-edit="'+h(r.id)+'">Редактировать</button><button type="button" class="gf-danger" data-finance-delete="'+h(r.id)+'" aria-label="Удалить операцию '+h(formatDateTime(entry.date))+'">Удалить</button></div>';
@@ -185,7 +186,7 @@ export function mountGraphiteFinance(section,{period,setPeriod,navigate,refreshA
   const actual=row&&!isManual(row),snapshot=kind==='snapshot';
   const title=snapshot?'Сверка минут':'Редактировать операцию';
   const time=row?row.timestamp.replace(' ','T'):localTimestamp();
-  editor.innerHTML='<h2>'+title+'</h2><p class="gf-note">'+(snapshot?'Снимок используется только для сравнения. Расчётный баланс не изменится.':actual?'Изменяйте только фактические данные из отчёта RG.':'Локальная запись. Деньги и минуты в RentalGames не перемещаются. Не дублируйте операцию при следующем импорте.')+'</p><form class="gf-form"><div class="gf-fields">'+(actual?'<label>Описание RG<input name="description" required maxlength="500" value="'+h(row.description)+'"></label>':!snapshot?'<label>Операция<select name="kind">'+['card','steam','transfer','fee','refund'].map(k=>'<option value="'+k+'"'+(k===kind?' selected':'')+'>'+operationLabels[k]+'</option>').join('')+'</select></label>':'')+'<label>Дата и время<input name="timestamp" type="datetime-local" step="1" required '+(snapshot?'readonly ':'')+'value="'+h(time)+'" max="'+localTimestamp()+'"></label>'+
+  editor.innerHTML='<h2>'+title+'</h2><p class="gf-note">'+(snapshot?'Снимок используется только для сравнения. Расчётный баланс не изменится.':actual?'Изменяйте только фактические данные из отчёта RG.':'Локальная запись. Деньги и минуты в RentalGames не перемещаются. Не дублируйте операцию при следующем импорте.')+'</p><form class="gf-form"><div class="gf-fields">'+(actual?'<label>Описание RG<input name="description" required maxlength="500" value="'+h(row.description)+'"></label>':!snapshot?'<label>Операция<select name="kind">'+(kind==='ambiguous'?'<option value="" selected disabled>Выберите после сверки</option>':'')+['card','steam','transfer','fee','refund'].map(k=>'<option value="'+k+'"'+(k===kind?' selected':'')+'>'+operationLabels[k]+'</option>').join('')+'</select></label>':'')+'<label>Дата и время<input name="timestamp" type="datetime-local" step="1" required '+(snapshot?'readonly ':'')+'value="'+h(time)+'" max="'+localTimestamp()+'"></label>'+
   (actual?['balanceBeforeRaw','quantityRaw','balanceAfterRaw','amountRaw'].map((key,i)=>'<label>'+['Баланс до','Количество','Баланс после','Сумма'][i]+'<input name="'+key+'" value="'+h(row[key]||'-')+'" maxlength="80" required></label>').join(''):'<label class="gf-amount-field"><span></span><input name="amount" inputmode="decimal" maxlength="14" placeholder="0,00" value="'+h(row?.amount??'')+'"></label><label class="gf-quantity-field"><span></span><input name="quantity" inputmode="decimal" maxlength="14" placeholder="0" value="'+h(row?.quantity??'')+'"></label>')+'</div><div class="gf-preview" aria-live="polite"></div><p class="gf-error" role="alert"></p><div class="gf-submit">'+button('cancel','Отмена')+'<button type="submit" class="gf-primary">'+(snapshot?'Сохранить снимок':'Сохранить')+'</button></div></form>';
   const form=editor.querySelector('form'),fields=form.elements,preview=editor.querySelector('.gf-preview'),error=editor.querySelector('.gf-error'),submit=form.querySelector('[type=submit]');
   const id=row?.id||'gf-manual-'+crypto.randomUUID();
@@ -193,6 +194,7 @@ export function mountGraphiteFinance(section,{period,setPeriod,navigate,refreshA
   function candidate(){
    const type=snapshot?'snapshot':fields.kind?.value||kind;
    if(actual){const values=[fields.timestamp.value.replace('T',' '),fields.description.value,fields.balanceBeforeRaw.value,fields.quantityRaw.value,fields.balanceAfterRaw.value,fields.amountRaw.value];if(values.some(v=>/[|\r\n\t]/.test(v)))return {error:'Недопустимый разделитель в поле.'};const p=parseFinance(values.join(' | '));return p.errors.length||p.records.length!==1?{error:'Проверьте дату и значения полей.'}:{row:{...row,...p.records[0],id}};}
+   if(fields.kind&&!fields.kind.value)return {error:'Требуется сверка. Укажите вид операции и введите подтверждённые значения.'};
    if(fields.kind&&type!==activeKind){fields.amount.value='';fields.quantity.value='';activeKind=type;}
    editor.querySelector('.gf-amount-field').hidden=!['card','steam'].includes(type);
    editor.querySelector('.gf-quantity-field').hidden=!['steam','fee','refund','snapshot'].includes(type);
@@ -202,6 +204,7 @@ export function mountGraphiteFinance(section,{period,setPeriod,navigate,refreshA
   }
   function validate(){
    preview.replaceChildren();submit.disabled=true;const c=candidate();if(c.error){error.textContent=c.error;return null;}
+   const reason=financeIssue(c.row);if(reason){error.textContent=reason;return null;}
    if(row&&!state.finance.some(x=>x.id===row.id&&financeKey(x)===financeKey(row))){error.textContent='Операция изменилась в другой вкладке. Откройте её заново.';return null;}
    if(state.finance.some(x=>x.id!==id&&(financeKey(x)===financeKey(c.row)||manualOverlap(x,c.row)))){error.textContent='Похожая операция уже существует в журнале. Проверьте дубликаты.';return null;}
    const next=row?state.finance.map(x=>x.id===id?c.row:x):[...state.finance,c.row],base=buildFinanceLedger(state.sessions,state.finance),trial=buildFinanceLedger(state.sessions,next);
@@ -220,7 +223,9 @@ export function mountGraphiteFinance(section,{period,setPeriod,navigate,refreshA
    error.textContent='';submit.disabled=false;return next;
   }
   form.addEventListener('input',validate);form.addEventListener('change',validate);validate();
-  form.addEventListener('submit',async e=>{e.preventDefault();const saved=await withStorageLock(async()=>{if(isStorageBlocked()||!await verifyRevision())return false;const next=validate();if(!next)return false;if(row){const rev=state.revision;try{await saveImportSnapshot('before-finance-edit');}catch(error){notice('Не удалось создать снимок. Правка остановлена. '+error.message);return false;}if(state.revision!==rev||!await verifyRevision())return false;}return saveHistoryChange('finance',next,{kind:row?'edit':snapshot?'snap':'manual',type:snapshot?'Сверка минут':'Финансы'});});if(!saved)return;selectTab(snapshot?'overview':'ledger');if(!snapshot){const savedRow=state.finance.find(x=>x.id===id);if(!inFinancePeriod(savedRow.timestamp,core.getPeriodRange(mode)))mode='all';const selected=financePeriod(buildFinanceLedger(state.sessions,state.finance),state.finance,mode);const index=selected.rows.filter(r=>r.kind!=='earned').reverse().findIndex(x=>x.row?.id===id);page=Math.max(0,Math.floor(index/7));}emitDataChanged();notice(snapshot?'Снимок сохранён. Баланс не изменился.':row?'Изменения сохранены.':'Операция записана.');if(row){showToast('Операция изменена','Отменить',async()=>{const result=await applyHistoryAction(saved.id);emitDataChanged();showToast(result.error||'Прежняя запись восстановлена',undefined,undefined,result.error?'warning':'success');});}});
+  form.addEventListener('submit',async e=>{e.preventDefault();const saved=await withStorageLock(async()=>{if(isStorageBlocked()||!await verifyRevision())return false;const next=validate();if(!next)return false;let staged;if(row){const rev=state.revision;try{staged=await prepareSnapshot('before-finance-edit');}catch(error){notice('Не удалось создать снимок. Правка остановлена. '+error.message);return false;}if(state.revision!==rev||!await verifyRevision())return false;}const event=await saveHistoryChange('finance',next,{snapshot:staged,kind:row?'edit':snapshot?'snap':'manual',type:snapshot?'Сверка минут':'Финансы'});
+   if(event&&staged)await settleSnapshot().catch(()=>{});
+   return event;});if(!saved)return;selectTab(snapshot?'overview':'ledger');if(!snapshot){const savedRow=state.finance.find(x=>x.id===id);if(!inFinancePeriod(savedRow.timestamp,core.getPeriodRange(mode)))mode='all';const selected=financePeriod(buildFinanceLedger(state.sessions,state.finance),state.finance,mode);const index=selected.rows.filter(r=>r.kind!=='earned').reverse().findIndex(x=>x.row?.id===id);page=Math.max(0,Math.floor(index/7));}emitDataChanged();notice(snapshot?'Снимок сохранён. Баланс не изменился.':row?'Изменения сохранены.':'Операция записана.');if(row){showToast('Операция изменена','Отменить',async()=>{const result=await applyHistoryAction(saved.id);emitDataChanged();showToast(result.error||'Прежняя запись восстановлена',undefined,undefined,result.error?'warning':'success');});}});
   editor.querySelector('input,select')?.focus();
  }
  root.addEventListener('click',event=>{

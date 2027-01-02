@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><h1>RL150-08 · IndexedDB</h1><button>Проверить</button><pre>Ready</pre><script type=module>
+import * as store from '/store.js?v=13';
+import * as backup from '/views/backup-storage.js?v=3';
+import {restoreGraphiteBackup} from '/views/backup-model.js?v=3';
+import {commitGraphiteImport} from '/views/import-storage.js?v=5';
+import {analyzeImportSource,buildImportReview,importReviewFingerprint} from '/views/import-model.js?v=2';
+const out=document.querySelector('pre');
+const row=n=>({account:'test',game:'Game',duration:n,id:'a',startedAt:'2026-01-02 12:00:00'});
+const snapshots=async()=> (await backup.listSnapshots()).map(x=>x.backup.sessions[0].duration).join(',');
+document.querySelector('button').onclick=async()=>{
+ if(location.hostname!=='127.0.0.1'||localStorage.length||!indexedDB.databases||(await indexedDB.databases()).length){out.textContent='Requires empty loopback origin';return}
+ try{
+ await store.loadState();store.setStorageProblemHandler(()=>{});
+ for(let i=61;i<=66;i++){
+ if(!await store.saveHistoryChange('sessions',[row(i)],{kind:i===61?'import':'edit'}))throw Error('setup');
+ if(i<66)await backup.saveImportSnapshot('before-delete');
+ }
+ const before=await snapshots(),revision=store.state.revision;
+ const put=IDBObjectStore.prototype.put;let aborts=0;
+ const source=analyzeImportSource('2026-01-03 12:00:00;100;Test;G'),fingerprint=importReviewFingerprint(buildImportReview(source));
+ const restore=()=>restoreGraphiteBackup({source:{...backup.backupPayload(),sessions:[row(97)]},mode:'replace',expectedRevision:revision});
+ try{
+ IDBObjectStore.prototype.put=function(v,k){
+ const r=put.call(this,v,k);
+ if(this.name==='current'&&k==='sessions')r.addEventListener('success',()=>{aborts++;this.transaction.abort()});
+ return r};
+ for(let i=0;i<6;i++){
+ const result=i%2?await restore():await commitGraphiteImport({source,fingerprint,expectedRevision:revision});
+ if(!result.error)throw Error('expected failure');
+ await store.loadState();
+ }
+ }finally{IDBObjectStore.prototype.put=put}
+ const after=await snapshots(),intact=store.state.revision===revision&&store.state.sessions[0].duration===66;
+ const result=await restore();await store.loadState();const final=await snapshots();
+ out.textContent=JSON.stringify({before,aborts,after,intact,final,success:result.ok,pass:before===after&&intact&&aborts===6&&result.ok&&final==='66,65,64,63,62'},null,2)
+ }catch(e){out.textContent=e.stack}
+};
+</script>

@@ -1,4 +1,4 @@
-import {saveImportSnapshot} from './backup-storage.js?v=3';
+import {prepareSnapshot,settleSnapshot} from './backup-storage.js?v=3';
 import {applyHistoryAction} from './history-model.js?v=4';
 import core from '../core.js?v=12';
 import { state, saveHistoryChange, withStorageLock, isStorageBlocked, verifyRevision } from '../store.js?v=13';
@@ -130,11 +130,13 @@ export function mountGraphiteSessions(section,{requestImport}={}){
    if(next)candidate[index]=next;else candidate.splice(index,1);
    issue=sessionMutationIssue(state.sessions,candidate,state.finance);
    if(issue)return false;
+   let staged;
    if(!next){const rev=state.revision;if(!await verifyRevision())return false;
-    try{await saveImportSnapshot('before-delete');}catch(error){issue='Не удалось создать снимок. Удаление остановлено. '+error.message;return false;}
+    try{staged=await prepareSnapshot('before-delete');}catch(error){issue='Не удалось создать снимок. Удаление остановлено. '+error.message;return false;}
     if(state.revision!==rev||!await verifyRevision())return false;
    }
-   const event=await saveHistoryChange('sessions',candidate,{kind:next?'edit':'delete'});
+   const event=await saveHistoryChange('sessions',candidate,{snapshot:staged,kind:next?'edit':'delete'});
+   if(event&&staged)await settleSnapshot().catch(()=>{});
    return event?{index,logged:true,id:event.id}:false;
   });
   busy=false;
